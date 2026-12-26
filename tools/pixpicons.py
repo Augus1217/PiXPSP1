@@ -3,8 +3,8 @@
 #   pixpdisk.ico   PiXP Disk Management: an open hard disk, platter and spindle showing, a hammer across it from the left
 #   pixptemp.ico   PiXP Hardware Sensors: a fan blowing at a thermometer
 #   pibginfo.ico   PiBGInfo (nt4ports, pibginfo/): a monitor with lines of text in a corner of its desktop
-#   doom.ico, quake.ico   for the Start menu entries of the two games of pixpports, whose programs carry no
-#                  icon of their own (apps/icons, build/startmenu.tsv): a letter on a tile, nothing of the
+#   doom.ico, quake.ico   the icons of chocolate-doom.exe and sdlquake.exe (pixpports: chocdoom, sdlquake), in
+#                  their resource scripts since 2026-12-26: a letter on a tile, nothing of the
 #                  games' own artwork
 # The .ico files are in the repository where they are used; this is how they were made.
 import sys, math

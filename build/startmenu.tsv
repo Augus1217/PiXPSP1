@@ -16,8 +16,8 @@ nt4apps/apps/wincdemu/batchmnt.exe	-	-
 nt4apps/apps/wincdemu/batchmnt64.exe	-	-
 nt4apps/apps/wincdemu/arm/virtualautorundisabler.exe	-	-
 nt4apps/apps/wincdemu/arm64/virtualautorundisabler.exe	-	-
-pixpports/games/doom/chocolate-doom.exe	PiXP Games	Chocolate Doom		doom.ico
-pixpports/games/quake/sdlquake.exe	PiXP Games	Quake (SDL)		quake.ico
+pixpports/games/doom/chocolate-doom.exe	PiXP Games	Chocolate Doom
+pixpports/games/quake/sdlquake.exe	PiXP Games	Quake (SDL)
 nt4apps/apps/16edit.exe	PiNT Apps	16Edit Hex Editor
 nt4apps/apps/7zip/7zfm.exe	PiNT Apps	7-Zip 9.20 (with RAR5 support)
 nt4apps/apps/7zip/7z.exe	-	-
