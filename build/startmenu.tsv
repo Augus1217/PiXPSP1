@@ -1,0 +1,68 @@
+# The Start menu entries of the programs bundled on a card (tools/xpstartmenu.pl): one a line,
+#   PROGRAM <TAB> FOLDER <TAB> NAME [<TAB> ARGUMENTS [<TAB> ICON]]
+# PROGRAM: the path of the .exe under the root of the card, lower case, / between; or system:FILE for a
+# program of system32. FOLDER: the folder under All Programs, \ for a folder inside one; "-" for a program
+# that gets no entry (a helper or a command-line tool of another entry). ICON: a file of apps/icons for the
+# entry of a program that carries no icon (the card script puts it beside the program; ARGUMENTS may be empty). A program that has no line here gets
+# an entry by its file name in "PiNT Apps", "PiNT Games", "PiXP Apps" or "PiXP Games", as before 2026-12-26.
+# (PiXP Disk Management and PiXP Hardware Sensors make their own entries in PiXP Apps: pixpdisk /shortcut,
+# pixptemp /shortcut.)
+system:pibginfo.exe	PiXP Apps	PiBGInfo
+system:pibginfo.exe	PiXP Apps	PiBGInfo Settings	/config
+nt4apps/apps/wincdemu/vmnt.exe	PiXP Apps\WinCDEmu	WinCDEmu Settings	/settings
+nt4apps/apps/wincdemu/vmnt64.exe	PiXP Apps\WinCDEmu	WinCDEmu Settings	/settings
+nt4apps/apps/wincdemu/wcdsetup.exe	PiXP Apps\WinCDEmu	Install WinCDEmu	/install
+nt4apps/apps/wincdemu/batchmnt.exe	-	-
+nt4apps/apps/wincdemu/batchmnt64.exe	-	-
+nt4apps/apps/wincdemu/arm/virtualautorundisabler.exe	-	-
+nt4apps/apps/wincdemu/arm64/virtualautorundisabler.exe	-	-
+pixpports/games/doom/chocolate-doom.exe	PiXP Games	Chocolate Doom		doom.ico
+pixpports/games/quake/sdlquake.exe	PiXP Games	Quake (SDL)		quake.ico
+nt4apps/apps/16edit.exe	PiNT Apps	16Edit Hex Editor
+nt4apps/apps/7zip/7zfm.exe	PiNT Apps	7-Zip 9.20 (with RAR5 support)
+nt4apps/apps/7zip/7z.exe	-	-
+nt4apps/apps/7zip/7za.exe	-	-
+nt4apps/apps/7zip/7zg.exe	-	-
+nt4apps/apps/archaic/archaic.exe	PiNT Apps	Archaic Web Browser (WRP)
+nt4apps/apps/coolplayer/coolplayer.exe	PiNT Apps	CoolPlayer
+nt4apps/apps/filezilla/filezilla.exe	PiNT Apps	FileZilla
+nt4apps/apps/filezilla/fzsftp.exe	-	-
+nt4apps/apps/greenpad.exe	PiNT Apps	GreenPad
+nt4apps/apps/iexplore.exe	PiNT Apps	Internet Explorer (PiNT)
+nt4apps/apps/notepadpp/notepad++.exe	PiNT Apps	Notepad++
+nt4apps/apps/np2/np2.exe	PiNT Apps	Neko Project II (PC-98 Emulator)
+nt4apps/apps/ntfetch/ntfetch.exe	PiNT Apps	NTFetch
+nt4apps/apps/ntldd.exe	-	-
+nt4apps/apps/ntlddgui.exe	PiNT Apps	NTLDD (DLL Dependencies)
+nt4apps/apps/ntrdpc/ntrdpc.exe	PiNT Apps	NTRDPC Remote Desktop Client
+nt4apps/apps/picview.exe	PiNT Apps	PicView
+nt4apps/apps/putty/putty.exe	PiNT Apps\PuTTY	PuTTY
+nt4apps/apps/putty/puttytel.exe	PiNT Apps\PuTTY	PuTTYtel
+nt4apps/apps/putty/puttygen.exe	PiNT Apps\PuTTY	PuTTYgen
+nt4apps/apps/putty/pageant.exe	PiNT Apps\PuTTY	Pageant
+nt4apps/apps/putty/psftp.exe	PiNT Apps\PuTTY	PSFTP
+nt4apps/apps/putty/plink.exe	-	-
+nt4apps/apps/putty/pscp.exe	-	-
+nt4apps/apps/putty/psocks.exe	-	-
+nt4apps/apps/tenoxvnc/tenoxvnc.exe	PiNT Apps	TenoxVNC Viewer
+nt4apps/apps/vintrdp/vintrdp.exe	PiNT Apps	VintRDP Remote Desktop Client
+nt4apps/apps/vncsclnt.exe	PiNT Apps	VNC Viewer
+nt4apps/ubench/ubench.exe	PiNT Apps\UnixBench	UBench
+nt4apps/ubench/unixbench/ubench-arm-pint.exe	PiNT Apps\UnixBench	UnixBench (PiNT build)
+nt4apps/games/ntgames/2048.exe	PiNT Games\NT Games	2048
+nt4apps/games/ntgames/breakout.exe	PiNT Games\NT Games	Breakout
+nt4apps/games/ntgames/bubbles.exe	PiNT Games\NT Games	Bubbles
+nt4apps/games/ntgames/lander.exe	PiNT Games\NT Games	Lander
+nt4apps/games/ntgames/misl.exe	PiNT Games\NT Games	Missile
+nt4apps/games/ntgames/ntrigue.exe	PiNT Games\NT Games	NTrigue
+nt4apps/games/ntgames/riscoban.exe	PiNT Games\NT Games	RISCoban
+nt4apps/games/ntgames/riscque.exe	PiNT Games\NT Games	RISCque
+nt4apps/games/ntgames/snake.exe	PiNT Games\NT Games	Snake
+nt4apps/games/ntgames/sokoban.exe	PiNT Games\NT Games	Sokoban
+nt4apps/games/ntgames/tankz.exe	PiNT Games\NT Games	Tankz
+nt4apps/games/openttd/ttd.exe	PiNT Games	OpenTTD
+nt4apps/games/pintball/pintball.exe	PiNT Games	PiNTball
+nt4apps/games/pop/prince.exe	PiNT Games	Prince of Persia
+nt4apps/games/sabre/sabre.exe	PiNT Games	Sabre
+nt4apps/games/scummvm/scummvm.exe	PiNT Games	ScummVM
+nt4apps/games/wintown/wintown.exe	PiNT Games	WinTown

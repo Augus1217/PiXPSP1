@@ -9,7 +9,7 @@ sentence of each script's own comment. Do not edit it; run the tool after adding
 | Group | Scripts |
 |---|---|
 | Run by a stage of `build/pixp.sh` (or by `build/make-card.sh`) | 49 |
-| Run by hand: steps of a build from nothing, packages, fetches | 38 |
+| Run by hand: steps of a build from nothing, packages, fetches | 39 |
 | The NT 4.0 build this port grew from (it still makes the host tools) | 8 |
 | Aids for porting and testing | 12 |
 
@@ -92,6 +92,7 @@ sentence of each script's own comment. Do not edit it; run the tool after adding
 | `pixpcam/make.sh` | The camera update for an installed ARM64 system |
 | `pixphda/make.sh` | The High Definition Audio driver (drivers/pixphda) as a package for an installed ARM64 system |
 | `pixphgfs/make.sh` | The shared-folders drive for an installed ARM64 system on a VMware machine |
+| `pixpicons.py` | BMP form (XP reads no PNG icons) |
 | `pixpnetbt/make.sh` | The fix of NetBT for an installed ARM64 system |
 | `pixpvideo/make.sh` | The display update for an installed ARM64 system on a virtual machine |
 | `scriptmap.py` | write build/README.md and tools/README.md, the map of the scripts of the build. |

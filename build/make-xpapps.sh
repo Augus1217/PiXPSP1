@@ -12,8 +12,8 @@ I=$R/obj/xp/image
 [ ! -f "$R/build/local.conf" ] || . "$R/build/local.conf"
 P=${NT4PORTS:-}/pibginfo
 [ -f "$P/pibginfo.c" ] || { echo "make-xpapps: no pibginfo/pibginfo.c in NT4PORTS (${NT4PORTS:-not set}; build/local.conf)"; exit 1; }
-T=$R/obj/pibginfo; rm -rf "$T" 2>/dev/null || true; mkdir -p "$T"; cp "$P/pibginfo.c" "$P/PiBGInfo.ini" "$T/"
-(cd "$T" && bash $R/sdk/xpcc.sh -windows -W3 -O1 -o pibginfo.exe pibginfo.c wsock32.lib)
+T=$R/obj/pibginfo; rm -rf "$T" 2>/dev/null || true; mkdir -p "$T"; cp "$P/pibginfo.c" "$P/pibginfo.rc" "$P/pibginfo.ico" "$P/PiBGInfo.ini" "$T/"
+(cd "$T" && bash $R/sdk/xpcc.sh -windows -W3 -O1 -o pibginfo.exe pibginfo.c pibginfo.rc wsock32.lib)
 [ -s "$T/pibginfo.exe" ] || { echo "make-xpapps: pibginfo.exe was not made"; exit 1; }
 # (the image directory belongs to the container of the build)
 . "$(dirname "${BASH_SOURCE[0]}")/arch.sh"

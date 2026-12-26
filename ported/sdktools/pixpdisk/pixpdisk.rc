@@ -4,11 +4,13 @@
 
 #define VER_FILETYPE                VFT_APP
 #define VER_FILESUBTYPE             VFT2_UNKNOWN
-#define VER_FILEDESCRIPTION_STR     "Disks"
+#define VER_FILEDESCRIPTION_STR     "PiXP Disk Management"
 #define VER_INTERNALNAME_STR        "pixpdisk.exe"
 #define VER_ORIGINALFILENAME_STR    "pixpdisk.exe"
 
 #include "common.ver"
+
+IDI_DISKS ICON "pixpdisk.ico"
 
 IDD_NEW DIALOG 0, 0, 230, 150
 STYLE DS_MODALFRAME | DS_CENTER | WS_POPUP | WS_CAPTION | WS_SYSMENU

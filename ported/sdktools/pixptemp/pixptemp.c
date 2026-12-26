@@ -17,11 +17,15 @@ Abstract:
     first minutes to the week, and its value axis fits what was read, so an
     hour of small changes fills the height as a week of large ones does.
 
-    The system menu of the window has "Log readings to a file": off until
-    chosen, remembered for the user; the file is Sensors.csv in My Documents.
+    At the top of the window a list chooses the unit temperatures are shown
+    in, degrees Celsius (as the program starts) or Fahrenheit; the Options
+    menu has "Log readings to a file" (off until chosen; the file is
+    Sensors.csv in My Documents, always in degrees Celsius). Both are remembered
+    for the user (HKEY_CURRENT_USER\Software\PiXP\Sensors).
 
     pixptemp /shortcut      makes its entry in the Start menu of all users
-                            (All Programs, "Sensors") and ends: setup has it
+                            ("PiXP Hardware Sensors" in PiXP Apps of All
+                            Programs) and ends: setup has it
                             run at the first logon of an administrator
 
     The port's own.
@@ -69,6 +73,13 @@ static HFONT ValueFont;
 //
 
 #define IDM_LOG                 0x1010
+#define IDC_UNIT                100
+#define TOP_BAR                 32      // the strip of the unit list above the sensors
+#define SETTINGS_FAHRENHEIT     L"Fahrenheit"
+#define TITLE                   L"PiXP Hardware Sensors"
+
+static BOOL Fahrenheit;
+static HWND UnitBox;
 #define SETTINGS_KEY            L"Software\\PiXP\\Sensors"
 #define SETTINGS_LOG            L"LogToFile"
 
@@ -172,8 +183,8 @@ LogReading (
 }
 
 static BOOL
-ReadLogSetting (
-    VOID
+ReadSetting (
+    const WCHAR *Name
     )
 {
     HKEY Key;
@@ -183,12 +194,50 @@ ReadLogSetting (
         return FALSE;
     }
 
-    if (RegQueryValueExW(Key, SETTINGS_LOG, NULL, &Type, (BYTE *)&Value, &Size) != ERROR_SUCCESS || Type != REG_DWORD) {
+    if (RegQueryValueExW(Key, Name, NULL, &Type, (BYTE *)&Value, &Size) != ERROR_SUCCESS || Type != REG_DWORD) {
         Value = 0;
     }
 
     RegCloseKey(Key);
     return (BOOL)(Value != 0);
+}
+
+static VOID
+WriteSetting (
+    const WCHAR *Name,
+    DWORD Value
+    )
+{
+    HKEY Key;
+
+    if (RegCreateKeyExW(HKEY_CURRENT_USER, SETTINGS_KEY, 0, NULL, 0, KEY_WRITE, NULL, &Key, NULL) == ERROR_SUCCESS) {
+        RegSetValueExW(Key, Name, 0, REG_DWORD, (const BYTE *)&Value, sizeof(Value));
+        RegCloseKey(Key);
+    }
+}
+
+static LONG
+Shown (
+    ULONG Kind,
+    LONG Value
+    )
+
+/*++
+
+Routine Description:
+
+    A reading as it is shown: a temperature, which the driver gives in
+    thousandths of a degree Celsius, in thousandths of a degree Fahrenheit
+    when the user has chosen that.
+
+--*/
+
+{
+    if (!Fahrenheit || Kind == PIXPTHERM_FAN_SPEED || Value == NO_READING) {
+        return Value;
+    }
+
+    return (LONG)(((LONGLONG)Value * 9) / 5) + 32000;
 }
 
 static VOID
@@ -198,33 +247,28 @@ SetLogging (
     BOOL Remember
     )
 {
-    WCHAR Title[MAX_PATH + 40];
-    HKEY Key;
-    DWORD Value;
+    WCHAR Title[MAX_PATH + 60];
 
     Logging = (BOOL)(On && StartLog());
     if (!Logging) {
         StopLog();
         if (On) {
             MessageBoxW(Window, L"The file Sensors.csv in My Documents could not be opened. Readings are not logged.",
-                        L"Sensors", MB_OK | MB_ICONWARNING);
+                        TITLE, MB_OK | MB_ICONWARNING);
         }
     }
 
-    CheckMenuItem(GetSystemMenu(Window, FALSE), IDM_LOG, MF_BYCOMMAND | (Logging ? MF_CHECKED : MF_UNCHECKED));
+    CheckMenuItem(GetMenu(Window), IDM_LOG, MF_BYCOMMAND | (Logging ? MF_CHECKED : MF_UNCHECKED));
     if (Logging) {
-        _snwprintf(Title, sizeof(Title) / sizeof(Title[0]), L"Sensors - logging to %s", LogPath);
+        _snwprintf(Title, sizeof(Title) / sizeof(Title[0]), TITLE L" - logging to %s", LogPath);
         Title[sizeof(Title) / sizeof(Title[0]) - 1] = 0;
         SetWindowTextW(Window, Title);
     } else {
-        SetWindowTextW(Window, L"Sensors");
+        SetWindowTextW(Window, TITLE);
     }
 
-    if (Remember &&
-        RegCreateKeyExW(HKEY_CURRENT_USER, SETTINGS_KEY, 0, NULL, 0, KEY_WRITE, NULL, &Key, NULL) == ERROR_SUCCESS) {
-        Value = Logging ? 1 : 0;
-        RegSetValueExW(Key, SETTINGS_LOG, 0, REG_DWORD, (const BYTE *)&Value, sizeof(Value));
-        RegCloseKey(Key);
+    if (Remember) {
+        WriteSetting(SETTINGS_LOG, Logging ? 1 : 0);
     }
 }
 
@@ -302,7 +346,8 @@ FormatValue (
     } else if (Kind == PIXPTHERM_FAN_SPEED) {
         _snwprintf(Text, Length, L"%ld RPM", Value);
     } else {
-        _snwprintf(Text, Length, L"%ld.%ld \x00B0""C", Value / 1000, (labs(Value) % 1000) / 100);
+        _snwprintf(Text, Length, Fahrenheit ? L"%s%ld.%ld \x00B0""F" : L"%s%ld.%ld \x00B0""C", (Value < 0 && Value > -1000) ? L"-" : L"",
+                   Value / 1000, (labs(Value) % 1000) / 100);
     }
 
     Text[Length - 1] = 0;
@@ -393,7 +438,7 @@ DrawSensor (
     OldFont = SelectObject(Dc, TextFont);
     SetTextColor(Dc, RGB(0, 0, 0));
     TextOutW(Dc, Area->left + 8, Area->top + 6, Sensor->Name, lstrlenW(Sensor->Name));
-    FormatValue(Sensor->Kind, Sensor->Last, Value, 32);
+    FormatValue(Sensor->Kind, Shown(Sensor->Kind, Sensor->Last), Value, 32);
     SelectObject(Dc, ValueFont);
     SetTextAlign(Dc, TA_RIGHT | TA_TOP);
     TextOutW(Dc, Area->right - 8, Area->top + 2, Value, lstrlenW(Value));
@@ -418,7 +463,7 @@ DrawSensor (
     //
 
     for (Index = 0; Index < Sensor->Count; Index += 1) {
-        LONG Sample = SampleAt(Sensor, Index);
+        LONG Sample = Shown(Sensor->Kind, SampleAt(Sensor, Index));
 
         if (Sample == NO_READING) {
             continue;
@@ -503,7 +548,7 @@ DrawSensor (
         }
 
         for (Index = From; Index < To && Index < Sensor->Count; Index += 1) {
-            LONG Sample = SampleAt(Sensor, Index);
+            LONG Sample = Shown(Sensor->Kind, SampleAt(Sensor, Index));
 
             if (Sample == NO_READING) {
                 continue;
@@ -577,6 +622,9 @@ Paint (
     Bitmap = CreateCompatibleBitmap(WindowDc, Client.right, Client.bottom);
     OldBitmap = SelectObject(Dc, Bitmap);
     FillRect(Dc, &Client, GetSysColorBrush(COLOR_BTNFACE));
+    SelectObject(Dc, TextFont);
+    SetBkMode(Dc, TRANSPARENT);
+    TextOutW(Dc, 12, 9, L"Show temperatures in:", 21);
 
     if (SensorCount == 0) {
         const WCHAR *Message = Driver == INVALID_HANDLE_VALUE ?
@@ -585,15 +633,15 @@ Paint (
 
         SelectObject(Dc, TextFont);
         SetBkMode(Dc, TRANSPARENT);
-        TextOutW(Dc, 12, 12, Message, lstrlenW(Message));
+        TextOutW(Dc, 12, TOP_BAR + 12, Message, lstrlenW(Message));
     } else {
         for (Index = 0; Index < SensorCount; Index += 1) {
             RECT Area;
 
             Area.left = 0;
             Area.right = Client.right;
-            Area.top = (LONG)((Client.bottom * Index) / SensorCount);
-            Area.bottom = (LONG)((Client.bottom * (Index + 1)) / SensorCount);
+            Area.top = TOP_BAR + (LONG)(((Client.bottom - TOP_BAR) * Index) / SensorCount);
+            Area.bottom = TOP_BAR + (LONG)(((Client.bottom - TOP_BAR) * (Index + 1)) / SensorCount);
             if (History[Index].Sample != NULL) {
                 DrawSensor(Dc, &History[Index], &Area);
             }
@@ -617,20 +665,36 @@ WindowProc (
 {
     switch (Message) {
     case WM_CREATE:
-        AppendMenuW(GetSystemMenu(Window, FALSE), MF_SEPARATOR, 0, NULL);
-        AppendMenuW(GetSystemMenu(Window, FALSE), MF_STRING, IDM_LOG, L"&Log readings to a file");
-        if (ReadLogSetting()) {
+        Fahrenheit = ReadSetting(SETTINGS_FAHRENHEIT);
+        UnitBox = CreateWindowW(L"COMBOBOX", L"", WS_CHILD | WS_VISIBLE | WS_TABSTOP | CBS_DROPDOWNLIST, 140, 5, 190, 120,
+                                Window, (HMENU)(INT_PTR)IDC_UNIT, ((CREATESTRUCTW *)LParam)->hInstance, NULL);
+        SendMessageW(UnitBox, WM_SETFONT, (WPARAM)TextFont, TRUE);
+        SendMessageW(UnitBox, CB_ADDSTRING, 0, (LPARAM)L"Degrees Celsius (\x00B0""C)");
+        SendMessageW(UnitBox, CB_ADDSTRING, 0, (LPARAM)L"Degrees Fahrenheit (\x00B0""F)");
+        SendMessageW(UnitBox, CB_SETCURSEL, Fahrenheit ? 1 : 0, 0);
+        if (ReadSetting(SETTINGS_LOG)) {
             SetLogging(Window, TRUE, FALSE);
         }
         SetTimer(Window, TIMER_ID, SAMPLE_MILLISECONDS, NULL);
         return 0;
 
-    case WM_SYSCOMMAND:
-        if ((WParam & 0xFFF0) == IDM_LOG) {
+    case WM_COMMAND:
+        switch (LOWORD(WParam)) {
+        case IDM_LOG:
             SetLogging(Window, !Logging, TRUE);
-            return 0;
+            break;
+
+        case IDC_UNIT:
+            if (HIWORD(WParam) == CBN_SELCHANGE) {
+                Fahrenheit = (BOOL)(SendMessageW(UnitBox, CB_GETCURSEL, 0, 0) == 1);
+                WriteSetting(SETTINGS_FAHRENHEIT, Fahrenheit ? 1 : 0);
+                InvalidateRect(Window, NULL, FALSE);
+            }
+
+            break;
         }
-        break;
+
+        return 0;
 
     case WM_TIMER:
         TakeReading();
@@ -669,8 +733,10 @@ MakeShortcut (
 
 Routine Description:
 
-    Makes the entry "Sensors" in the programs of the Start menu of all
-    users: a link to this program (as camset.exe makes its own).
+    Makes the entry "PiXP Hardware Sensors" in the folder "PiXP Apps" of the
+    programs of the Start menu of all users: a link to this program (as
+    camset.exe makes its own). The entry of the name the program had until
+    2026-12-26, "Sensors", is taken away.
 
 --*/
 
@@ -679,6 +745,7 @@ Routine Description:
     IPersistFile *File = NULL;
     WCHAR Program[MAX_PATH];
     WCHAR Folder[MAX_PATH];
+    WCHAR Old[MAX_PATH];
     HRESULT Result;
 
     GetModuleFileNameW(NULL, Program, MAX_PATH);
@@ -686,11 +753,17 @@ Routine Description:
         return 1;
     }
 
-    lstrcatW(Folder, L"\\Sensors.lnk");
+    lstrcpyW(Old, Folder);
+    lstrcatW(Old, L"\\Sensors.lnk");
+    DeleteFileW(Old);
+    lstrcatW(Folder, L"\\PiXP Apps");
+    CreateDirectoryW(Folder, NULL);
+    lstrcatW(Folder, L"\\PiXP Hardware Sensors.lnk");
     CoInitialize(NULL);
     Result = CoCreateInstance(&CLSID_ShellLink, NULL, CLSCTX_INPROC_SERVER, &IID_IShellLinkW, (VOID **)&Link);
     if (SUCCEEDED(Result)) {
         IShellLinkW_SetPath(Link, Program);
+        IShellLinkW_SetIconLocation(Link, Program, 0);
         IShellLinkW_SetDescription(Link, L"The temperatures of the board and the speed of its fan");
         Result = IShellLinkW_QueryInterface(Link, &IID_IPersistFile, (VOID **)&File);
         if (SUCCEEDED(Result)) {
@@ -716,6 +789,7 @@ WinMain (
     WNDCLASSW Class;
     HWND Window;
     MSG Message;
+    HMENU Menu, Options;
     RECT Work;
     NONCLIENTMETRICSW Metrics;
     int Width = 560;
@@ -750,15 +824,19 @@ WinMain (
     // A panel of 170 pixels for each sensor, in the middle of the work area.
     //
 
-    Height = 40 + 170 * (int)(SensorCount == 0 ? 1 : SensorCount);
+    Height = 60 + TOP_BAR + 170 * (int)(SensorCount == 0 ? 1 : SensorCount);
     SystemParametersInfoW(SPI_GETWORKAREA, 0, &Work, 0);
     if (Height > Work.bottom - Work.top) {
         Height = Work.bottom - Work.top;
     }
 
-    Window = CreateWindowW(L"PixpSensors", L"Sensors", WS_OVERLAPPEDWINDOW,
+    Menu = CreateMenu();
+    Options = CreatePopupMenu();
+    AppendMenuW(Options, MF_STRING, IDM_LOG, L"&Log readings to a file");
+    AppendMenuW(Menu, MF_POPUP, (UINT_PTR)Options, L"&Options");
+    Window = CreateWindowW(L"PixpSensors", TITLE, WS_OVERLAPPEDWINDOW | WS_CLIPCHILDREN,
                            Work.left + (Work.right - Work.left - Width) / 2,
-                           Work.top + (Work.bottom - Work.top - Height) / 2, Width, Height, NULL, NULL, Instance, NULL);
+                           Work.top + (Work.bottom - Work.top - Height) / 2, Width, Height, NULL, Menu, Instance, NULL);
     if (Window == NULL) {
         return 1;
     }

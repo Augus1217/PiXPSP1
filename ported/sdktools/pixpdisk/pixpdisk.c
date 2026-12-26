@@ -16,7 +16,9 @@ Abstract:
     for, which is why it is laid out as that program is, in three tabs:
 
     Disks       every disk with a map of its partitions and free space
-                (clicked, or walked with the arrow keys). A
+                (clicked, or walked with the arrow keys), the extended
+                partition a box around its logical drives; under the map
+                the same as a list, a line for each thing on each disk. A
                 partition can be made in free space, deleted, formatted, given
                 or denied a drive letter, and marked active; a disk without a
                 partition table can be given one.
@@ -36,7 +38,8 @@ Abstract:
     (ARCH-CASES.md), which heap memory is not.
 
     pixpdisk /shortcut      makes its entries in the Start menu of all users
-                            (All Programs and Administrative Tools, "Disks")
+                            ("PiXP Disk Management" in PiXP Apps of All
+                            Programs and in Administrative Tools)
                             and ends: setup has it run at the first logon of
                             an administrator
 
@@ -65,6 +68,10 @@ Abstract:
 #define REGION_FREE             0
 #define REGION_PRIMARY          1
 #define REGION_LOGICAL          2
+#define REGION_EXTENDED_FREE    3       // free space inside the extended partition
+
+#define IsFree(Kind)            ((Kind) == REGION_FREE || (Kind) == REGION_EXTENDED_FREE)
+#define IsInner(Kind)           ((Kind) == REGION_LOGICAL || (Kind) == REGION_EXTENDED_FREE)
 
 typedef struct _REGION {
     LONGLONG Offset;
@@ -97,6 +104,9 @@ typedef struct _DISK {
     ULONG LayoutBytes;
     REGION Regions[MAXIMUM_REGIONS];
     int RegionCount;
+    LONGLONG ExtendedOffset;            // the extended partition, the box its logical drives lie in
+    LONGLONG ExtendedLength;            // (0: the disk has none)
+    RECT ExtendedRectangle;             // in the map
 } DISK, *PDISK;
 
 //
@@ -166,16 +176,22 @@ typedef VOID (__stdcall *FMIFS_FORMATEX)(PWSTR DriveName, ULONG MediaType, PWSTR
 #define FMIFS_MEDIA_FIXED       12
 
 static HINSTANCE Instance;
-static HWND Main, Tab, Map, Details, Progress, Status, CancelButton;
+static HWND Main, Tab, Map, List, Details, Progress, Status, CancelButton;
+static BOOLEAN ListSync;                                // the list is being filled or its selection set from the map
+
+static VOID
+LayoutWindow (
+    VOID
+    );
 static HFONT Font, BoldFont;
 static DISK Disks[MAXIMUM_DISKS];
 static int DiskCount;
 static int SelectedDisk = -1, SelectedRegion = -1;      // region -1: the disk itself
 static JOB Job;
 static HANDLE JobThread;
-static const WCHAR *Title = L"Disks";
+static const WCHAR *Title = L"PiXP Disk Management";
 
-static const int DiskPage[] = { IDC_MAP, IDC_DETAILS, IDC_NEW, IDC_DELETE, IDC_FORMAT, IDC_LETTER, IDC_ACTIVE, IDC_INITIALIZE, IDC_REFRESH, 0 };
+static const int DiskPage[] = { IDC_MAP, IDC_LIST, IDC_DETAILS, IDC_NEW, IDC_DELETE, IDC_FORMAT, IDC_LETTER, IDC_ACTIVE, IDC_INITIALIZE, IDC_REFRESH, 0 };
 static const int BackupPage[] = { IDC_B_TEXT1, IDC_B_SOURCE, IDC_B_TEXT2, IDC_B_FILE, IDC_B_BROWSE, IDC_B_USED, IDC_B_START, 0 };
 static const int RestorePage[] = { IDC_R_TEXT1, IDC_R_FILE, IDC_R_BROWSE, IDC_R_TEXT2, IDC_R_TARGET, IDC_R_START, 0 };
 
@@ -370,6 +386,8 @@ Routine Description:
     PREGION Region;
 
     Disk->RegionCount = 0;
+    Disk->ExtendedOffset = 0;
+    Disk->ExtendedLength = 0;
     if (Layout == NULL) {
         return;
     }
@@ -393,6 +411,11 @@ Routine Description:
             }
 
             if (IsContainerPartition(Entry->Mbr.PartitionType)) {
+                if (Index < 4 && Disk->ExtendedLength == 0) {
+                    Disk->ExtendedOffset = Entry->StartingOffset.QuadPart;
+                    Disk->ExtendedLength = Entry->PartitionLength.QuadPart;
+                }
+
                 continue;
             }
         } else if (OccupiedCount < MAXIMUM_REGIONS) {
@@ -454,7 +477,43 @@ Routine Description:
         Position = Occupied[Other][1];
     }
 
-    UNREFERENCED_PARAMETER(Partitions);
+    //
+    // And the free space inside the extended partition, between and after
+    // its logical drives: shown, so that the map says where the room is; a
+    // new partition is not made there.
+    //
+
+    if (Disk->ExtendedLength != 0) {
+        Position = Disk->ExtendedOffset;
+        End = Disk->ExtendedOffset + Disk->ExtendedLength;
+        while (Position < End && Disk->RegionCount < MAXIMUM_REGIONS) {
+            Next = End;
+            Other = -1;
+            for (Index = 0; Index < Partitions; Index += 1) {
+                if (Disk->Regions[Index].Kind == REGION_LOGICAL &&
+                    Disk->Regions[Index].Offset + Disk->Regions[Index].Length > Position && Disk->Regions[Index].Offset < Next) {
+                    Next = Disk->Regions[Index].Offset;
+                    Other = Index;
+                }
+            }
+
+            if (Next - Position >= 2 * MEGABYTE) {
+                Region = &Disk->Regions[Disk->RegionCount++];
+                ZeroMemory(Region, sizeof(REGION));
+                Region->Offset = Position;
+                Region->Length = Next - Position;
+                Region->Kind = REGION_EXTENDED_FREE;
+                Region->LayoutIndex = -1;
+            }
+
+            if (Other < 0) {
+                break;
+            }
+
+            Position = Disk->Regions[Other].Offset + Disk->Regions[Other].Length;
+        }
+    }
+
     qsort(Disk->Regions, Disk->RegionCount, sizeof(REGION), CompareRegions);
 }
 
@@ -515,7 +574,7 @@ Routine Description:
             }
 
             for (r = 0; r < Disks[d].RegionCount; r += 1) {
-                if (Disks[d].Regions[r].Kind != REGION_FREE &&
+                if (!IsFree(Disks[d].Regions[r].Kind) &&
                     Disks[d].Regions[r].Offset == Extents->Extents[0].StartingOffset.QuadPart) {
                     Region = &Disks[d].Regions[r];
                     Disk = &Disks[d];
@@ -727,8 +786,8 @@ Routine Description:
     }
 
     SizeText(Region->Length, Size);
-    if (Region->Kind == REGION_FREE) {
-        wsprintfW(Text, L"Disk %lu, free space (%s)", Disk->Number, Size);
+    if (IsFree(Region->Kind)) {
+        wsprintfW(Text, Region->Kind == REGION_FREE ? L"Disk %lu, free space (%s)" : L"Disk %lu, free space in the extended partition (%s)", Disk->Number, Size);
     } else if (Region->Letter != 0) {
         wsprintfW(Text, L"Disk %lu, partition %lu (%c: %s%s%s, %s)", Disk->Number, Region->Number, Region->Letter,
                   Region->Label, Region->Label[0] ? L", " : L"", Region->FileSystem, Size);
@@ -736,6 +795,171 @@ Routine Description:
         wsprintfW(Text, L"Disk %lu, partition %lu (%s%s%s)", Disk->Number, Region->Number,
                   Region->FileSystem, Region->FileSystem[0] ? L", " : L"", Size);
     }
+}
+
+//
+// The list under the map: every disk and, under each, what is on it in the
+// order it lies there, a line each. The data of a line is the disk's index in
+// the high word and the region's index plus one in the low (zero, or 0xFFFF
+// for the line of the extended partition: the disk itself).
+//
+
+static VOID
+ListColumn (
+    int Index,
+    WCHAR *Text,
+    int Width,
+    BOOLEAN Right
+    )
+{
+    LVCOLUMNW Column;
+
+    ZeroMemory(&Column, sizeof(Column));
+    Column.mask = LVCF_TEXT | LVCF_WIDTH | LVCF_FMT | LVCF_SUBITEM;
+    Column.fmt = Right ? LVCFMT_RIGHT : LVCFMT_LEFT;
+    Column.cx = Width;
+    Column.pszText = Text;
+    Column.iSubItem = Index;
+    SendMessageW(List, LVM_INSERTCOLUMNW, Index, (LPARAM)&Column);
+}
+
+static int
+ListRow (
+    LPARAM Data,
+    WCHAR *Text
+    )
+{
+    LVITEMW Item;
+
+    ZeroMemory(&Item, sizeof(Item));
+    Item.mask = LVIF_TEXT | LVIF_PARAM;
+    Item.iItem = 0x7FFFFFFF;
+    Item.pszText = Text;
+    Item.lParam = Data;
+    return (int)SendMessageW(List, LVM_INSERTITEMW, 0, (LPARAM)&Item);
+}
+
+static VOID
+ListCell (
+    int Row,
+    int Column,
+    WCHAR *Text
+    )
+{
+    LVITEMW Item;
+
+    ZeroMemory(&Item, sizeof(Item));
+    Item.iSubItem = Column;
+    Item.pszText = Text;
+    SendMessageW(List, LVM_SETITEMTEXTW, Row, (LPARAM)&Item);
+}
+
+static VOID
+FillList (
+    VOID
+    )
+{
+    WCHAR Text[160];
+    int d, r, Row;
+    BOOLEAN Extended;
+
+    ListSync = TRUE;
+    SendMessageW(List, WM_SETREDRAW, FALSE, 0);
+    SendMessageW(List, LVM_DELETEALLITEMS, 0, 0);
+    for (d = 0; d < DiskCount; d += 1) {
+        PDISK Disk = &Disks[d];
+
+        wsprintfW(Text, L"Disk %lu", Disk->Number);
+        Row = ListRow(MAKELONG(0, d), Text);
+        ListCell(Row, 1, Disk->Style == PARTITION_STYLE_MBR ? L"MBR disk" : Disk->Style == PARTITION_STYLE_GPT ? L"GPT disk" : L"No partition table");
+        ListCell(Row, 3, Disk->Model);
+        ListCell(Row, 4, Disk->Bus);
+        SizeText(Disk->Size, Text);
+        ListCell(Row, 5, Text);
+        ListCell(Row, 8, Disk->HasSystem ? L"Windows runs from it" : L"");
+        Extended = FALSE;
+        for (r = 0; r < Disk->RegionCount; r += 1) {
+            PREGION Region = &Disk->Regions[r];
+            BOOLEAN Inner = (BOOLEAN)IsInner(Region->Kind);
+
+            if (Inner && !Extended) {
+                Extended = TRUE;
+                Row = ListRow(MAKELONG(0xFFFF, d), L"    Extended partition");
+                ListCell(Row, 1, L"Extended");
+                SizeText(Disk->ExtendedLength, Text);
+                ListCell(Row, 5, Text);
+                wsprintfW(Text, L"%lu MB", (ULONG)(Disk->ExtendedOffset / MEGABYTE));
+                ListCell(Row, 7, Text);
+            }
+
+            if (IsFree(Region->Kind)) {
+                wsprintfW(Text, L"%sFree space", Inner ? L"        " : L"    ");
+            } else {
+                wsprintfW(Text, L"%sPartition %lu", Inner ? L"        " : L"    ", Region->Number);
+            }
+
+            Row = ListRow(MAKELONG(r + 1, d), Text);
+            ListCell(Row, 1, IsFree(Region->Kind) ? L"Free" : Region->Kind == REGION_LOGICAL ? L"Logical drive" :
+                             Disk->Style == PARTITION_STYLE_GPT ? L"Partition" : L"Primary");
+            if (Region->Letter != 0) {
+                wsprintfW(Text, L"%c:", Region->Letter);
+                ListCell(Row, 2, Text);
+            }
+
+            ListCell(Row, 3, Region->Label);
+            ListCell(Row, 4, Region->FileSystem);
+            SizeText(Region->Length, Text);
+            ListCell(Row, 5, Text);
+            if (Region->HaveSpace) {
+                SizeText((LONGLONG)Region->Free, Text);
+                ListCell(Row, 6, Text);
+            }
+
+            wsprintfW(Text, L"%lu MB", (ULONG)(Region->Offset / MEGABYTE));
+            ListCell(Row, 7, Text);
+            ListCell(Row, 8, Region->System ? L"System" : Region->Active ? L"Active" : L"");
+        }
+    }
+
+    SendMessageW(List, WM_SETREDRAW, TRUE, 0);
+    InvalidateRect(List, NULL, TRUE);
+    ListSync = FALSE;
+}
+
+static VOID
+SyncList (
+    VOID
+    )
+
+/*++
+
+Routine Description:
+
+    The line of the list that is what the map has selected, selected.
+
+--*/
+
+{
+    LVITEMW Item;
+    int Row, Count = (int)SendMessageW(List, LVM_GETITEMCOUNT, 0, 0);
+    LPARAM Want = (SelectedDisk < 0) ? (LPARAM)-1 : MAKELONG(SelectedRegion + 1, SelectedDisk);
+
+    ListSync = TRUE;
+    for (Row = 0; Row < Count; Row += 1) {
+        ZeroMemory(&Item, sizeof(Item));
+        Item.mask = LVIF_PARAM;
+        Item.iItem = Row;
+        SendMessageW(List, LVM_GETITEMW, 0, (LPARAM)&Item);
+        Item.mask = LVIF_STATE;
+        Item.stateMask = LVIS_SELECTED | LVIS_FOCUSED;
+        Item.state = (Item.lParam == Want) ? (LVIS_SELECTED | LVIS_FOCUSED) : 0;
+        SendMessageW(List, LVM_SETITEMSTATE, Row, (LPARAM)&Item);
+        if (Item.lParam == Want) {
+            SendMessageW(List, LVM_ENSUREVISIBLE, Row, FALSE);
+        }
+    }
+
+    ListSync = FALSE;
 }
 
 static VOID
@@ -760,15 +984,17 @@ ShowDetails (
         if (Disk->HasSystem) {
             lstrcatW(Text, L"\r\nWindows runs from this disk, or the machine starts from it.");
         }
-    } else if (Disk != NULL && Region->Kind == REGION_FREE) {
+    } else if (Disk != NULL && IsFree(Region->Kind)) {
         SizeText(Region->Length, Size);
-        swprintf(Text, L"Free space on disk %lu: %s, from megabyte %I64d.\r\n\"New Partition\" makes a partition here.",
+        swprintf(Text, Region->Kind == REGION_FREE ?
+                 L"Free space on disk %lu: %s, from megabyte %I64d.\r\n\"New Partition\" makes a partition here." :
+                 L"Free space inside the extended partition of disk %lu: %s, from megabyte %I64d.\r\nThis program makes primary partitions only: a logical drive is not made here.",
                  Disk->Number, Size, Region->Offset / MEGABYTE);
     } else if (Disk != NULL) {
         SizeText(Region->Length, Size);
         swprintf(Text, L"Partition %lu of disk %lu: %s, from megabyte %I64d, %s%s, type %02X.\r\n",
                  Region->Number, Disk->Number, Size, Region->Offset / MEGABYTE,
-                 Region->Kind == REGION_LOGICAL ? L"logical drive" : L"primary", Region->Active ? L", active" : L"", Region->Type);
+                 Region->Kind == REGION_LOGICAL ? L"logical drive in the extended partition" : L"primary", Region->Active ? L", active" : L"", Region->Type);
         if (Region->Volume[0] == 0) {
             lstrcatW(Text, L"Windows has made no volume of it.");
         } else {
@@ -803,12 +1029,13 @@ ShowDetails (
     }
 
     SetWindowTextW(Details, Text);
+    SyncList();
     Mbr = (BOOLEAN)(Disk != NULL && Disk->Style == PARTITION_STYLE_MBR);
-    Partition = (BOOLEAN)(Region != NULL && Region->Kind != REGION_FREE && Mbr && !Region->System);
+    Partition = (BOOLEAN)(Region != NULL && !IsFree(Region->Kind) && Mbr && !Region->System);
     EnableWindow(GetDlgItem(Main, IDC_NEW), Region != NULL && Region->Kind == REGION_FREE && Disk->Style != PARTITION_STYLE_GPT);
     EnableWindow(GetDlgItem(Main, IDC_DELETE), Partition);
-    EnableWindow(GetDlgItem(Main, IDC_FORMAT), Region != NULL && Region->Kind != REGION_FREE && Region->Volume[0] != 0 && !Region->System);
-    EnableWindow(GetDlgItem(Main, IDC_LETTER), Region != NULL && Region->Kind != REGION_FREE && Region->Volume[0] != 0 && !Region->System);
+    EnableWindow(GetDlgItem(Main, IDC_FORMAT), Region != NULL && !IsFree(Region->Kind) && Region->Volume[0] != 0 && !Region->System);
+    EnableWindow(GetDlgItem(Main, IDC_LETTER), Region != NULL && !IsFree(Region->Kind) && Region->Volume[0] != 0 && !Region->System);
     EnableWindow(GetDlgItem(Main, IDC_ACTIVE), Region != NULL && Region->Kind == REGION_PRIMARY && Mbr && !Region->Active);
     EnableWindow(GetDlgItem(Main, IDC_INITIALIZE), Disk != NULL && Disk->Style == PARTITION_STYLE_RAW);
 }
@@ -848,7 +1075,7 @@ Routine Description:
         }
 
         for (r = 0; r < Disks[d].RegionCount; r += 1) {
-            if (Disks[d].Regions[r].Kind == REGION_FREE) {
+            if (IsFree(Disks[d].Regions[r].Kind)) {
                 continue;
             }
 
@@ -888,7 +1115,9 @@ Refresh (
     }
 
     FillCombos();
+    FillList();
     ShowDetails();
+    LayoutWindow();
     InvalidateRect(Map, NULL, TRUE);
     SetCursor(Old);
 }
@@ -899,8 +1128,10 @@ Refresh (
 // so that a small partition beside a large one can still be read and clicked.
 //
 
-#define ROW_HEIGHT      66
+#define ROW_HEIGHT      84
 #define NAME_WIDTH      150
+#define INNER_TOP       17              // of a logical drive under the caption of the extended partition
+#define INNER_BOTTOM    4
 
 static double
 Root (
@@ -922,19 +1153,81 @@ Root (
 }
 
 static VOID
+PlaceRegions (
+    PDISK Disk,
+    int Top,
+    int Left,
+    int Width
+    )
+
+/*++
+
+Routine Description:
+
+    Where each partition and free space of a disk lies in its row of the map,
+    and the box of the extended partition around its logical drives and the
+    free space between them, which are drawn inside it, smaller.
+
+--*/
+
+{
+    double Total = 0, Sum = 0;
+    int First = -1, Last = -1;
+    int r;
+
+    SetRectEmpty(&Disk->ExtendedRectangle);
+    for (r = 0; r < Disk->RegionCount; r += 1) {
+        Total += Root((double)Disk->Regions[r].Length);
+    }
+
+    for (r = 0; r < Disk->RegionCount; r += 1) {
+        PREGION Region = &Disk->Regions[r];
+        int From = Left + (int)(Width * Sum / Total);
+        int To;
+
+        Sum += Root((double)Region->Length);
+        To = Left + (int)(Width * Sum / Total);
+        if (IsInner(Region->Kind)) {
+            SetRect(&Region->Rectangle, From + 4, Top + INNER_TOP, To - 6, Top + ROW_HEIGHT - 8 - INNER_BOTTOM);
+            if (First < 0) {
+                First = From;
+            }
+
+            Last = To;
+        } else {
+            SetRect(&Region->Rectangle, From, Top, To - 2, Top + ROW_HEIGHT - 8);
+        }
+    }
+
+    if (First >= 0) {
+        SetRect(&Disk->ExtendedRectangle, First, Top, Last - 2, Top + ROW_HEIGHT - 8);
+    }
+}
+
+static VOID
 PaintMap (
     HWND Window
     )
 {
     PAINTSTRUCT Paint;
-    HDC Dc = BeginPaint(Window, &Paint);
+    HDC Screen = BeginPaint(Window, &Paint);
+    HDC Dc;
+    HBITMAP Bitmap, OldBitmap;
     RECT Client, Box;
     HBRUSH Brush;
     HPEN Pen, OldPen;
     WCHAR Text[160], Size[32];
     int d, r;
 
+    //
+    // Drawn into a bitmap and copied to the window in one piece: nothing of
+    // the map is ever on the screen half drawn.
+    //
+
     GetClientRect(Window, &Client);
+    Dc = CreateCompatibleDC(Screen);
+    Bitmap = CreateCompatibleBitmap(Screen, Client.right > 0 ? Client.right : 1, Client.bottom > 0 ? Client.bottom : 1);
+    OldBitmap = SelectObject(Dc, Bitmap);
     FillRect(Dc, &Client, (HBRUSH)GetStockObject(WHITE_BRUSH));
     SetBkMode(Dc, TRANSPARENT);
     for (d = 0; d < DiskCount; d += 1) {
@@ -942,10 +1235,22 @@ PaintMap (
         int Top = 6 + d * ROW_HEIGHT;
         int Left = NAME_WIDTH + 12;
         int Width = Client.right - Left - 8;
-        double Total = 0, Sum = 0;
 
         //
-        // The name box.
+        // A line between this disk and the one above it.
+        //
+
+        if (d != 0) {
+            Pen = CreatePen(PS_SOLID, 1, RGB(170, 170, 170));
+            OldPen = SelectObject(Dc, Pen);
+            MoveToEx(Dc, 6, Top - 5, NULL);
+            LineTo(Dc, Client.right - 6, Top - 5);
+            SelectObject(Dc, OldPen);
+            DeleteObject(Pen);
+        }
+
+        //
+        // The name box: the number of the disk first, then what it is.
         //
 
         SetRect(&Box, 6, Top, NAME_WIDTH + 6, Top + ROW_HEIGHT - 8);
@@ -955,12 +1260,14 @@ PaintMap (
         FrameRect(Dc, &Box, (HBRUSH)GetStockObject(GRAY_BRUSH));
         SelectObject(Dc, BoldFont);
         wsprintfW(Text, L"Disk %lu", Disk->Number);
-        TextOutW(Dc, Box.left + 6, Box.top + 4, Text, lstrlenW(Text));
+        TextOutW(Dc, Box.left + 6, Box.top + 5, Text, lstrlenW(Text));
         SelectObject(Dc, Font);
         SizeText(Disk->Size, Size);
         wsprintfW(Text, L"%s%s%s", Size, Disk->Bus[0] ? L", " : L"", Disk->Bus);
-        TextOutW(Dc, Box.left + 6, Box.top + 20, Text, lstrlenW(Text));
-        Box.left += 6; Box.top += 36; Box.right -= 4;
+        TextOutW(Dc, Box.left + 6, Box.top + 23, Text, lstrlenW(Text));
+        lstrcpyW(Text, Disk->Style == PARTITION_STYLE_MBR ? L"MBR" : Disk->Style == PARTITION_STYLE_GPT ? L"GPT" : L"Not initialized");
+        TextOutW(Dc, Box.left + 6, Box.top + 39, Text, lstrlenW(Text));
+        Box.left += 6; Box.top += 55; Box.right -= 4;
         DrawTextW(Dc, Disk->Model, -1, &Box, DT_LEFT | DT_SINGLELINE | DT_END_ELLIPSIS | DT_NOPREFIX);
 
         //
@@ -975,21 +1282,38 @@ PaintMap (
             continue;
         }
 
-        for (r = 0; r < Disk->RegionCount; r += 1) {
-            Total += Root((double)Disk->Regions[r].Length);
+        PlaceRegions(Disk, Top, Left, Width);
+
+        //
+        // The extended partition: a box of its own colour with its name, and
+        // its logical drives inside it.
+        //
+
+        if (!IsRectEmpty(&Disk->ExtendedRectangle)) {
+            Box = Disk->ExtendedRectangle;
+            Brush = CreateSolidBrush(RGB(214, 236, 214));
+            FillRect(Dc, &Box, Brush);
+            DeleteObject(Brush);
+            Pen = CreatePen(PS_SOLID, 2, RGB(0, 128, 0));
+            OldPen = SelectObject(Dc, Pen);
+            SelectObject(Dc, GetStockObject(NULL_BRUSH));
+            Rectangle(Dc, Box.left + 1, Box.top + 1, Box.right, Box.bottom);
+            SelectObject(Dc, OldPen);
+            DeleteObject(Pen);
+            SizeText(Disk->ExtendedLength, Size);
+            wsprintfW(Text, L"Extended partition, %s", Size);
+            Box.left += 6; Box.top += 2; Box.right -= 4; Box.bottom = Box.top + 14;
+            SetTextColor(Dc, RGB(0, 96, 0));
+            DrawTextW(Dc, Text, -1, &Box, DT_LEFT | DT_SINGLELINE | DT_END_ELLIPSIS | DT_NOPREFIX);
+            SetTextColor(Dc, RGB(0, 0, 0));
         }
 
         for (r = 0; r < Disk->RegionCount; r += 1) {
             PREGION Region = &Disk->Regions[r];
-            int From = Left + (int)(Width * Sum / Total);
-            int To;
             COLORREF Colour;
 
-            Sum += Root((double)Region->Length);
-            To = Left + (int)(Width * Sum / Total);
-            SetRect(&Region->Rectangle, From, Top, To - 2, Top + ROW_HEIGHT - 8);
             Box = Region->Rectangle;
-            if (Region->Kind == REGION_FREE) {
+            if (IsFree(Region->Kind)) {
                 Colour = RGB(250, 250, 250);
             } else if (lstrcmpiW(Region->FileSystem, L"NTFS") == 0) {
                 Colour = RGB(176, 204, 240);
@@ -999,7 +1323,7 @@ PaintMap (
                 Colour = RGB(222, 214, 190);
             }
 
-            Brush = (Region->Kind == REGION_FREE) ? CreateHatchBrush(HS_BDIAGONAL, RGB(200, 200, 200)) : CreateSolidBrush(Colour);
+            Brush = IsFree(Region->Kind) ? CreateHatchBrush(HS_BDIAGONAL, RGB(200, 200, 200)) : CreateSolidBrush(Colour);
             SetBkColor(Dc, RGB(250, 250, 250));
             SetBkMode(Dc, OPAQUE);
             FillRect(Dc, &Box, Brush);
@@ -1014,8 +1338,8 @@ PaintMap (
             DeleteObject(Pen);
 
             SizeText(Region->Length, Size);
-            InflateRect(&Box, -5, -4);
-            if (Region->Kind == REGION_FREE) {
+            InflateRect(&Box, -5, -3);
+            if (IsFree(Region->Kind)) {
                 lstrcpyW(Text, L"Free");
             } else if (Region->Letter != 0) {
                 wsprintfW(Text, L"%c: %s", Region->Letter, Region->Label);
@@ -1026,26 +1350,34 @@ PaintMap (
             SelectObject(Dc, BoldFont);
             DrawTextW(Dc, Text, -1, &Box, DT_LEFT | DT_SINGLELINE | DT_END_ELLIPSIS | DT_NOPREFIX);
             SelectObject(Dc, Font);
-            Box.top += 16;
-            if (Region->Kind == REGION_FREE) {
+            Box.top += 15;
+            if (IsFree(Region->Kind)) {
                 lstrcpyW(Text, Size);
             } else {
                 wsprintfW(Text, L"%s%s%s", Region->FileSystem, Region->FileSystem[0] ? L"  " : L"", Size);
             }
 
             DrawTextW(Dc, Text, -1, &Box, DT_LEFT | DT_SINGLELINE | DT_END_ELLIPSIS | DT_NOPREFIX);
-            Box.top += 15;
+            Box.top += 14;
             Text[0] = 0;
             if (Region->System) {
                 lstrcpyW(Text, L"System");
             } else if (Region->Active) {
                 lstrcpyW(Text, L"Active");
+            } else if (Region->Kind == REGION_PRIMARY && Disk->Style == PARTITION_STYLE_MBR) {
+                lstrcpyW(Text, L"Primary");
+            } else if (Region->Kind == REGION_LOGICAL) {
+                lstrcpyW(Text, L"Logical");
             }
 
             DrawTextW(Dc, Text, -1, &Box, DT_LEFT | DT_SINGLELINE | DT_END_ELLIPSIS | DT_NOPREFIX);
         }
     }
 
+    BitBlt(Screen, 0, 0, Client.right, Client.bottom, Dc, 0, 0, SRCCOPY);
+    SelectObject(Dc, OldBitmap);
+    DeleteObject(Bitmap);
+    DeleteDC(Dc);
     EndPaint(Window, &Paint);
 }
 
@@ -1753,7 +2085,7 @@ Routine Description:
             }
 
             for (r = 0; r < Disks[d].RegionCount; r += 1) {
-                if (Disks[d].Regions[r].Kind != REGION_FREE && Disks[d].Regions[r].Offset == Offset && Disks[d].Regions[r].Volume[0] != 0) {
+                if (!IsFree(Disks[d].Regions[r].Kind) && Disks[d].Regions[r].Offset == Offset && Disks[d].Regions[r].Volume[0] != 0) {
                     lstrcpyW(Volume, Disks[d].Regions[r].Volume);
                     RegionName(&Disks[d], &Disks[d].Regions[r], Name);
                     SelectedDisk = d;
@@ -1861,7 +2193,9 @@ NewPartition (
     }
 
     FillCombos();
+    FillList();
     ShowDetails();
+    LayoutWindow();
     InvalidateRect(Map, NULL, TRUE);
     if (Choices.DoFormat) {
         StartFormat(Volume, &Choices, Name);
@@ -1880,7 +2214,7 @@ DeletePartition (
     WCHAR Name[200], What[260], Root[8];
     DWORD Returned;
 
-    if (Disk == NULL || Region == NULL || Region->Kind == REGION_FREE || Region->System || Disk->Style != PARTITION_STYLE_MBR) {
+    if (Disk == NULL || Region == NULL || IsFree(Region->Kind) || Region->System || Disk->Style != PARTITION_STYLE_MBR) {
         return;
     }
 
@@ -2116,7 +2450,7 @@ StartBackup (
             LONGLONG End = MEGABYTE;
 
             for (r = 0; r < Disk->RegionCount; r += 1) {
-                if (Disk->Regions[r].Kind != REGION_FREE && Disk->Regions[r].Offset + Disk->Regions[r].Length > End) {
+                if (!IsFree(Disk->Regions[r].Kind) && Disk->Regions[r].Offset + Disk->Regions[r].Length > End) {
                     End = Disk->Regions[r].Offset + Disk->Regions[r].Length;
                 }
             }
@@ -2283,19 +2617,31 @@ Place (
 }
 
 static VOID
-Layout (
+LayoutWindow (
     VOID
     )
 {
     RECT Client;
-    int Width, Height, Index, x;
+    int Width, Height, Index, x, Available, MapHeight;
     static const int Buttons[] = { IDC_NEW, IDC_DELETE, IDC_FORMAT, IDC_LETTER, IDC_ACTIVE, IDC_INITIALIZE, IDC_REFRESH };
 
     GetClientRect(Main, &Client);
     Width = Client.right;
     Height = Client.bottom;
     MoveWindow(Tab, 4, 4, Width - 8, Height - 44, TRUE);
-    Place(IDC_MAP, 14, 34, Width - 28, Height - 34 - 44 - 110);
+    //
+    // The map as high as its disks need, the list below it with the rest; a
+    // list of three lines at the least.
+    //
+
+    Available = Height - 34 - 44 - 110;
+    MapHeight = (DiskCount > 0 ? DiskCount : 1) * ROW_HEIGHT + 10;
+    if (MapHeight > Available - 80) {
+        MapHeight = Available - 80;
+    }
+
+    Place(IDC_MAP, 14, 34, Width - 28, MapHeight);
+    Place(IDC_LIST, 14, 34 + MapHeight + 6, Width - 28, Available - MapHeight - 6);
     x = 14;
     for (Index = 0; Index < 7; Index += 1) {
         Place(Buttons[Index], x, Height - 44 - 104, 102, 24);
@@ -2355,6 +2701,19 @@ MainProcedure (
         SendMessageW(Tab, TCM_INSERTITEMW, 2, (LPARAM)&Item);
 
         Map = Control(L"PixpDiskMap", L"", WS_VISIBLE | WS_TABSTOP, IDC_MAP);
+        List = CreateWindowExW(WS_EX_CLIENTEDGE, WC_LISTVIEWW, L"", WS_CHILD | WS_VISIBLE | WS_TABSTOP | LVS_REPORT | LVS_SINGLESEL | LVS_SHOWSELALWAYS | LVS_NOSORTHEADER,
+                               0, 0, 10, 10, Main, (HMENU)(INT_PTR)IDC_LIST, Instance, NULL);
+        SendMessageW(List, WM_SETFONT, (WPARAM)Font, TRUE);
+        SendMessageW(List, LVM_SETEXTENDEDLISTVIEWSTYLE, 0, LVS_EX_FULLROWSELECT);
+        ListColumn(0, L"Disk / partition", 150, FALSE);
+        ListColumn(1, L"Type", 100, FALSE);
+        ListColumn(2, L"Drive", 44, FALSE);
+        ListColumn(3, L"Label", 120, FALSE);
+        ListColumn(4, L"File system", 76, FALSE);
+        ListColumn(5, L"Size", 76, TRUE);
+        ListColumn(6, L"Free", 76, TRUE);
+        ListColumn(7, L"Starts at", 76, TRUE);
+        ListColumn(8, L"Status", 120, FALSE);
         Details = Control(L"STATIC", L"", WS_VISIBLE | SS_LEFT | SS_NOPREFIX, IDC_DETAILS);
         Control(L"BUTTON", L"&New Partition...", WS_VISIBLE | WS_TABSTOP, IDC_NEW);
         Control(L"BUTTON", L"&Delete", WS_VISIBLE | WS_TABSTOP, IDC_DELETE);
@@ -2386,7 +2745,15 @@ MainProcedure (
         Progress = Control(PROGRESS_CLASSW, L"", 0, IDC_PROGRESS);
         CancelButton = Control(L"BUTTON", L"Cancel", 0, IDC_CANCEL);
         Status = Control(L"STATIC", L"", WS_VISIBLE | SS_LEFT | SS_NOPREFIX | SS_ENDELLIPSIS, IDC_STATUS);
-        Layout();
+        //
+        // The tab control under every other control: it was made first, which
+        // put it above them, and each time the window was uncovered it drew
+        // its empty page over the map and the buttons (the owner, 2026-12-26:
+        // "if anything goes on top of the screen it goes white").
+        //
+
+        SetWindowPos(Tab, HWND_BOTTOM, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
+        LayoutWindow();
         ShowPage(0);
         Refresh();
         SetFocus(Map);
@@ -2398,17 +2765,36 @@ MainProcedure (
         return 0;
 
     case WM_SIZE:
-        Layout();
+        LayoutWindow();
         return 0;
 
     case WM_GETMINMAXINFO:
         ((MINMAXINFO *)LongParameter)->ptMinTrackSize.x = 780;
-        ((MINMAXINFO *)LongParameter)->ptMinTrackSize.y = 420;
+        ((MINMAXINFO *)LongParameter)->ptMinTrackSize.y = 540;
         return 0;
 
     case WM_NOTIFY:
         if (((NMHDR *)LongParameter)->idFrom == IDC_TAB && ((NMHDR *)LongParameter)->code == TCN_SELCHANGE) {
             ShowPage((int)SendMessageW(Tab, TCM_GETCURSEL, 0, 0));
+        }
+
+        //
+        // A line of the list chosen: the same thing chosen in the map.
+        //
+
+        if (((NMHDR *)LongParameter)->idFrom == IDC_LIST && ((NMHDR *)LongParameter)->code == LVN_ITEMCHANGED && !ListSync) {
+            NMLISTVIEW *Change = (NMLISTVIEW *)LongParameter;
+
+            if ((Change->uChanged & LVIF_STATE) != 0 && (Change->uNewState & LVIS_SELECTED) != 0 && (Change->uOldState & LVIS_SELECTED) == 0) {
+                int Disk = HIWORD(Change->lParam), Region = LOWORD(Change->lParam);
+
+                if (Disk < DiskCount) {
+                    SelectedDisk = Disk;
+                    SelectedRegion = (Region == 0 || Region == 0xFFFF || Region > Disks[Disk].RegionCount) ? -1 : Region - 1;
+                    ShowDetails();
+                    InvalidateRect(Map, NULL, FALSE);
+                }
+            }
         }
 
         return 0;
@@ -2492,7 +2878,9 @@ MakeShortcuts (
 
 Routine Description:
 
-    "Disks" in All Programs and in Administrative Tools of all users.
+    "PiXP Disk Management" in the folder "PiXP Apps" of All Programs and in
+    Administrative Tools, of all users. The entries of the name the program
+    had until 2026-12-26, "Disks", are taken away.
 
 --*/
 
@@ -2502,6 +2890,7 @@ Routine Description:
     IPersistFile *File = NULL;
     WCHAR Program[MAX_PATH];
     WCHAR Folder[MAX_PATH];
+    WCHAR Old[MAX_PATH];
     HRESULT Result;
     int Index;
 
@@ -2510,12 +2899,21 @@ Routine Description:
     Result = CoCreateInstance(&CLSID_ShellLink, NULL, CLSCTX_INPROC_SERVER, &IID_IShellLinkW, (VOID **)&Link);
     if (SUCCEEDED(Result)) {
         IShellLinkW_SetPath(Link, Program);
+        IShellLinkW_SetIconLocation(Link, Program, 0);
         IShellLinkW_SetDescription(Link, L"Disks and partitions; save a disk to an image file and write one back");
         Result = IShellLinkW_QueryInterface(Link, &IID_IPersistFile, (VOID **)&File);
         if (SUCCEEDED(Result)) {
             for (Index = 0; Index < 2; Index += 1) {
                 if (SHGetSpecialFolderPathW(NULL, Folder, Folders[Index], TRUE)) {
-                    lstrcatW(Folder, L"\\Disks.lnk");
+                    lstrcpyW(Old, Folder);
+                    lstrcatW(Old, L"\\Disks.lnk");
+                    DeleteFileW(Old);
+                    if (Index == 0) {
+                        lstrcatW(Folder, L"\\PiXP Apps");
+                        CreateDirectoryW(Folder, NULL);
+                    }
+
+                    lstrcatW(Folder, L"\\PiXP Disk Management.lnk");
                     IPersistFile_Save(File, Folder, TRUE);
                 }
             }
@@ -2550,7 +2948,7 @@ WinMain (
     }
 
     Controls.dwSize = sizeof(Controls);
-    Controls.dwICC = ICC_TAB_CLASSES | ICC_PROGRESS_CLASS;
+    Controls.dwICC = ICC_TAB_CLASSES | ICC_PROGRESS_CLASS | ICC_LISTVIEW_CLASSES;
     InitCommonControlsEx(&Controls);
 
     ZeroMemory(&Class, sizeof(Class));
@@ -2561,12 +2959,12 @@ WinMain (
     RegisterClassW(&Class);
 
     Class.lpfnWndProc = MainProcedure;
-    Class.hIcon = LoadIcon(NULL, IDI_APPLICATION);
+    Class.hIcon = LoadIconW(Instance, MAKEINTRESOURCEW(IDI_DISKS));
     Class.hbrBackground = (HBRUSH)(COLOR_BTNFACE + 1);
     Class.lpszClassName = L"PixpDisks";
     RegisterClassW(&Class);
 
-    Window = CreateWindowExW(0, L"PixpDisks", Title, WS_OVERLAPPEDWINDOW | WS_CLIPCHILDREN, CW_USEDEFAULT, CW_USEDEFAULT, 800, 520,
+    Window = CreateWindowExW(0, L"PixpDisks", Title, WS_OVERLAPPEDWINDOW | WS_CLIPCHILDREN, CW_USEDEFAULT, CW_USEDEFAULT, 880, 660,
                              NULL, NULL, Instance, NULL);
     if (Window == NULL) {
         return 1;

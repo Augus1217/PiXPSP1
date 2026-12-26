@@ -48,6 +48,10 @@ export WINEDEBUG=-all
 T=$(mktemp -d /tmp/xpcc.XXXXXX)
 objs=
 for s in $XP_SRCS; do
+    # (a resource script: compiled by rc and linked with the objects)
+    case $s in *.rc|*.RC) o=$T/$(echo $s | tr "/." "__").res
+        rc -nologo -fo $o $s < /dev/null > $T/rc.log 2>&1 || { tr -d "\r" < $T/rc.log; wineserver -k; exit 1; }
+        objs="$objs $o"; continue ;; esac
     o=$T/$(echo $s | tr "/." "__").obj
     cl -nologo -c -MT -O2 -EHsc -Zc:threadSafeInit- -D_WIN32_WINNT=0x0501 -DWINVER=0x0501 $XP_CFLAGS -Fo$o $s < /dev/null > $T/cl.log 2>&1 || { tr -d "\r" < $T/cl.log; wineserver -k; exit 1; }
     grep -E "warning|error" $T/cl.log | tr -d "\r"

@@ -40,6 +40,7 @@ Abstract:
 #define IDC_ACTIVE          2007
 #define IDC_INITIALIZE      2008
 #define IDC_REFRESH         2009
+#define IDC_LIST            2010
 
 #define IDC_B_SOURCE        2100
 #define IDC_B_FILE          2101

@@ -4993,6 +4993,35 @@ had its own "all" and "card" for the 32-bit tree. They were not the same build:
 - **No platform switch on `build-xp.sh`** (2026-12-26, the owner: one orchestrator, one place a platform is
   named). It takes the platform from `pixp.sh` and refuses to run by hand; its list commands are
   `build/pixp.sh -p PLATFORM tool COMMAND` (list FILE, stale, status, gaps, unresolved, prime, srcorder, misc).
+- **The port's own programs, after the owner's first hours with card 99 on a board (2026-12-26).**
+  - *Names, icons, one folder*: "PiXP Disk Management" (pixpdisk.exe) and "PiXP Hardware Sensors" (pixptemp.exe),
+    each with an icon drawn for it (tools/pixpicons.py), in the folder "PiXP Apps" of All Programs, with PiBGInfo
+    and "PiBGInfo Settings". The entries of the old names are taken away by `/shortcut`.
+  - *Disk Management*: the window went white when another had been over it (the tab control lay above the other
+    controls and drew its page over them: it is under them now, and the map is drawn into a bitmap first); the
+    extended partition is a box of its own colour around its logical drives and the free space between them;
+    a line between disks, the kind of partition table under the disk's number; and under the map a list, a
+    line for each disk and each thing on it, selected together with the map. Free space inside the extended
+    partition is shown and no logical drive is made in it. More than four disks do not fit the map at the
+    smallest window (no scrolling).
+  - *Sensors*: a list at the top of the window for degrees Celsius (as it starts) or Fahrenheit, and an Options
+    menu with the logging (it was in the system menu), both kept for the user
+    (HKEY_CURRENT_USER\Software\PiXP\Sensors). The log file stays in Celsius.
+  - *PiBGInfo* (nt4ports): the settings file is looked for in the user's profile first, and `/config` makes
+    it there and opens it in Notepad; no editor of its own. It has an icon (sdk/xpcc.sh compiles a resource
+    script now).
+  - *WinCDEmu on the 32-bit card*: it was built for 32-bit ARM, into the tree the kit of the ARM64 port writes
+    (pixp-apps64/disk32), and the 32-bit card took its programs from pixp-build/nt4apps/disk alone: the card
+    script takes both now, and the entries "Install WinCDEmu" and "WinCDEmu Settings" are in PiXP Apps\WinCDEmu.
+  - *Bundled programs*: build/startmenu.tsv gives each its name and folder (PuTTY, UnixBench and the eleven NT
+    games in folders of their own), hides helpers and command-line tools (of 7-Zip only the file manager, as
+    "7-Zip 9.20 (with RAR5 support)"). Chocolate Doom and Quake carry no icon because their builds link no
+    resource file: their entries take an icon file put beside them (apps/icons); the programs themselves
+    still show the plain icon in a folder window.
+  Seen in an installation of the 32-bit card in QEMU's Pi 3 (c102): the folder and its icons, Disk Management
+  with a USB disk that has an extended partition, another window over it and away again, Sensors' list,
+  `pibginfo /config`. Not seen: WinCDEmu's entries and installer on 32-bit (on the card, not run); Fahrenheit
+  with a sensor (the emulator has none); the ARM64 builds of all of it.
 - **The 32-bit loaders showed the first letter of each message** (the user, on a board, 2026-12-26: the gray
   line of the setup loader; accented letters for the bar of the system loader). The loaders of the 32-bit
   port are ANSI programs of the ARC firmware, and their message tables were made Unicode: make-xplib.sh ran

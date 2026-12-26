@@ -281,9 +281,24 @@ fi
 if [ -n "$EXTRA" ] && [ -d "$EXTRA" ]; then
     [ "$P" != arm ] || [ ! -d "$EXTRA/../release" ] || NT4APPS="$EXTRA/.." CHECK=1 bash "$R/build/get-apps.sh" arm32 >> "$LOG" 2>&1 || true
     cp -r "$EXTRA"/. "$T/" || exit 1
+    # (and, on the 32-bit card, the programs built from source for it with the kit of the ARM64 port, which
+    # writes them to a tree of its own, disk32: WinCDEmu. Until 2026-12-26 nothing took that tree, and the
+    # 32-bit card had no WinCDEmu though it was built. MENU: both trees as one, for the Start menu)
+    MENU=$EXTRA; EXTRA32=${EXTRA32-${APPS64:-/run/media/dani/BigDisk/pixp-apps64}/disk32}
+    if [ "$P" = arm ] && [ -n "$EXTRA32" ] && [ -d "$EXTRA32" ]; then
+        cp -r "$EXTRA32"/. "$T/" || exit 1
+        MENU=$T.menu; rm -rf "$MENU"; mkdir -p "$MENU"; cp -rs "$EXTRA"/. "$MENU/" && cp -rs "$EXTRA32"/. "$MENU/" || die "the two trees of programs were not joined"
+        note "with $(ls "$EXTRA32/NT4APPS/APPS" 2>/dev/null | tr '\n' ' ')of $EXTRA32"
+    fi
+    # (the icons of the entries of programs that carry none, beside those programs: build/startmenu.tsv)
+    awk -F'\t' '!/^#/ && $5 != "" { print $1 "\t" $5 }' "$R/build/startmenu.tsv" | while IFS=$'\t' read -r prog icon; do
+        d=$(cd "$T" && find . -ipath "./$(dirname "$prog")" -type d | head -1)
+        [ -z "$d" ] || cp "$R/apps/icons/$icon" "$T/$d/$icon" || die "apps/icons/$icon not copied"
+    done
     note "with $(ls "$EXTRA" | tr '\n' ' ')of $EXTRA"
     rm -rf "$T.oem"; mkdir -p "$T.oem"
-    perl "$R/tools/xpstartmenu.pl" "$EXTRA" "$T.oem" >> "$LOG" 2>&1 || die "tools/xpstartmenu.pl failed ($LOG)"
+    perl "$R/tools/xpstartmenu.pl" "$MENU" "$T.oem" >> "$LOG" 2>&1 || die "tools/xpstartmenu.pl failed ($LOG)"
+    [ "$MENU" = "$EXTRA" ] || rm -rf "$MENU"
     # (the 32-bit card keeps what xpstartmenu.pl makes in \arm\$OEM$ too, where the setup pass of the port,
     # PIXPSETUP=1, reads it)
     [ "$P" != arm ] || { mkdir -p "$S/\$OEM\$"; cp -r "$T.oem"/. "$S/\$OEM\$/"; }
@@ -380,7 +395,7 @@ if [ -f "$I/sysprep.exe" ] && [ -f "$I/setupcl.exe" ] && [ ! -s "$I/sysprep.unre
     mkdir -p "$T/SUPPORT/TOOLS/SYSPREP"; cp "$I/sysprep.exe" "$I/setupcl.exe" "$T/SUPPORT/TOOLS/SYSPREP/"
     [ ! -f "$I/pixpgrow.exe" ] || cp "$I/pixpgrow.exe" "$T/SUPPORT/TOOLS/SYSPREP/"
 fi
-# (WinCDEmu, among the bundled programs of the 64-bit card: its driver gets a catalog signed with the developer
+# (WinCDEmu, among the bundled programs of either card: its driver gets a catalog signed with the developer
 # root, and install.cmd, which runs its own setup)
 W=$T/NT4APPS/APPS/WINCDEMU
 if [ -f "$W/wcdsetup.exe" ] && [ -f "$W/BazisVirtualCDBus.inf" ] && [ -f "$W/$P/BazisVirtualCDBus.sys" ]; then

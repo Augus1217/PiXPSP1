@@ -13,6 +13,10 @@
 # "PiXP Games", "PiXP Apps" for what is under PIXPPORTS (the
 # programs are builds for NT 4.0 on ARM, of PINT and of ports for it). The name of a shortcut is
 # that of its program, as its file has it.
+# Since 2026-12-26 that is only what a program without a line in build/startmenu.tsv gets: the file gives
+# each program its folder (one inside a group for a product of several programs) and its name as a person
+# would write it, hides helpers and command-line tools, and names programs of system32 that get an entry
+# with the bundled ones (PiBGInfo), whose command line is by directory id 11.
 use strict; use warnings;
 my ($dir, $out) = @ARGV;
 die "usage: xpstartmenu.pl DIR OUTDIR\n" unless defined $out && -d $dir;
@@ -20,9 +24,22 @@ my @exe;
 sub walk { my $d = shift; opendir(my $h, "$dir/$d") or return; for my $e (sort readdir $h) { next if $e =~ /^\./; my $p = $d eq '' ? $e : "$d/$e"; if (-d "$dir/$p") { walk($p) } elsif ($e =~ /\.exe$/i) { push @exe, $p } } }
 walk('');
 exit 0 unless @exe;
-my (%seen, @item);
+my (%seen, @item, %map, @sys);
+(my $here = $0) =~ s{[^/]*$}{};
+if (open(my $m, '<', "${here}../build/startmenu.tsv")) {
+    while (<$m>) {
+        chomp; s/\r$//; next if /^\s*(#|$)/;
+        my ($prog, $folder, $name, $args, $icon) = split /\t/;
+        if ($prog =~ /^system:(.+)/) { push @sys, [$name, $folder, $1, $args // ''] } else { $map{lc $prog} = [$folder, $name, $icon // '', $args // ''] }
+    }
+}
 for my $p (@exe) {
     my @part = split m{/}, $p; my $file = pop @part;
+    if (my $m = $map{lc $p}) {
+        next if $m->[0] eq '-';
+        push @item, [$m->[1], $m->[0], join('\\', @part), $file, $m->[2], $m->[3]];
+        next;
+    }
     (my $name = $file) =~ s/\.exe$//i;
     # (the ports of the pixpports repository, built for this system, have groups of their own: the user,
     # 2026-12-02, did not find them among the programs of PiNT)
@@ -37,8 +54,9 @@ my ($mk) = grep { "$_->[2]$_->[3]" !~ / / } @item;
 my $mark = $mk ? (length $mk->[2] ? "$mk->[2]\\" : '') . $mk->[3] : '';
 open(my $i, '>:raw', "$out/pintapps.inf") or die "xpstartmenu: $out/pintapps.inf: $!\n";
 my $n = 0; my @sec = map { 'Item' . ++$n } @item;
+my @all = (@sec, map { "Sys$_" } 0 .. $#sys);
 print $i "; The Start menu groups of the programs put on the setup card to try (tools/xpstartmenu.pl).\r\n";
-print $i "[Version]\r\nSignature=\"\$Windows NT\$\"\r\n\r\n[DefaultInstall]\r\nProfileItems=", join(',', @sec), "\r\n";
+print $i "[Version]\r\nSignature=\"\$Windows NT\$\"\r\n\r\n[DefaultInstall]\r\nProfileItems=", join(',', @all), "\r\n";
 # ([SetupInstall] is what GUI setup installs with the INFs of the components, [Infs.Always] of syssetup.inf
 # (build/make-card.sh): a RunOnce command that installs [DefaultInstall] from the inf directory, which
 # setup runs with the other RunOnce commands at its end, in a process of its own. Not the ProfileItems
@@ -53,8 +71,15 @@ print $i "\r\n[SetupInstall]\r\nAddReg=SetupInstall.RunOnce\r\n\r\n[SetupInstall
 # (A RunOnce command is cut at 260 characters: the first form of this one, with quotes and a guard file, was
 # longer, and card78 installed with no group at all. The mark is a program whose path has no space.)
 for my $k (0 .. $#item) {
-    my ($name, $group, $sub, $file) = @{$item[$k]};
-    print $i "\r\n[$sec[$k]]\r\nName=\"$name\"\r\nSubDir=\"$group\"\r\nCmdLine=-1,\"%DRV%\\$sub\",\"$file\"\r\nWorkingDir=-1,\"%DRV%\\$sub\"\r\n";
+    my ($name, $group, $sub, $file, $icon, $args) = @{$item[$k]};
+    my $cmd = $file . ((defined $args && length $args) ? " $args" : '');
+    print $i "\r\n[$sec[$k]]\r\nName=\"$name\"\r\nSubDir=\"$group\"\r\nCmdLine=-1,\"%DRV%\\$sub\",\"$cmd\"\r\nWorkingDir=-1,\"%DRV%\\$sub\"\r\n";
+    print $i "IconPath=-1,\"%DRV%\\$sub\",\"$icon\"\r\nIconIndex=0\r\n" if defined $icon && length $icon;
+}
+# (the programs of system32)
+for my $k (0 .. $#sys) {
+    my ($name, $group, $file, $args) = @{$sys[$k]};
+    print $i "\r\n[Sys$k]\r\nName=\"$name\"\r\nSubDir=\"$group\"\r\nCmdLine=11,,\"$file", (length $args ? " $args" : ''), "\"\r\n";
 }
 print $i "\r\n[Strings]\r\n";
 close $i;
