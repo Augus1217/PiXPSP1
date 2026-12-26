@@ -433,6 +433,10 @@ ARM=1"
   # into those of an x86 build and runs CXX_COMPILER_NAME with them)
   [ "${PIXP_ARCH:-arm}" = arm64 ] && MACROS="$MACROS
 ARM64=1"
+  # (ARM32=1 on the 32-bit port alone, ARM being set on both: the loaders of base\\boot, which are ANSI programs
+  # of the ARC firmware there and want their message tables so, MC_FLAGS=-A as on x86; EFI programs on ARM64)
+  [ "${PIXP_ARCH:-arm}" = arm64 ] || MACROS="$MACROS
+ARM32=1"
   MACROS="$MACROS
 CXX_COMPILER_NAME=cl -nologo
 CXX_COMPILER_FLAGS=$INCS $CDEFS"
@@ -605,8 +609,11 @@ if [ -n "$MK" ]; then
     # (a source of $(O) is itself made: $(O)\sysstubs.asm of ke, by gensrv)
     case $t in obj/$A/*) run ${COMP} $MK $O/${t#obj/$A/} $O || { fail0 "$t"; }; echo "   pass 0: $t";
       # (a message file then through mc, as build.exe compiles a .mc of SOURCES: its header and
-      # message table in $(O), PASS0_HEADERDIR and PASS0_SOURCEDIR)
-      case $t in *.mc) bash /work/RASPI/tools/host.sh mc -U -h $O -r $O $O/${t#obj/$A/} > $W/mc.log 2>&1 || { cat $W/mc.log; echo "   pass 0 failed: mc $t"; exit 1; }; echo "   pass 0: mc $t" ;; esac
+      # message table in $(O), PASS0_HEADERDIR and PASS0_SOURCEDIR; a Unicode table, unless the
+      # MC_FLAGS of the component ask for an ANSI one (-A): until 2026-12-26 always Unicode, and the 32-bit setup loader
+      # showed the first letter of each message. The mc of the build image is the one of NT 4.0: it has no -A,
+      # and makes an ANSI table when it is not given -U)
+      case $t in *.mc) mcu=-U; [[ " $(macro MC_FLAGS) " != *" -A "* ]] || mcu=; bash /work/RASPI/tools/host.sh mc $mcu -h $O -r $O $O/${t#obj/$A/} > $W/mc.log 2>&1 || { cat $W/mc.log; echo "   pass 0 failed: mc $t"; exit 1; }; echo "   pass 0: mc $t" ;; esac
       continue ;; esac
     # (a source named without a directory that is not beside the others, which a rule of the makefile.inc makes
     # in $(O), where the inference rules of makefile.def, {$(O)}.c{$(O)}.obj, find it: HelpServiceInterfaces_i.c

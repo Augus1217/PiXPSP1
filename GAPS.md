@@ -4993,6 +4993,15 @@ had its own "all" and "card" for the 32-bit tree. They were not the same build:
 - **No platform switch on `build-xp.sh`** (2026-12-26, the owner: one orchestrator, one place a platform is
   named). It takes the platform from `pixp.sh` and refuses to run by hand; its list commands are
   `build/pixp.sh -p PLATFORM tool COMMAND` (list FILE, stale, status, gaps, unresolved, prime, srcorder, misc).
+- **The 32-bit loaders showed the first letter of each message** (the user, on a board, 2026-12-26: the gray
+  line of the setup loader; accented letters for the bar of the system loader). The loaders of the 32-bit
+  port are ANSI programs of the ARC firmware, and their message tables were made Unicode: make-xplib.sh ran
+  mc with -U for a .mc of SOURCES whatever MC_FLAGS said, and base\boot's sources ask for -A on x86 only.
+  A message read as ANSI ended at its first letter, and the bar's block character, read as two bytes, came
+  out as two characters of the PC set. Now: ARM32=1 in the sources and makefile macros of the 32-bit port,
+  `!IF $(386) || $(ARM32)` in sources.inc of bldr and setup, and no -U where MC_FLAGS has -A (the mc of the
+  build image, NT 4.0's, has no -A itself). The ARM64 loaders are EFI programs and keep Unicode tables.
+  Seen in QEMU's Pi 3: "Windows Setup" and "Press F6 if you need to install..." whole.
 - **ARM64 has a last good card** (2026-12-26): `GOOD_CARD` of arm64.conf, a link to card 67. `tools/xpcardcmp.pl`
   read only `\arm` and PE32 headers, so it could not have compared an ARM64 card at all; it reads `\arm64` and
   PE32+ now, and the compare stage tells it which files the manifest has as a gap of the platform. Card 67

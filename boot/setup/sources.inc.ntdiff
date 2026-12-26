@@ -1,0 +1,6 @@
+#ntdiff nt/base/boot/setup/sources.inc
+#sha256 29fa5a101b12ac004f9597e68b8d34a2786e0e8268640fa8e078278ac0eb86a0
+#crlf
+=1 1 68
++!IF $(386) || $(ARM32)
+=1 70 4

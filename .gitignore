@@ -1666,3 +1666,4 @@ kernel/rtl/arm64/chandler.c
 /BUILD-STATUS.txt
 /SETUP-GAPS.txt
 /INF-AUDIT.txt
+/boot/setup/sources.inc
