@@ -499,9 +499,9 @@ bcm2710-rpi-3-b.dtb	card:/	-	card	the firmware, loaders and device trees of the 
 bcm2710-rpi-cm3.dtb	card:/	-	card	the firmware, loaders and device trees of the ARM64 card
 bcm2710-rpi-zero-2-w.dtb	card:/	-	card	the firmware, loaders and device trees of the ARM64 card
 bcm2710-rpi-zero-2.dtb	card:/	-	card	the firmware, loaders and device trees of the ARM64 card
-bcm2711-rpi-4-b.dtb	card:/	-	card	the firmware, loaders and device trees of the ARM64 card
-bcm2711-rpi-400.dtb	card:/	-	card	the firmware, loaders and device trees of the ARM64 card
-bcm2711-rpi-cm4.dtb	card:/	-	card	the firmware, loaders and device trees of the ARM64 card
+bcm2711-rpi-4-b.dtb	card:/	card	card	the device trees of the BCM2711 boards (on the 32-bit card since 2026-12-26)
+bcm2711-rpi-400.dtb	card:/	card	card	the device trees of the BCM2711 boards (on the 32-bit card since 2026-12-26)
+bcm2711-rpi-cm4.dtb	card:/	card	card	the device trees of the BCM2711 boards (on the 32-bit card since 2026-12-26)
 bcm2712-d-rpi-5-b.dtb	card:/	-	card	the firmware, loaders and device trees of the ARM64 card
 bcm2712-rpi-5-b.dtb	card:/	-	card	the firmware, loaders and device trees of the ARM64 card
 bcm2712d0-rpi-5-b.dtb	card:/	-	card	the firmware, loaders and device trees of the ARM64 card

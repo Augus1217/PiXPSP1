@@ -71,7 +71,10 @@ arm)
     [ $UNATTENDED = 0 ] || die "the 32-bit card has no unattended form with a key (its test rig answers the wizard, scripts/hardware/arm32)"
     LABEL=XPSETUP
     ARCFW=$OBJ/arcfw.bin
-    PIFILES="bootcode.bin start.elf fixup.dat bcm2709-rpi-2-b.dtb start4.elf fixup4.dat"; PIOPTIONAL=
+    # (the device trees of the BCM2711 boards since 2026-12-26: the card stayed at the GPU firmware's rainbow on
+    # a Pi 400 (the user), as the ARM64 card did on a Pi 4 until it had them. The firmware and the loaders
+    # of this port read none; config.txt keeps the tree away from them, device_tree_address)
+    PIFILES="bootcode.bin start.elf fixup.dat bcm2709-rpi-2-b.dtb start4.elf fixup4.dat bcm2711-rpi-4-b.dtb bcm2711-rpi-400.dtb bcm2711-rpi-cm4.dtb"; PIOPTIONAL=
     SETUPLDR=$I/SETUPLDR; SETUPLDR_AS=setupldr; OSLOADER=$I/OSLOADER.EXE; OSLOADER_AS=osloader.exe
     KERNEL_UP=$O/kernel/up/ntoskrnl.exe; KERNEL_MP=$O/kernel/mp/ntkrnlmp.exe
     NEED="ntdll.dll setupdd.sys spddlang.sys hal.dll kdcom.dll bootvid.dll bcmemmc.sys scsiport.sys classpnp.sys
