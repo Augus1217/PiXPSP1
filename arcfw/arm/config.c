@@ -1600,7 +1600,7 @@ Routine Description:
 //
 
 #define CONFIG_TXT_PATH         "scsi(0)disk(0)rdisk(0)partition(1)\\config.txt"
-#define CONFIG_TXT_SIZE         8192
+#define CONFIG_TXT_SIZE         32768   // (8192 until 2026-12-26: the file of the card had grown past it, and what a user adds at its end was not read)
 
 static CHAR FwConfigText[CONFIG_TXT_SIZE + 1];
 
@@ -1706,8 +1706,9 @@ FwInitializePi5Display(VOID)
 
 static UCHAR FwStatusLights = 0;
 static BOOLEAN FwSdTrace = FALSE;
-static UCHAR FwSdMode = 0;                  // sd_mode of config.txt: 1 dma, 2 pio
+static UCHAR FwSdMode = 0;                  // sd_mode of config.txt: 1 dma, 2 pio, 3 fast
 static BOOLEAN FwUsbRndis = FALSE;          // usb_net=rndis of config.txt
+static BOOLEAN FwUsbTrace = FALSE;          // usb_trace=1 of config.txt
 static BOOLEAN FwGrowVolume = FALSE;
 static BOOLEAN FwCopyToNvme = FALSE;
 static BOOLEAN FwProbeV3d = FALSE;
@@ -1804,10 +1805,13 @@ FwCrashDumpRequested (
             FwStatusLights = (UCHAR)(*Value == '2' ? 2 : *Value == '1' ? 1 : 0);
         } else if ((Value = FwConfigValue(Line, "sd_trace")) != NULL) {
             FwSdTrace = (BOOLEAN)(*Value == '1');
+        } else if ((Value = FwConfigValue(Line, "usb_trace")) != NULL) {
+            FwUsbTrace = (BOOLEAN)(*Value == '1');
         } else if ((Value = FwConfigValue(Line, "usb_net")) != NULL) {
             FwUsbRndis = (BOOLEAN)(*Value == 'r' || *Value == 'R');
         } else if ((Value = FwConfigValue(Line, "sd_mode")) != NULL) {
-            FwSdMode = (UCHAR)((*Value == 'd' || *Value == 'D') ? 1 : (*Value == 'p' || *Value == 'P') ? 2 : 0);
+            FwSdMode = (UCHAR)((*Value == 'd' || *Value == 'D') ? 1 : (*Value == 'p' || *Value == 'P') ? 2 :
+                               (*Value == 'f' || *Value == 'F') ? 3 : 0);
         } else if ((Value = FwConfigValue(Line, "grow_volume")) != NULL) {
             FwGrowVolume = (BOOLEAN)(*Value == '1');
         } else if ((Value = FwConfigValue(Line, "copy_to_nvme")) != NULL) {
@@ -1891,9 +1895,10 @@ FwSdModeOption (
 Routine Description:
 
     This routine gives the load option of sd_mode of config.txt for the SD
-    card driver (bcmemmc): " SDDMA" for sd_mode=dma, the blocks of a read on
-    the SDHOST of a Pi 3 moved by a DMA channel, which the driver leaves off
-    on a board until asked; " SDPIO" for sd_mode=pio, every block moved by
+    card driver (bcmemmc): " SDDMA" for sd_mode=dma, the blocks of a read or
+    a write on the SDHOST of a Pi 3 moved by a DMA channel, which the driver
+    leaves off on a board until asked (" SDDMA SDFAST" for sd_mode=fast: and
+    the card at 50 MHz); " SDPIO" for sd_mode=pio, every block moved by
     the processor, also on a Pi 4, where the controller's own DMA is the
     rule; or nothing.
 
@@ -1906,11 +1911,28 @@ Routine Description:
     //
 
     FwCrashDumpRequested();
-    if (FwUsbRndis) {
-        return FwSdMode == 1 ? " SDDMA USBRNDIS" : FwSdMode == 2 ? " SDPIO USBRNDIS" : " USBRNDIS";
-    }
+    //
+    // (sd_mode=fast: DMA and, on the SDHOST, the card at 50 MHz)
+    //
 
-    return FwSdMode == 1 ? " SDDMA" : FwSdMode == 2 ? " SDPIO" : "";
+    //
+    // (usb_trace=1: USBTRACE, the first requests to a USB device that is not a disk on the serial port)
+    //
+
+    {
+        static CHAR Options[48];
+
+        strcpy(Options, FwSdMode == 1 ? " SDDMA" : FwSdMode == 2 ? " SDPIO" : FwSdMode == 3 ? " SDDMA SDFAST" : "");
+        if (FwUsbRndis) {
+            strcat(Options, " USBRNDIS");
+        }
+
+        if (FwUsbTrace) {
+            strcat(Options, " USBTRACE");
+        }
+
+        return Options;
+    }
 }
 
 BOOLEAN

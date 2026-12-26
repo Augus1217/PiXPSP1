@@ -61,6 +61,17 @@ Abstract:
     marks the audio device it describes as emulated); on a board it is used
     with the load option SDDMA only (never with SDPIO), not having run there.
 
+    SDHOST, a write by DMA (2026-12-26, with the same options): the channel
+    moves the whole buffer to SDDATA, paced by the same DREQ, with the block
+    interrupt enabled from the start. The interrupt routine does nothing for
+    a block while the channel still runs; at the block interrupt after the
+    channel ended it waits for the controller to have the last block out, as
+    Linux does (bcm2835_wait_transfer_complete), and CMD12 ends the transfer.
+
+    SDHOST, High Speed (2026-12-26; in QEMU, or with the load option SDFAST):
+    CMD6 with its 64 bytes of status read from the FIFO by polling, then the
+    card's clock at 50 MHz, the core clock divided. On any failure 25 MHz.
+
 Environment:
 
     kernel mode only
@@ -235,6 +246,8 @@ Environment:
 #define SDHCFG_WIDE_INT_BUS         0x00000002
 
 #define SDEDM_FSM_MASK              0x0000000F
+#define SDEDM_FSM_IDENTMODE         0x0
+#define SDEDM_FSM_DATAMODE          0x1
 #define SDEDM_FSM_READWAIT          0x4
 #define SDEDM_FSM_WRITESTART1       0xA
 #define SDEDM_FIFO_LEVEL(e)         (((e) >> 4) & 0x1F)
@@ -272,6 +285,8 @@ Environment:
 
 #define DMA_TI_WAIT_RESP            0x00000008
 #define DMA_TI_DEST_INC             0x00000010
+#define DMA_TI_DEST_DREQ            0x00000040
+#define DMA_TI_SRC_INC              0x00000100
 #define DMA_TI_SRC_DREQ             0x00000400
 #define DMA_TI_PERMAP(Peripheral)   ((Peripheral) << 16)
 #define DMA_DREQ_SDHOST             13
@@ -420,6 +435,7 @@ typedef struct _HW_DEVICE_EXTENSION {
     ULONG DmaLastBlock;
     BOOLEAN DmaEnabled;
     BOOLEAN DmaActive;
+    BOOLEAN DmaWriting;                 // the chain on the channel is that of a write
     BOOLEAN Emmc2;
     BOOLEAN HighSpeed;
     BOOLEAN Adma;
@@ -461,6 +477,7 @@ BcmEmmcInitialize(
 //
 
 static BOOLEAN BcmEmmcDma = FALSE;
+static BOOLEAN BcmEmmcSdhostFast = FALSE;   // the SDHOST's card at 50 MHz: in QEMU, or the load option SDFAST
 static BOOLEAN BcmEmmcNoAdma = FALSE;
 static BOOLEAN BcmEmmcNoHighSpeed = FALSE;
 static BOOLEAN BcmEmmcNoUhs = FALSE;
@@ -1559,7 +1576,8 @@ static BOOLEAN
 SdhostBuildDma(
     IN PHW_DEVICE_EXTENSION DeviceExtension,
     IN PSCSI_REQUEST_BLOCK Srb,
-    IN ULONG Bytes
+    IN ULONG Bytes,
+    IN BOOLEAN Read
     )
 {
     ULONG BlocksBus = DeviceExtension->UncachedAddress + UNCACHED_BLOCKS;
@@ -1575,6 +1593,46 @@ SdhostBuildDma(
 
     if (Bytes < 2 * sizeof(ULONG)) {
         return FALSE;
+    }
+
+    if (!Read) {
+
+        //
+        // A write: a block for each contiguous run of the buffer, to SDDATA
+        // on the DREQ of the SDHOST; nothing after the last.
+        //
+
+        Left = Bytes;
+        while (Left != 0) {
+            Length = 0;
+            Address = ScsiPortConvertPhysicalAddressToUlong(
+                          ScsiPortGetPhysicalAddress(DeviceExtension, Srb, Buffer, &Length));
+
+            if (Length > Left) {
+                Length = Left;
+            }
+
+            if (Length == 0 || (Length & 3) != 0 || (Address & 3) != 0 || Count + 1 > DMA_CONTROL_BLOCKS) {
+                return FALSE;
+            }
+
+            Left -= Length;
+            Buffer += Length;
+            Count += 1;
+            ScsiPortWriteRegisterUlong(&Block[0], DMA_TI_WAIT_RESP | DMA_TI_SRC_INC | DMA_TI_DEST_DREQ |
+                                                  DMA_TI_PERMAP(DMA_DREQ_SDHOST));
+            ScsiPortWriteRegisterUlong(&Block[1], SdhostBusAddress(Address));
+            ScsiPortWriteRegisterUlong(&Block[2], Sdhost + SDDATA);
+            ScsiPortWriteRegisterUlong(&Block[3], Length);
+            ScsiPortWriteRegisterUlong(&Block[4], 0);
+            ScsiPortWriteRegisterUlong(&Block[5], Left == 0 ? 0 : BlocksBus + Count * sizeof(DMA_CONTROL_BLOCK));
+            ScsiPortWriteRegisterUlong(&Block[6], 0);
+            ScsiPortWriteRegisterUlong(&Block[7], 0);
+            Block += sizeof(DMA_CONTROL_BLOCK) / sizeof(ULONG);
+        }
+
+        DeviceExtension->DmaLastBlock = 0;
+        return TRUE;
     }
 
     for (Pass = 0; Pass < 2; Pass += 1) {
@@ -1708,6 +1766,68 @@ SdhostFinishDma(
 }
 
 //
+// A write by DMA at a block interrupt: FALSE while the channel still runs
+// (nothing to do for this block). When it has ended: the controller is
+// waited for to have the last block out, its state machine back in data mode
+// or waiting for a block that will not come, which is ended for it (Linux,
+// bcm2835_wait_transfer_complete). *Failed says the channel ended with an
+// error or the controller did not come back.
+//
+
+static BOOLEAN
+SdhostFinishWriteDma(
+    IN PHW_DEVICE_EXTENSION DeviceExtension,
+    OUT PBOOLEAN Failed
+    )
+{
+    ULONG Status = DmaRead(DeviceExtension, DMA_CS);
+    ULONG Edm;
+    ULONG Fsm;
+    ULONG Time;
+
+    *Failed = FALSE;
+    if ((Status & DMA_CS_ACTIVE) != 0 || DmaRead(DeviceExtension, DMA_CONBLK_AD) != 0) {
+        if ((Status & DMA_CS_ERROR) != 0) {
+            *Failed = TRUE;
+            return TRUE;
+        }
+
+        return FALSE;
+    }
+
+    DeviceExtension->DmaActive = FALSE;
+    DeviceExtension->DmaWriting = FALSE;
+    DmaWrite(DeviceExtension, DMA_CS, DMA_CS_END | DMA_CS_INT);
+    if ((Status & DMA_CS_ERROR) != 0) {
+        *Failed = TRUE;
+        return TRUE;
+    }
+
+    for (Time = 0; ; Time += 1) {
+        Edm = HostRead(DeviceExtension, SDEDM);
+        Fsm = Edm & SDEDM_FSM_MASK;
+        if (Fsm == SDEDM_FSM_IDENTMODE || Fsm == SDEDM_FSM_DATAMODE) {
+            break;
+        }
+
+        if (Fsm == SDEDM_FSM_WRITESTART1) {
+            HostWrite(DeviceExtension, SDEDM, Edm | SDEDM_FORCE_DATA_MODE);
+            break;
+        }
+
+        if (Time > BLOCK_TIMEOUT_US || (HostRead(DeviceExtension, SDHSTS) & SDHSTS_ERRORS) != 0) {
+            *Failed = TRUE;
+            break;
+        }
+
+        ScsiPortStallExecution(1);
+    }
+
+    DeviceExtension->DataBuffer += DeviceExtension->BlocksLeft * SECTOR_SIZE;
+    return TRUE;
+}
+
+//
 // Clear the errors and take the state machine out of a wait a failed transfer
 // left it in; the data interrupts are turned off.
 //
@@ -1721,6 +1841,7 @@ SdhostRecover(
     ULONG Fsm = Edm & SDEDM_FSM_MASK;
 
     SdhostStopDma(DeviceExtension);
+    DeviceExtension->DmaWriting = FALSE;
     HostWrite(DeviceExtension, SDHSTS, SDHSTS_CLEAR | SDHSTS_DATA_FLAG);
     if (Fsm == SDEDM_FSM_READWAIT || Fsm == SDEDM_FSM_WRITESTART1) {
         HostWrite(DeviceExtension, SDEDM, Edm | SDEDM_FORCE_DATA_MODE);
@@ -1952,6 +2073,88 @@ SdhostMoveBlock(
 }
 
 //
+// High Speed on the SDHOST: CMD6 (the question, then the switch), whose 64
+// bytes of status are read from the FIFO by polling, the interrupts being
+// off at the start of the driver; then the card's clock at 50 MHz. The
+// status is checked as on the EMMC2 (EmmcSetHighSpeed). On any failure the
+// card stays at 25 MHz; a card left between the two would fail its first
+// transfer, and the request is then tried again by the class driver.
+//
+
+static BOOLEAN
+SdhostSwitch(
+    IN PHW_DEVICE_EXTENSION DeviceExtension,
+    IN ULONG Argument,
+    OUT PULONG Status
+    )
+{
+    PUCHAR SavedBuffer = DeviceExtension->DataBuffer;
+    BOOLEAN SavedRead = DeviceExtension->Read;
+    BOOLEAN Moved = FALSE;
+    ULONG Edm;
+
+    HostWrite(DeviceExtension, SDHSTS, SDHSTS_DATA_FLAG);
+    HostWrite(DeviceExtension, SDHBCT, 16 * sizeof(ULONG));
+    HostWrite(DeviceExtension, SDHBLC, 1);
+    if (SdhostCommand(DeviceExtension, CMD(6) | R1 | SD_DATA_READ, Argument, 0, FALSE)) {
+        DeviceExtension->Read = TRUE;
+        DeviceExtension->DataBuffer = (PUCHAR)Status;
+        Moved = SdhostMoveWords(DeviceExtension, 16 * sizeof(ULONG));
+        DeviceExtension->Read = SavedRead;
+        DeviceExtension->DataBuffer = SavedBuffer;
+        Edm = HostRead(DeviceExtension, SDEDM);
+        if ((Edm & SDEDM_FSM_MASK) == SDEDM_FSM_READWAIT) {
+            HostWrite(DeviceExtension, SDEDM, Edm | SDEDM_FORCE_DATA_MODE);
+        }
+
+        if ((HostRead(DeviceExtension, SDHSTS) & SDHSTS_ERRORS) != 0) {
+            Moved = FALSE;
+        }
+    }
+
+    if (!Moved) {
+        SdhostRecover(DeviceExtension);
+    }
+
+    HostWrite(DeviceExtension, SDHSTS, SDHSTS_DATA_FLAG);
+    HostWrite(DeviceExtension, SDHBCT, SECTOR_SIZE);
+    return Moved;
+}
+
+static BOOLEAN SdhostSetClock(IN PHW_DEVICE_EXTENSION DeviceExtension, IN ULONG Hz);
+
+static VOID
+SdhostSetHighSpeed(
+    IN PHW_DEVICE_EXTENSION DeviceExtension
+    )
+{
+    ULONG Status[16];
+    PUCHAR Bytes = (PUCHAR)Status;
+
+    if (!BcmEmmcSdhostFast || BcmEmmcNoHighSpeed || !BcmEmmcSystemCopy) {
+        return;
+    }
+
+    if (!SdhostSwitch(DeviceExtension, 0x00FFFFF1, Status) || (Bytes[13] & 0x02) == 0) {
+        TRACE(("SDHOST high speed: not offered (%02x)", Bytes[13]));
+        return;
+    }
+
+    if (!SdhostSwitch(DeviceExtension, 0x80FFFFF1, Status) || (Bytes[16] & 0x0F) != 1) {
+        TRACE(("SDHOST high speed: switch failed (%02x)", Bytes[16]));
+        return;
+    }
+
+    ScsiPortStallExecution(10);
+    if (!SdhostSetClock(DeviceExtension, HIGH_SPEED_CLOCK)) {
+        SdhostSetClock(DeviceExtension, TRANSFER_CLOCK);
+        return;
+    }
+
+    DeviceExtension->HighSpeed = TRUE;
+}
+
+//
 // The controllers behind one interface.
 //
 
@@ -2161,6 +2364,9 @@ Again:
             EmmcSetHighSpeed(DeviceExtension);
         }
 #endif
+        if (DeviceExtension->Sdhost) {
+            SdhostSetHighSpeed(DeviceExtension);
+        }
     }
 
     if (!DeviceExtension->HighCapacity &&
@@ -2278,12 +2484,23 @@ HostReadWrite(
         // then left to the chain to enable.
         //
 
-        Dma = (BOOLEAN)(DeviceExtension->DmaEnabled && Read && ((ULONG)Srb->DataBuffer & 3) == 0 &&
-                        SdhostBuildDma(DeviceExtension, Srb, Count * SECTOR_SIZE - SDHOST_DMA_TAIL));
+        Dma = (BOOLEAN)(DeviceExtension->DmaEnabled && ((ULONG_PTR)Srb->DataBuffer & 3) == 0 &&
+                        SdhostBuildDma(DeviceExtension, Srb, Read ? Count * SECTOR_SIZE - SDHOST_DMA_TAIL : Count * SECTOR_SIZE,
+                                       Read));
 
         HostWrite(DeviceExtension, SDHSTS, SDHSTS_DATA_FLAG);
         if (!Dma) {
             DeviceExtension->Config |= SDHCFG_DATA_IRPT_EN;
+            HostWrite(DeviceExtension, SDHCFG, DeviceExtension->Config);
+
+        } else if (!Read) {
+
+            //
+            // (a write by DMA: the block interrupts from the start, the data
+            // interrupt never)
+            //
+
+            DeviceExtension->Config = (DeviceExtension->Config & ~SDHCFG_DATA_IRPT_EN) | SDHCFG_BLOCK_IRPT_EN;
             HostWrite(DeviceExtension, SDHCFG, DeviceExtension->Config);
         }
     }
@@ -2301,7 +2518,8 @@ HostReadWrite(
 
     DeviceExtension->DataActive = DeviceExtension->Sdhost;
     if (Dma) {
-        DeviceExtension->DmaTail = SDHOST_DMA_TAIL;
+        DeviceExtension->DmaTail = Read ? SDHOST_DMA_TAIL : 0;
+        DeviceExtension->DmaWriting = (BOOLEAN)!Read;
         SdhostStartDma(DeviceExtension);
     }
 
@@ -2679,7 +2897,7 @@ SdhostInterrupt(
     Pending = Status & (SDHSTS_INTERRUPTS | SDHSTS_ERRORS);
     if ((Status & SDHSTS_DATA_FLAG) != 0 &&
         ((DeviceExtension->Config & SDHCFG_DATA_IRPT_EN) != 0 ||
-         (DeviceExtension->DmaActive && SdhostDmaInterruptEnabled(DeviceExtension)))) {
+         (DeviceExtension->DmaActive && !DeviceExtension->DmaWriting && SdhostDmaInterruptEnabled(DeviceExtension)))) {
         Pending |= SDHSTS_DATA_FLAG;
     }
 
@@ -2709,7 +2927,26 @@ SdhostInterrupt(
         return TRUE;
     }
 
-    if (DeviceExtension->DmaActive) {
+    if (DeviceExtension->DmaActive && DeviceExtension->DmaWriting) {
+        BOOLEAN Failed;
+
+        //
+        // A block of a write by DMA is out. Nothing to do while the channel
+        // runs; after it, the transfer is over.
+        //
+
+        if (!SdhostFinishWriteDma(DeviceExtension, &Failed)) {
+            return TRUE;
+        }
+
+        if (Failed) {
+            SdhostAbort(DeviceExtension, Srb);
+            return TRUE;
+        }
+
+        DeviceExtension->BlocksLeft = 0;
+
+    } else if (DeviceExtension->DmaActive) {
         if ((Pending & SDHSTS_DATA_FLAG) == 0) {
             return TRUE;
         }
@@ -3176,6 +3413,16 @@ Return Value:
                     BcmEmmcFailCommand, BcmEmmcFailInterrupt, BcmEmmcFailStatus);
     }
 
+    //
+    // (the SDHOST: what its card runs at and whether a DMA channel moves its blocks, in the registry as the
+    // EMMC2 has it: SdClockMHz, SdDmaState 0 by DMA, 7 by the processor)
+    //
+
+    if (DeviceExtension->CardPresent && DeviceExtension->Sdhost && BcmEmmcSystemCopy) {
+        BcmEmmcReport(DeviceExtension->HighSpeed ? HIGH_SPEED_CLOCK / 1000000 : TRANSFER_CLOCK / 1000000,
+                      DeviceExtension->DmaEnabled ? 0 : 7, 0, 0, 0, DeviceExtension->BaseClock / 1000000);
+    }
+
 #if defined(BCMEMMC_FAST)
     if (DeviceExtension->CardPresent && DeviceExtension->Emmc2) {
         if (BcmEmmcNoAdma) {
@@ -3266,6 +3513,12 @@ Return Value:
 
         BcmEmmcDma = (BOOLEAN)(!BcmEmmcLoadOption(L"SDPIO") &&
                                (BcmEmmcLoadOption(L"SDDMA") || BcmEmmcEmulated()));
+
+        //
+        // (and the card of the SDHOST at 50 MHz: in QEMU, or with SDFAST)
+        //
+
+        BcmEmmcSdhostFast = (BOOLEAN)(BcmEmmcLoadOption(L"SDFAST") || BcmEmmcEmulated());
 
         //
         // (the EMMC2 of ARM64: SDPIO keeps its blocks to programmed I/O as

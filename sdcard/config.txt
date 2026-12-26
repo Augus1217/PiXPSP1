@@ -109,9 +109,10 @@ debug_sound=0
 # How the SD card driver moves its data.
 #   On a Pi 4, Pi 400 or Compute Module 4 the card runs at 50 MHz with the controller's own DMA; if a card
 #   misbehaves there, sd_mode=pio goes back to the slow way (25 MHz, every block moved by the processor).
-#   On a Pi 3 or Zero 2 W the slow way is the rule; sd_mode=dma lets reads go through a DMA channel, which is
-#   faster and has not been tried on many boards: delete the line again if Windows does not start with it.
-#sd_mode=dma
+#   On a Pi 3 or Zero 2 W the slow way is the rule. sd_mode=dma moves reads and writes through a DMA
+#   channel; sd_mode=fast does that and runs the card at 50 MHz. Both are faster and have not been tried on
+#   many boards: delete the line again if Windows does not start with it, or files come out damaged.
+#sd_mode=fast
 
 # A network adapter on a USB port that speaks Remote NDIS (a telephone sharing its connection) is driven
 # by Windows' own Remote NDIS driver without any line here. A device that offers both Remote NDIS and CDC
@@ -119,6 +120,9 @@ debug_sound=0
 # NDIS instead (the board's own USB Ethernet chip is not affected, a CDC Ethernet-only device then has
 # no driver).
 #usb_net=rndis
+# usb_trace=1 writes the first requests to a USB device that is not a disk on the serial port (GPIO14):
+# for a device whose driver does not start.
+#usb_trace=1
 
 # Raspberry Pi 5 with an NVMe drive on its PCI Express connector (64-bit card only).
 # Setup lists the drive beside the card, and Windows can be installed on it; the card then stays in,

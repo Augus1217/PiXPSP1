@@ -4993,6 +4993,25 @@ had its own "all" and "card" for the 32-bit tree. They were not the same build:
 - **No platform switch on `build-xp.sh`** (2026-12-26, the owner: one orchestrator, one place a platform is
   named). It takes the platform from `pixp.sh` and refuses to run by hand; its list commands are
   `build/pixp.sh -p PLATFORM tool COMMAND` (list FILE, stale, status, gaps, unresolved, prime, srcorder, misc).
+- **The owner's order of 2026-12-26, evening: the SDHOST, the xHCI, the games' icons, the ARM64 card.**
+  - *SDHOST (Pi 3, Zero 2 W)*: writes by the DMA channel too (the block interrupt enabled from the start; at
+    the one after the channel ended the controller is waited for as Linux does), and High Speed: CMD6 with
+    its status read from the FIFO by polling, then 50 MHz. Both only where asked on a board: `sd_mode=dma`
+    (DMA), `sd_mode=fast` (DMA and 50 MHz); in QEMU always. The registry has what runs (Services\bcmemmc,
+    SdClockMHz, SdDmaState). Seen in QEMU's Pi 3: 50 MHz, DMA, 71 files copied and two of them compared
+    equal. Not on a board: QEMU moves a DMA chain at once and has no clock.
+  - *A read that waits, on the xHCI of a Pi 4*: queued on the ring of its endpoint and asked after, as on the
+    core. Seen in QEMU's raspi4b (its xHCI on the PCI Express bridge of the private build): Remote NDIS with
+    an address and ping answered. Two faults of QEMU's usb-net on the way, both in
+    build/qemu/usb-net-rndis-query.patch: the query without a buffer, and the notification endpoint woken
+    before the response was in the queue, which an xHCI asks about inside the call and never again.
+  - *Reads that wait are asked after one behind the other, then one pause*: ping through Remote NDIS went
+    from 40-80 ms to 10-13 ms.
+  - *The firmware read 8192 bytes of config.txt*, and the file of the card had grown to 8593 with this day's
+    notes (card 102): what stood after that, where a user adds lines, was not read. 32768 now. Found because
+    `usb_trace=1`, added at the end, did nothing.
+  - *usb_trace=1* (load option USBTRACE): the first sixty requests to a USB device that is not a disk on the
+    serial port, and in Services\bcmusb (UsbTrace).
 - **Network adapters on the USB that speak Remote NDIS** (the owner, 2026-12-26: "fix usb network adapters").
   What stood in the way, each its own:
   - *The 32-bit build had no rndismp.sys* (not in the list), so usb8023.sys linked with names unresolved and

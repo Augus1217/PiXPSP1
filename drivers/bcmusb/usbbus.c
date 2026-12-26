@@ -110,6 +110,7 @@ int __cdecl swprintf(wchar_t *, const wchar_t *, ...);
 #define BUS_BOUNCE_ALLOCATION   (2 * BUS_BOUNCE_SIZE + BUS_BOUNCE_ROOM)
 #define BUS_TRANSFER_TIMEOUT_MS 20000
 #define BUS_READ_SIZE           0x4000          // the most a read that may wait moves
+#define BUS_READ_ALLOCATION     (2 * (BUS_READ_SIZE + BUS_BOUNCE_ROOM))    // twice: the part used lies in one 64 KB block
 #define BUS_PATIENT_MS          2               // and the wait before it is tried again when nothing else is asked
 #define BUS_REPORT_SIZE         1024            // the most an interrupt endpoint gives at once
 #define BUS_POLL_MS             8               // how often the interrupt endpoints with a read waiting are read
@@ -151,6 +152,73 @@ int __cdecl swprintf(wchar_t *, const wchar_t *, ...);
 #define USB_PRODUCT_LAN9500     0xEC00
 #define USB_PRODUCT_LAN7800     0x7800
 #define USB_CLASS_COMMUNICATION 0x02
+
+//
+// The first requests to a device that is not a disk, each with what became
+// of it, kept under Services\bcmusb (UsbTrace: the number of requests, the
+// number of interrupt reads answered and of those that gave nothing or
+// failed, then for each of the first sixty requests its function, its
+// status and its length): where a driver of Windows that does not start
+// its device, and is refused nothing, stands still.
+//
+
+#define BUS_TRACE_REQUESTS      60
+
+static ULONG BusTraceData[4 + 3 * BUS_TRACE_REQUESTS];
+
+static VOID
+BusTraceWrite (
+    VOID
+    )
+{
+    RtlWriteRegistryValue(RTL_REGISTRY_SERVICES, L"bcmusb", L"UsbTrace", REG_BINARY, BusTraceData, sizeof(BusTraceData));
+}
+
+//
+// And with the load option USBTRACE (usb_trace=1 of config.txt) a line for
+// each of them on the serial port of the board, the PL011 the firmware left
+// set up: for a start that stands still before anything can be asked of the
+// registry.
+//
+
+static BOOLEAN BusTraceSerial;
+static PUCHAR BusTraceUart;
+
+int __cdecl sprintf(char *, const char *, ...);
+
+static VOID
+BusTraceLine (
+    IN ULONG What,
+    IN ULONG First,
+    IN ULONG Second,
+    IN ULONG Third
+    )
+{
+    PHYSICAL_ADDRESS Address;
+    CHAR Line[80];
+    ULONG Index, Wait;
+
+    if (!BusTraceSerial) {
+        return;
+    }
+
+    if (BusTraceUart == NULL) {
+        Address.HighPart = 0;
+        Address.LowPart = UsbFunctionIsXhci() ? 0xFE201000 : 0x3F201000;
+        BusTraceUart = MmMapIoSpace(Address, 0x100, MmNonCached);
+        if (BusTraceUart == NULL) {
+            return;
+        }
+    }
+
+    sprintf(Line, "usb %s %lx %08lx %lu\r\n", What == 0 ? "urb" : What == 1 ? "int" : "note", First, Second, Third);
+    for (Index = 0; Line[Index] != 0; Index += 1) {
+        for (Wait = 0; Wait < 100000 && (READ_REGISTER_ULONG((PULONG)(BusTraceUart + 0x18)) & 0x20) != 0; Wait += 1) {
+        }
+
+        WRITE_REGISTER_ULONG((PULONG)BusTraceUart, (UCHAR)Line[Index]);
+    }
+}
 
 typedef struct _BUS_PIPE {
     BOOLEAN Used;
@@ -196,6 +264,8 @@ typedef struct _BUS_CHILD {
     PHYSICAL_ADDRESS BounceLogical;
     PUCHAR ReadBuffer;                          // of the read that may wait, which keeps its buffer while others move
     PHYSICAL_ADDRESS ReadLogical;
+    PUCHAR ReadBase;                            // that buffer as it was allocated
+    PHYSICAL_ADDRESS ReadBaseLogical;
     struct _BUS_PIPE *WaitingPipe;              // the pipe that read is on, one at a time
     LONG Parked;                                // reads put back in the queue to wait for their device
     KSPIN_LOCK QueueLock;
@@ -854,8 +924,9 @@ Routine Description:
 // whose device has nothing, so counting NAKs would not do.) What the channel
 // holds belongs to the pipe: when the request that started it is cancelled,
 // the next read of the pipe gets it. Not for mass storage, whose reads are
-// answered at once and in their order, and not yet on the xHCI of a Pi 4,
-// where a read still waits its twenty seconds.
+// answered at once and in their order. On the xHCI of a Pi 4 the same, with
+// the transfer on the ring of its endpoint (written without a board, and
+// QEMU's raspi4b has no xHCI: not run).
 //
 
 static NTSTATUS
@@ -888,9 +959,24 @@ BusBulk (
     }
 
     if (Patient && Child->ReadBuffer == NULL) {
-        Child->ReadBuffer = HalAllocateCommonBuffer(BusAdapter, BUS_READ_SIZE + BUS_BOUNCE_ROOM, &Child->ReadLogical, FALSE);
-        if (Child->ReadBuffer == NULL) {
+        Child->ReadBase = HalAllocateCommonBuffer(BusAdapter, BUS_READ_ALLOCATION, &Child->ReadBaseLogical, FALSE);
+        if (Child->ReadBase == NULL) {
             Patient = FALSE;
+
+        } else {
+
+            //
+            // (within one 64 KB block, which a transfer of the xHCI must not cross)
+            //
+
+            Chunk = 0;
+            if ((Child->ReadBaseLogical.LowPart & 0xFFFF) + BUS_READ_SIZE + BUS_BOUNCE_ROOM > 0x10000) {
+                Chunk = 0x10000 - (Child->ReadBaseLogical.LowPart & 0xFFFF);
+            }
+
+            Child->ReadBuffer = Child->ReadBase + Chunk;
+            Child->ReadLogical = Child->ReadBaseLogical;
+            Child->ReadLogical.LowPart += Chunk;
         }
     }
 
@@ -899,7 +985,54 @@ BusBulk (
         return STATUS_INSUFFICIENT_RESOURCES;
     }
 
-    if (Patient && !Pipe->Xhci) {
+    if (Patient && Pipe->Xhci) {
+
+        //
+        // On the xHCI of a Pi 4 the transfer is queued on the ring of its
+        // endpoint and asked after: the controller repeats what the device
+        // does not answer.
+        //
+
+        if (Child->WaitingPipe != NULL && Child->WaitingPipe != Pipe) {
+            return STATUS_RETRY;
+        }
+
+        if (!Pipe->Waiting) {
+            Pipe->WaitChunk = Length > BUS_READ_SIZE ? BUS_READ_SIZE : Length;
+            Pipe->WaitDone = 0;
+            if (!UsbFunctionXhciStart(Child->Device, Pipe->EndpointAddress & 0x0F, TRUE, Child->ReadLogical.LowPart,
+                                      Pipe->WaitChunk)) {
+
+                *UsbdStatus = USBD_STATUS_DEV_NOT_RESPONDING;
+                return Child->Gone ? STATUS_DEVICE_NOT_CONNECTED : STATUS_DEVICE_DATA_ERROR;
+            }
+
+            Pipe->Waiting = TRUE;
+            Child->WaitingPipe = Pipe;
+        }
+
+        Result = UsbFunctionXhciResult(Child->Device, Pipe->EndpointAddress & 0x0F, TRUE, Pipe->WaitChunk, Child->Gone);
+        if (Result == XFER_NAK) {
+            return STATUS_RETRY;
+        }
+
+        Pipe->Waiting = FALSE;
+        Child->WaitingPipe = NULL;
+        if (Result < 0) {
+            *UsbdStatus = Result == XFER_STALL ? USBD_STATUS_STALL_PID : USBD_STATUS_DEV_NOT_RESPONDING;
+            return Child->Gone ? STATUS_DEVICE_NOT_CONNECTED : STATUS_DEVICE_DATA_ERROR;
+        }
+
+        Done = (ULONG)Result > Length ? Length : (ULONG)Result;
+        if (Done != 0) {
+            RtlCopyMemory(Buffer, Child->ReadBuffer, Done);
+        }
+
+        *Moved = Done;
+        return STATUS_SUCCESS;
+    }
+
+    if (Patient) {
         if (Child->WaitingPipe != NULL && Child->WaitingPipe != Pipe) {
             return STATUS_RETRY;
         }
@@ -1298,7 +1431,7 @@ Routine Description:
         }
 
         Status = BusBulk(Child, Pipe, Data, Length,
-                         (BOOLEAN)((Pipe->EndpointAddress & 0x80) != 0 && !Child->Storage && !Pipe->Xhci), &Moved, &UsbdStatus);
+                         (BOOLEAN)((Pipe->EndpointAddress & 0x80) != 0 && !Child->Storage), &Moved, &UsbdStatus);
         if (Status == STATUS_RETRY) {
             break;
         }
@@ -1459,8 +1592,14 @@ Routine Description:
                 // (and the read that was on the channel for them is taken off it)
                 //
 
-                UsbFunctionClosePipe(&Pipe->Pipe);
-                Pipe->Opened = FALSE;
+                if (Pipe->Xhci) {
+                    UsbFunctionXhciResult(Child->Device, Pipe->EndpointAddress & 0x0F, TRUE, Pipe->WaitChunk, TRUE);
+
+                } else {
+                    UsbFunctionClosePipe(&Pipe->Pipe);
+                    Pipe->Opened = FALSE;
+                }
+
                 Pipe->Waiting = FALSE;
                 Child->WaitingPipe = NULL;
             }
@@ -1705,6 +1844,20 @@ Return Value:
             Result = UsbFunctionInterrupt(Child->Device, Pipe->EndpointAddress & 0x0F, Pipe->MaximumPacket, Pipe->Interval,
                                           &Pipe->Toggle, Pipe->Held, BUS_REPORT_SIZE);
 
+            if (!Child->Storage) {
+                if (Result > 0 && BusTraceData[1] < 40) {
+                    BusTraceLine(1, Pipe->EndpointAddress, (ULONG)Result, 0);
+                }
+
+                if (Result > 0) {
+                    BusTraceData[1] += 1;
+                } else if (Result == 0 || Result == XFER_NAK) {
+                    BusTraceData[2] += 1;
+                } else {
+                    BusTraceData[3] += 1;
+                }
+            }
+
             if (Result >= 0) {
                 Pipe->HeldLength = (ULONG)Result;
                 Pipe->HeldValid = TRUE;
@@ -1754,6 +1907,8 @@ BusChildThread (
     LARGE_INTEGER Poll;
     LARGE_INTEGER Stream;
     LARGE_INTEGER Patience;
+    LARGE_INTEGER NoWait;
+    LONG Tried = 0;                             // reads that wait, asked after since the last pause
     BOOLEAN Reading = FALSE;
     BOOLEAN Streaming = FALSE;
     BOOLEAN Waiting = FALSE;                    // a read that waits for its device is in the queue
@@ -1764,14 +1919,27 @@ BusChildThread (
     Poll.QuadPart = -10 * 1000 * BUS_POLL_MS;
     Stream.QuadPart = -10 * 1000 * BUS_XISO_POLL_MS;
     Patience.QuadPart = -10 * 1000 * BUS_PATIENT_MS;
+    NoWait.QuadPart = 0;
     for (;;) {
 
         //
         // A request, or the time to read the interrupt endpoints again while reads wait.
         //
 
-        KeWaitForSingleObject(&Child->QueueSemaphore, Executive, KernelMode, FALSE,
-                              Streaming ? &Stream : Waiting ? &Patience : Reading ? &Poll : NULL);
+        //
+        // (the reads that wait for their device are asked after one behind the other, then a pause: a
+        // driver leaves several with its device, usb8023 four, and a pause after each made a reply
+        // wait four ticks of the clock)
+        //
+
+        if (Waiting && Tried < Child->Parked) {
+            KeWaitForSingleObject(&Child->QueueSemaphore, Executive, KernelMode, FALSE, &NoWait);
+
+        } else {
+            Tried = 0;
+            KeWaitForSingleObject(&Child->QueueSemaphore, Executive, KernelMode, FALSE,
+                                  Streaming ? &Stream : Waiting ? &Patience : Reading ? &Poll : NULL);
+        }
 
         KeAcquireSpinLock(&Child->QueueLock, &Irql);
         Entry = IsListEmpty(&Child->Queue) ? NULL : RemoveHeadList(&Child->Queue);
@@ -1788,6 +1956,10 @@ BusChildThread (
 
         Irp = CONTAINING_RECORD(Entry, IRP, Tail.Overlay.ListEntry);
         Stack = IoGetCurrentIrpStackLocation(Irp);
+        if (!Child->Storage && BusTraceData[0] < BUS_TRACE_REQUESTS && Stack->Parameters.Others.Argument2 != (PVOID)Child) {
+            BusTraceLine(2, ((PURB)Stack->Parameters.Others.Argument1)->UrbHeader.Function, 0xBE610000, BusTraceData[0]);
+        }
+
         Status = BusUrb(Child, (PURB)Stack->Parameters.Others.Argument1);
 
         //
@@ -1798,6 +1970,21 @@ BusChildThread (
         // from the list by the pass after the wait, which takes the head
         // whenever there is one.)
         //
+
+        if (!Child->Storage && Status != STATUS_RETRY && BusTraceData[0] < BUS_TRACE_REQUESTS) {
+            PURB Traced = (PURB)Stack->Parameters.Others.Argument1;
+            PULONG Entry3 = &BusTraceData[4 + 3 * BusTraceData[0]];
+
+            Entry3[0] = Traced->UrbHeader.Function;
+            Entry3[1] = (ULONG)Status;
+            Entry3[2] = Traced->UrbHeader.Function == URB_FUNCTION_BULK_OR_INTERRUPT_TRANSFER ?
+                        Traced->UrbBulkOrInterruptTransfer.TransferBufferLength :
+                        Traced->UrbHeader.Function == URB_FUNCTION_CLASS_INTERFACE ?
+                        Traced->UrbControlVendorClassRequest.TransferBufferLength : 0;
+            BusTraceData[0] += 1;
+            BusTraceWrite();
+            BusTraceLine(0, Entry3[0], Entry3[1], Entry3[2]);
+        }
 
         if (Stack->Parameters.Others.Argument2 == (PVOID)Child) {
             Stack->Parameters.Others.Argument2 = NULL;
@@ -1819,6 +2006,7 @@ BusChildThread (
 
                 Stack->Parameters.Others.Argument2 = (PVOID)Child;
                 Child->Parked += 1;
+                Tried += 1;
                 KeAcquireSpinLock(&Child->QueueLock, &Irql);
                 InsertTailList(&Child->Queue, &Irp->Tail.Overlay.ListEntry);
                 KeReleaseSpinLock(&Child->QueueLock, Irql);
@@ -3701,7 +3889,7 @@ BusDeleteChild (
     if (Child->Bounce != NULL) {
         HalFreeCommonBuffer(BusAdapter, BUS_BOUNCE_ALLOCATION, Child->BounceBaseLogical, Child->BounceBase, FALSE);
         if (Child->ReadBuffer != NULL) {
-            HalFreeCommonBuffer(BusAdapter, BUS_READ_SIZE + BUS_BOUNCE_ROOM, Child->ReadLogical, Child->ReadBuffer, FALSE);
+            HalFreeCommonBuffer(BusAdapter, BUS_READ_ALLOCATION, Child->ReadBaseLogical, Child->ReadBase, FALSE);
             Child->ReadBuffer = NULL;
         }
     }
@@ -4022,6 +4210,18 @@ EthernetOptionRoutine (
         }
     }
 
+    for (At = 0; At + 8 <= Count; At += 1) {
+        static const WCHAR Trace[] = L"USBTRACE";
+
+        for (Index = 0; Index < 8 && RtlUpcaseUnicodeChar(Text[At + Index]) == Trace[Index]; Index += 1) {
+        }
+
+        if (Index == 8) {
+            BusTraceSerial = TRUE;
+            break;
+        }
+    }
+
     return STATUS_SUCCESS;
 }
 
@@ -4053,6 +4253,10 @@ UsbFunctionIsEthernet (
         Table[0].Name = L"SystemStartOptions";
         RtlQueryRegistryValues(RTL_REGISTRY_CONTROL, L"", Table, NULL, NULL);
         EthernetOptionRead = TRUE;
+    }
+
+    if (BusTraceSerial && BusTraceData[0] == 0 && BusTraceUart == NULL) {
+        BusTraceLine(2, Function->Device, ((ULONG)Function->Vendor << 16) | Function->Product, EthernetPreferRndis);
     }
 
     if (EthernetPreferRndis) {

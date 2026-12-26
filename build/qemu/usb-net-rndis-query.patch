@@ -1,6 +1,28 @@
 --- a/hw/usb/dev-network.c
 +++ b/hw/usb/dev-network.c
-@@ -918,7 +918,12 @@
+@@ -861,12 +861,18 @@
+     struct rndis_response *r =
+             g_malloc0(sizeof(struct rndis_response) + length);
+ 
+-    if (QTAILQ_EMPTY(&s->rndis_resp)) {
+-        usb_wakeup(s->intr, 0);
+-    }
++    bool first = QTAILQ_EMPTY(&s->rndis_resp);
+ 
+     QTAILQ_INSERT_TAIL(&s->rndis_resp, r, entries);
+     r->length = length;
++    /*
++     * The notification endpoint is woken once the response is in the queue:
++     * an xHCI tries the waiting transfer again at once, inside the call,
++     * found the queue still empty and was never asked again.
++     */
++    if (first) {
++        usb_wakeup(s->intr, 0);
++    }
+ 
+     return &r->buf[0];
+ }
+@@ -918,7 +924,12 @@
  
      bufoffs = le32_to_cpu(buf->InformationBufferOffset) + 8;
      buflen = le32_to_cpu(buf->InformationBufferLength);
