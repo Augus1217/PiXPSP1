@@ -1707,6 +1707,7 @@ FwInitializePi5Display(VOID)
 static UCHAR FwStatusLights = 0;
 static BOOLEAN FwSdTrace = FALSE;
 static UCHAR FwSdMode = 0;                  // sd_mode of config.txt: 1 dma, 2 pio
+static BOOLEAN FwUsbRndis = FALSE;          // usb_net=rndis of config.txt
 static BOOLEAN FwGrowVolume = FALSE;
 static BOOLEAN FwCopyToNvme = FALSE;
 static BOOLEAN FwProbeV3d = FALSE;
@@ -1803,6 +1804,8 @@ FwCrashDumpRequested (
             FwStatusLights = (UCHAR)(*Value == '2' ? 2 : *Value == '1' ? 1 : 0);
         } else if ((Value = FwConfigValue(Line, "sd_trace")) != NULL) {
             FwSdTrace = (BOOLEAN)(*Value == '1');
+        } else if ((Value = FwConfigValue(Line, "usb_net")) != NULL) {
+            FwUsbRndis = (BOOLEAN)(*Value == 'r' || *Value == 'R');
         } else if ((Value = FwConfigValue(Line, "sd_mode")) != NULL) {
             FwSdMode = (UCHAR)((*Value == 'd' || *Value == 'D') ? 1 : (*Value == 'p' || *Value == 'P') ? 2 : 0);
         } else if ((Value = FwConfigValue(Line, "grow_volume")) != NULL) {
@@ -1897,7 +1900,16 @@ Routine Description:
 --*/
 
 {
+    //
+    // (and usb_net=rndis: the load option USBRNDIS of bcmusb.sys, which then leaves a network function
+    // that has both Remote NDIS and CDC Ethernet to XP's Remote NDIS driver, not to bcmeth.sys)
+    //
+
     FwCrashDumpRequested();
+    if (FwUsbRndis) {
+        return FwSdMode == 1 ? " SDDMA USBRNDIS" : FwSdMode == 2 ? " SDPIO USBRNDIS" : " USBRNDIS";
+    }
+
     return FwSdMode == 1 ? " SDDMA" : FwSdMode == 2 ? " SDPIO" : "";
 }
 

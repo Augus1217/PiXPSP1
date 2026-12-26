@@ -113,6 +113,13 @@ debug_sound=0
 #   faster and has not been tried on many boards: delete the line again if Windows does not start with it.
 #sd_mode=dma
 
+# A network adapter on a USB port that speaks Remote NDIS (a telephone sharing its connection) is driven
+# by Windows' own Remote NDIS driver without any line here. A device that offers both Remote NDIS and CDC
+# Ethernet runs as CDC Ethernet by the board's own network driver; usb_net=rndis makes it run by Remote
+# NDIS instead (the board's own USB Ethernet chip is not affected, a CDC Ethernet-only device then has
+# no driver).
+#usb_net=rndis
+
 # Raspberry Pi 5 with an NVMe drive on its PCI Express connector (64-bit card only).
 # Setup lists the drive beside the card, and Windows can be installed on it; the card then stays in,
 # for the board starts from it. To do without the card, choose "Copy this card to the NVMe drive" in

@@ -378,6 +378,7 @@
 +@@:@r:raspikbd.inf = 1,,,,,,,20,0,0
 +@@:@r:raspimou.inf = 1,,,,,,,20,0,0
 +@@:@r:raspinet.inf = 1,,,,,,,20,0,0
++@@:@r:pixprndis.inf = 1,,,,,,,20,0,0
 +@@:@r:raspisd.inf  = 1,,,,,,,20,0,0
 +@@:@r:raspisnd.inf = 1,,,,,,,20,0,0
 +@@:@r:; (the firmware, NVRAM and regulatory files of the wireless chips, which bcmwlan.sys reads: of the builder, build/make-xpsetupcard.sh WLANFW)

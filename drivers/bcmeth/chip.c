@@ -566,7 +566,13 @@ Return Value:
                 Adapter->Chip = CHIP_LAN9500;
             } else if (Function.Vendor == USB_VENDOR_SMSC && Function.Product == USB_PRODUCT_LAN7800) {
                 Adapter->Chip = CHIP_LAN7800;
-            } else if (Function.Class == USB_CLASS_COMMUNICATION) {
+            } else if (Function.Class == USB_CLASS_COMMUNICATION && UsbFunctionIsEthernet(&Function)) {
+
+                //
+                // (a communication device with a CDC Ethernet interface: one that speaks Remote NDIS alone
+                // is the bus's, bcmusb.sys says which)
+                //
+
                 Adapter->Chip = CHIP_CDC;
             } else {
                 continue;

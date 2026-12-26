@@ -4993,6 +4993,31 @@ had its own "all" and "card" for the 32-bit tree. They were not the same build:
 - **No platform switch on `build-xp.sh`** (2026-12-26, the owner: one orchestrator, one place a platform is
   named). It takes the platform from `pixp.sh` and refuses to run by hand; its list commands are
   `build/pixp.sh -p PLATFORM tool COMMAND` (list FILE, stale, status, gaps, unresolved, prime, srcorder, misc).
+- **Network adapters on the USB that speak Remote NDIS** (the owner, 2026-12-26: "fix usb network adapters").
+  What stood in the way, each its own:
+  - *The 32-bit build had no rndismp.sys* (not in the list), so usb8023.sys linked with names unresolved and
+    was left off the card. Both are in the list; so are usbcamd, usbser, usbprint, hidserv and hidgame, which
+    build clean and were only never asked for.
+  - *No INF named the drivers*: XP ships them for a device maker's INF. drivers/inf/pixprndis.inf binds them
+    to the class identifiers of such devices (E0/01/03, EF/04/01, 02/02/FF) and to the Linux gadget.
+  - *bcmusb gave every communication device to bcmeth.sys*, which drives CDC Ethernet: a device with Remote
+    NDIS alone got no device object. One test now (UsbFunctionIsEthernet): the board's chips, and a
+    communication device that has an ECM interface in a configuration. `usb_net=rndis` of config.txt (load
+    option USBRNDIS) leaves every communication device to the bus.
+  - *A read that waits blocked the device*: the bus ran a client's requests one at a time and waited twenty
+    seconds for a bulk read, then failed it; XP's driver leaves a read with its device at all times. Such a
+    read (any device but mass storage) is now started on its channel with a buffer of its own and looked at
+    in turn with the other requests. Not on the xHCI of a Pi 4 yet.
+  - *QEMU's usb-net refused a query without an input buffer* (offset at the end of the message, as Windows
+    sends it): build/qemu/usb-net-rndis-query.patch, the private QEMU rebuilt.
+  Services\bcmusb keeps the first and the last request a client driver was refused (UsbFirstFailure,
+  UsbLastFailure), which is how the last three were found.
+  Seen in QEMU's Pi 3, 32-bit, an installation with usb_net=rndis (c104): the adapter installed by setup
+  without a question, an address by DHCP, ping answered (40 to 80 ms: the waiting read is looked at once a
+  clock tick). Without the option bcmeth runs as before (1 to 3 ms) and a USB disk reads. Not seen: a real
+  telephone or gadget; a composite device, whose Remote NDIS function XP's usbccgp of this service pack
+  does not keep together; the ARM64 build. Adapters with a chip of their own (ASIX, Realtek) have no driver:
+  the tree has none.
 - **The SD card on the 32-bit port was slow** (the owner, 2026-12-26: 1 MB/s extracting an ISO). The fast path
   of bcmemmc for the EMMC2 of a Pi 4, Pi 400 or CM4 (High Speed at 50 MHz, ADMA2, transfers of 256 KB;
   2026-12-20) was compiled for ARM64 alone. It is compiled for both now: the 32-bit HAL has the cache flush it

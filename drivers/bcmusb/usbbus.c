@@ -109,6 +109,8 @@ int __cdecl swprintf(wchar_t *, const wchar_t *, ...);
 #define BUS_BOUNCE_ROOM         0x800           // an IN transfer is of whole packets
 #define BUS_BOUNCE_ALLOCATION   (2 * BUS_BOUNCE_SIZE + BUS_BOUNCE_ROOM)
 #define BUS_TRANSFER_TIMEOUT_MS 20000
+#define BUS_READ_SIZE           0x4000          // the most a read that may wait moves
+#define BUS_PATIENT_MS          2               // and the wait before it is tried again when nothing else is asked
 #define BUS_REPORT_SIZE         1024            // the most an interrupt endpoint gives at once
 #define BUS_POLL_MS             8               // how often the interrupt endpoints with a read waiting are read
 #define BUS_READ_FAILURES       100             // reads that fail in a row before the waiting read is given the error
@@ -165,6 +167,9 @@ typedef struct _BUS_PIPE {
     PUCHAR Held;
     UCHAR Interface;                            // the interface the endpoint is of
     struct _BUS_ISO *Iso;                       // an isochronous endpoint that is open
+    BOOLEAN Waiting;                            // a read that may wait is on the channel (BusBulk)
+    ULONG WaitChunk;                            // what it asked for, and what has come of it
+    ULONG WaitDone;
     USB_PIPE Pipe;
 } BUS_PIPE, *PBUS_PIPE;
 
@@ -176,6 +181,7 @@ typedef struct _BUS_CHILD {
     BOOLEAN Gone;                               // unplugged: its requests fail, its object goes at the remove
     BOOLEAN Reported;                           // Plug and Play was given it
     BOOLEAN Stop;
+    BOOLEAN Storage;                            // a mass storage device: its reads are answered at once (BusBulk)
     UCHAR Speed;
     UCHAR Configured;
     USB_DEVICE_DESCRIPTOR Descriptor;
@@ -188,6 +194,10 @@ typedef struct _BUS_CHILD {
     PHYSICAL_ADDRESS BounceBaseLogical;
     PUCHAR Bounce;                              // the part of it transfers go through
     PHYSICAL_ADDRESS BounceLogical;
+    PUCHAR ReadBuffer;                          // of the read that may wait, which keeps its buffer while others move
+    PHYSICAL_ADDRESS ReadLogical;
+    struct _BUS_PIPE *WaitingPipe;              // the pipe that read is on, one at a time
+    LONG Parked;                                // reads put back in the queue to wait for their device
     KSPIN_LOCK QueueLock;
     LIST_ENTRY Queue;
     LIST_ENTRY Reads;                           // the reads of interrupt endpoints that wait for a report
@@ -830,12 +840,31 @@ Routine Description:
     return STATUS_SUCCESS;
 }
 
+//
+// A read that may wait (Patient): the read a network adapter, a serial
+// device or a printer leaves with its device for whatever comes, perhaps
+// nothing for hours. It is not waited for here, where the other requests of
+// the child would wait behind it (and after twenty seconds it failed: XP's
+// Remote NDIS driver then gave its device up). It is started on the channel
+// of its pipe, into a buffer of its own, and left there: while the channel
+// has not halted the routine returns STATUS_RETRY, and the thread of the
+// child puts the request at the end of its queue, to ask again after the
+// other requests or in a moment. (The Ethernet driver of the port leaves its
+// read on the channel the same way. The core of QEMU does not halt a channel
+// whose device has nothing, so counting NAKs would not do.) What the channel
+// holds belongs to the pipe: when the request that started it is cancelled,
+// the next read of the pipe gets it. Not for mass storage, whose reads are
+// answered at once and in their order, and not yet on the xHCI of a Pi 4,
+// where a read still waits its twenty seconds.
+//
+
 static NTSTATUS
 BusBulk (
     IN PBUS_CHILD Child,
     IN PBUS_PIPE Pipe,
     IN OUT PUCHAR Buffer,
     IN ULONG Length,
+    IN BOOLEAN Patient,
     OUT PULONG Moved,
     OUT PULONG UsbdStatus
     )
@@ -850,9 +879,89 @@ BusBulk (
 
     *Moved = 0;
     *UsbdStatus = USBD_STATUS_SUCCESS;
+    if (!Pipe->Opened) {
+        Pipe->Waiting = FALSE;
+    }
+
+    if (Child->WaitingPipe != NULL && !(Child->WaitingPipe->Opened && Child->WaitingPipe->Waiting)) {
+        Child->WaitingPipe = NULL;
+    }
+
+    if (Patient && Child->ReadBuffer == NULL) {
+        Child->ReadBuffer = HalAllocateCommonBuffer(BusAdapter, BUS_READ_SIZE + BUS_BOUNCE_ROOM, &Child->ReadLogical, FALSE);
+        if (Child->ReadBuffer == NULL) {
+            Patient = FALSE;
+        }
+    }
+
     if (!BusOpenPipe(Child, Pipe)) {
         *UsbdStatus = USBD_STATUS_NO_MEMORY;
         return STATUS_INSUFFICIENT_RESOURCES;
+    }
+
+    if (Patient && !Pipe->Xhci) {
+        if (Child->WaitingPipe != NULL && Child->WaitingPipe != Pipe) {
+            return STATUS_RETRY;
+        }
+
+        if (!Pipe->Waiting) {
+            Pipe->WaitChunk = Length > BUS_READ_SIZE ? BUS_READ_SIZE : Length;
+            Pipe->WaitDone = 0;
+            Pipe->Waiting = TRUE;
+            Child->WaitingPipe = Pipe;
+            UsbFunctionStartPipe(&Pipe->Pipe, Child->ReadLogical.LowPart, Pipe->WaitChunk);
+        }
+
+        //
+        // (asked once a look: the answer that the channel halted takes the halt from the channel)
+        //
+
+        for (Naks = 0; !UsbFunctionPipeHalted(&Pipe->Pipe); Naks += 1) {
+            if (Naks >= 8) {
+                return Child->Gone ? STATUS_DEVICE_NOT_CONNECTED : STATUS_RETRY;
+            }
+
+            KeStallExecutionProcessor(25);
+        }
+
+        Result = UsbFunctionPipeResult(&Pipe->Pipe);
+        if (Result == XFER_NAK) {
+
+            //
+            // Not ready (a core that halts for it): what came stays, the rest is asked for again.
+            //
+
+            Pipe->WaitDone += Pipe->Pipe.Moved;
+            if (Pipe->WaitDone < Pipe->WaitChunk) {
+                UsbFunctionStartPipe(&Pipe->Pipe, Child->ReadLogical.LowPart + Pipe->WaitDone, Pipe->WaitChunk - Pipe->WaitDone);
+                return STATUS_RETRY;
+            }
+
+            Result = 0;
+        }
+
+        Pipe->Waiting = FALSE;
+        Child->WaitingPipe = NULL;
+        if (Result < 0) {
+            *UsbdStatus = Result == XFER_STALL ? USBD_STATUS_STALL_PID : USBD_STATUS_DEV_NOT_RESPONDING;
+            return STATUS_DEVICE_DATA_ERROR;
+        }
+
+        Done = Pipe->WaitDone + (ULONG)Result;
+        if (Done > Pipe->WaitChunk) {
+            Done = Pipe->WaitChunk;
+        }
+
+        if (Done > Length) {
+            Done = Length;
+        }
+
+        if (Done != 0) {
+            RtlCopyMemory(Buffer, Child->ReadBuffer, Done);
+        }
+
+        *Moved = Done;
+        return STATUS_SUCCESS;
     }
 
     do {
@@ -999,6 +1108,59 @@ BusControlUrb (
     return STATUS_SUCCESS;
 }
 
+static VOID
+BusEndPatientReads (
+    IN PBUS_CHILD Child,
+    IN PBUS_PIPE Pipe
+    )
+
+/*++
+
+Routine Description:
+
+    The bulk reads of a pipe that wait in the queue of the child for their
+    device (BusBulk, Patient) end as cancelled: the pipe is aborted. In the
+    thread of the child.
+
+--*/
+
+{
+    LIST_ENTRY Ended;
+    PLIST_ENTRY Entry, Next;
+    PIRP Irp;
+    PURB Urb;
+    KIRQL Irql;
+
+    InitializeListHead(&Ended);
+    KeAcquireSpinLock(&Child->QueueLock, &Irql);
+    for (Entry = Child->Queue.Flink; Entry != &Child->Queue; Entry = Next) {
+        Next = Entry->Flink;
+        Irp = CONTAINING_RECORD(Entry, IRP, Tail.Overlay.ListEntry);
+        Urb = IoGetCurrentIrpStackLocation(Irp)->Parameters.Others.Argument1;
+        if (Urb != NULL && Urb->UrbHeader.Function == URB_FUNCTION_BULK_OR_INTERRUPT_TRANSFER &&
+            (PBUS_PIPE)Urb->UrbBulkOrInterruptTransfer.PipeHandle == Pipe && (Pipe->EndpointAddress & 0x80) != 0) {
+
+            RemoveEntryList(Entry);
+            InsertTailList(&Ended, Entry);
+            if (IoGetCurrentIrpStackLocation(Irp)->Parameters.Others.Argument2 == (PVOID)Child) {
+                IoGetCurrentIrpStackLocation(Irp)->Parameters.Others.Argument2 = NULL;
+                Child->Parked -= 1;
+            }
+        }
+    }
+
+    KeReleaseSpinLock(&Child->QueueLock, Irql);
+    while (!IsListEmpty(&Ended)) {
+        Irp = CONTAINING_RECORD(RemoveHeadList(&Ended), IRP, Tail.Overlay.ListEntry);
+        Urb = IoGetCurrentIrpStackLocation(Irp)->Parameters.Others.Argument1;
+        Urb->UrbBulkOrInterruptTransfer.TransferBufferLength = 0;
+        Urb->UrbHeader.Status = USBD_STATUS_CANCELED;
+        Irp->IoStatus.Information = 0;
+        Irp->IoStatus.Status = STATUS_CANCELLED;
+        IoCompleteRequest(Irp, IO_NO_INCREMENT);
+    }
+}
+
 static NTSTATUS
 BusUrb (
     IN PBUS_CHILD Child,
@@ -1068,6 +1230,21 @@ Routine Description:
 
         Child->Configured = Configuration->bConfigurationValue;
         Urb->UrbSelectConfiguration.ConfigurationHandle = (USBD_CONFIGURATION_HANDLE)Child;
+
+        //
+        // (a mass storage interface in the configuration: no read of the device waits)
+        //
+
+        Child->Storage = FALSE;
+        for (Data = (PUCHAR)Configuration;
+             Data + 9 <= (PUCHAR)Configuration + Configuration->wTotalLength && Data[0] >= 2;
+             Data += Data[0]) {
+
+            if (Data[1] == USB_INTERFACE_DESCRIPTOR_TYPE && Data[5] == USB_DEVICE_CLASS_STORAGE) {
+                Child->Storage = TRUE;
+            }
+        }
+
         Information = &Urb->UrbSelectConfiguration.Interface;
         while ((PUCHAR)Information + FIELD_OFFSET(USBD_INTERFACE_INFORMATION, Pipes) <= Limit &&
                Information->Length >= FIELD_OFFSET(USBD_INTERFACE_INFORMATION, Pipes)) {
@@ -1120,7 +1297,12 @@ Routine Description:
             break;
         }
 
-        Status = BusBulk(Child, Pipe, Data, Length, &Moved, &UsbdStatus);
+        Status = BusBulk(Child, Pipe, Data, Length,
+                         (BOOLEAN)((Pipe->EndpointAddress & 0x80) != 0 && !Child->Storage && !Pipe->Xhci), &Moved, &UsbdStatus);
+        if (Status == STATUS_RETRY) {
+            break;
+        }
+
         Urb->UrbBulkOrInterruptTransfer.TransferBufferLength = Moved;
         Urb->UrbHeader.Status = UsbdStatus;
         break;
@@ -1270,6 +1452,18 @@ Routine Description:
         if (Pipe >= &Child->Pipes[0] && Pipe < &Child->Pipes[BUS_MAXIMUM_PIPES]) {
             BusEndReads(Child, Pipe, STATUS_CANCELLED, USBD_STATUS_CANCELED);
             BusFlushIso(Pipe);
+            BusEndPatientReads(Child, Pipe);
+            if (Pipe->Waiting) {
+
+                //
+                // (and the read that was on the channel for them is taken off it)
+                //
+
+                UsbFunctionClosePipe(&Pipe->Pipe);
+                Pipe->Opened = FALSE;
+                Pipe->Waiting = FALSE;
+                Child->WaitingPipe = NULL;
+            }
         }
 
         break;
@@ -1559,14 +1753,17 @@ BusChildThread (
     PLIST_ENTRY Entry;
     LARGE_INTEGER Poll;
     LARGE_INTEGER Stream;
+    LARGE_INTEGER Patience;
     BOOLEAN Reading = FALSE;
     BOOLEAN Streaming = FALSE;
+    BOOLEAN Waiting = FALSE;                    // a read that waits for its device is in the queue
     NTSTATUS Status;
     KIRQL Irql;
     PIRP Irp;
 
     Poll.QuadPart = -10 * 1000 * BUS_POLL_MS;
     Stream.QuadPart = -10 * 1000 * BUS_XISO_POLL_MS;
+    Patience.QuadPart = -10 * 1000 * BUS_PATIENT_MS;
     for (;;) {
 
         //
@@ -1574,7 +1771,7 @@ BusChildThread (
         //
 
         KeWaitForSingleObject(&Child->QueueSemaphore, Executive, KernelMode, FALSE,
-                              Streaming ? &Stream : Reading ? &Poll : NULL);
+                              Streaming ? &Stream : Waiting ? &Patience : Reading ? &Poll : NULL);
 
         KeAcquireSpinLock(&Child->QueueLock, &Irql);
         Entry = IsListEmpty(&Child->Queue) ? NULL : RemoveHeadList(&Child->Queue);
@@ -1592,6 +1789,71 @@ BusChildThread (
         Irp = CONTAINING_RECORD(Entry, IRP, Tail.Overlay.ListEntry);
         Stack = IoGetCurrentIrpStackLocation(Irp);
         Status = BusUrb(Child, (PURB)Stack->Parameters.Others.Argument1);
+
+        //
+        // A read its device has nothing for yet (BusBulk, Patient): to the
+        // end of the queue, to be tried again after whatever else is asked,
+        // or in a moment; unless it was cancelled or the device is going.
+        // (The semaphore counts the requests that came: this one is taken
+        // from the list by the pass after the wait, which takes the head
+        // whenever there is one.)
+        //
+
+        if (Stack->Parameters.Others.Argument2 == (PVOID)Child) {
+            Stack->Parameters.Others.Argument2 = NULL;
+            Child->Parked -= 1;
+        }
+
+        Waiting = (BOOLEAN)(Child->Parked > 0);
+        if (Status == STATUS_RETRY) {
+            if (Irp->Cancel || Child->Stop || Child->Gone) {
+                ((PURB)Stack->Parameters.Others.Argument1)->UrbBulkOrInterruptTransfer.TransferBufferLength = 0;
+                ((PURB)Stack->Parameters.Others.Argument1)->UrbHeader.Status = USBD_STATUS_CANCELED;
+                Status = STATUS_CANCELLED;
+
+            } else {
+                //
+                // (marked as one that waits, by the second argument of its stack location, which a
+                // request to a USB device does not use: counted while it is in the queue)
+                //
+
+                Stack->Parameters.Others.Argument2 = (PVOID)Child;
+                Child->Parked += 1;
+                KeAcquireSpinLock(&Child->QueueLock, &Irql);
+                InsertTailList(&Child->Queue, &Irp->Tail.Overlay.ListEntry);
+                KeReleaseSpinLock(&Child->QueueLock, Irql);
+                Waiting = TRUE;
+                continue;
+            }
+        }
+
+        //
+        // What a client driver was refused is kept, the last of it, under
+        // Services\bcmusb (UsbLastFailure: the device's vendor and product,
+        // the function of the request, the status it ended with and the
+        // USBD status, and a count): the one way to see why a driver of
+        // Windows did not start its device, on a system without a debugger.
+        //
+
+        if (!NT_SUCCESS(Status) && Status != STATUS_CANCELLED && !Child->Gone) {
+            static ULONG Failures;
+            ULONG Record[6];
+            PURB Failed = (PURB)Stack->Parameters.Others.Argument1;
+
+            Failures += 1;
+            Record[0] = ((ULONG)Child->Descriptor.idVendor << 16) | Child->Descriptor.idProduct;
+            Record[1] = Failed->UrbHeader.Function;
+            Record[2] = (ULONG)Status;
+            Record[3] = (ULONG)Failed->UrbHeader.Status;
+            Record[4] = Failures;
+            Record[5] = Failed->UrbHeader.Function == URB_FUNCTION_BULK_OR_INTERRUPT_TRANSFER ?
+                        Failed->UrbBulkOrInterruptTransfer.TransferBufferLength : Failed->UrbHeader.Length;
+            RtlWriteRegistryValue(RTL_REGISTRY_SERVICES, L"bcmusb", L"UsbLastFailure", REG_BINARY, Record, sizeof(Record));
+            if (Failures == 1) {
+                RtlWriteRegistryValue(RTL_REGISTRY_SERVICES, L"bcmusb", L"UsbFirstFailure", REG_BINARY, Record, sizeof(Record));
+            }
+        }
+
         Irp->IoStatus.Information = 0;
         Irp->IoStatus.Status = Status;
         IoCompleteRequest(Irp, IO_NO_INCREMENT);
@@ -3438,6 +3700,10 @@ BusDeleteChild (
     BusClosePipes(Child);
     if (Child->Bounce != NULL) {
         HalFreeCommonBuffer(BusAdapter, BUS_BOUNCE_ALLOCATION, Child->BounceBaseLogical, Child->BounceBase, FALSE);
+        if (Child->ReadBuffer != NULL) {
+            HalFreeCommonBuffer(BusAdapter, BUS_READ_SIZE + BUS_BOUNCE_ROOM, Child->ReadLogical, Child->ReadBuffer, FALSE);
+            Child->ReadBuffer = NULL;
+        }
     }
 
     ExAcquireFastMutex(&BusLock);
@@ -3690,14 +3956,159 @@ Routine Description:
 // The functions of the host, looked over by the thread of bcmusb.c.
 //
 
+//
+// Which functions are Ethernet adapters of bcmeth.sys: the chips of the
+// boards, and a communication device that has a CDC Ethernet (ECM) interface
+// in one of its configurations, an emulator's network function or a gadget.
+// Until 2026-12-26 every communication device was taken for one: a device
+// that speaks Remote NDIS alone (a telephone sharing its connection) got no
+// device object, and no driver. It gets one now, and XP's usb8023.sys with
+// rndismp.sys drives it (pixprndis.inf).
+//
+// The load option USBRNDIS (usb_net=rndis of config.txt) leaves every
+// communication device to the bus: one that has both a Remote NDIS and an
+// ECM configuration then runs by Remote NDIS, and bcmeth.sys finds no
+// adapter on the USB. That is how Remote NDIS was tried with the network
+// function of QEMU, which has both.
+//
+// What was found for a device is kept: the question is asked at every pass
+// of the bus thread.
+//
+
+#define ETHERNET_CACHE          16
+#define ETHERNET_SUBCLASS_ECM   0x06
+
+static struct {
+    ULONG Device;
+    USHORT Vendor;
+    USHORT Product;
+    BOOLEAN Known;
+    BOOLEAN Ethernet;
+} EthernetCache[ETHERNET_CACHE];
+
+static BOOLEAN EthernetOptionRead;
+static BOOLEAN EthernetPreferRndis;
+
+static NTSTATUS
+EthernetOptionRoutine (
+    IN PWSTR ValueName,
+    IN ULONG ValueType,
+    IN PVOID ValueData,
+    IN ULONG ValueLength,
+    IN PVOID Context,
+    IN PVOID EntryContext
+    )
+{
+    static const WCHAR Option[] = L"USBRNDIS";
+    PWCHAR Text = ValueData;
+    ULONG Count = ValueLength / sizeof(WCHAR);
+    ULONG At, Index;
+
+    UNREFERENCED_PARAMETER(ValueName);
+    UNREFERENCED_PARAMETER(Context);
+    UNREFERENCED_PARAMETER(EntryContext);
+
+    if (ValueType != REG_SZ) {
+        return STATUS_SUCCESS;
+    }
+
+    for (At = 0; At + 8 <= Count; At += 1) {
+        for (Index = 0; Index < 8 && RtlUpcaseUnicodeChar(Text[At + Index]) == Option[Index]; Index += 1) {
+        }
+
+        if (Index == 8) {
+            EthernetPreferRndis = TRUE;
+            break;
+        }
+    }
+
+    return STATUS_SUCCESS;
+}
+
+BOOLEAN
+UsbFunctionIsEthernet (
+    IN PUSB_FUNCTION Function
+    )
+{
+    RTL_QUERY_REGISTRY_TABLE Table[2];
+    UCHAR Device[18];
+    UCHAR Data[512];
+    ULONG Slot, Configuration;
+    LONG Length, At;
+    BOOLEAN Ethernet;
+
+    if (Function->Vendor == USB_VENDOR_SMSC &&
+        (Function->Product == USB_PRODUCT_LAN9500 || Function->Product == USB_PRODUCT_LAN7800)) {
+        return TRUE;
+    }
+
+    if (Function->Class != USB_CLASS_COMMUNICATION) {
+        return FALSE;
+    }
+
+    if (!EthernetOptionRead) {
+        RtlZeroMemory(Table, sizeof(Table));
+        Table[0].QueryRoutine = EthernetOptionRoutine;
+        Table[0].Flags = RTL_QUERY_REGISTRY_NOEXPAND;
+        Table[0].Name = L"SystemStartOptions";
+        RtlQueryRegistryValues(RTL_REGISTRY_CONTROL, L"", Table, NULL, NULL);
+        EthernetOptionRead = TRUE;
+    }
+
+    if (EthernetPreferRndis) {
+        return FALSE;
+    }
+
+    for (Slot = 0; Slot < ETHERNET_CACHE; Slot += 1) {
+        if (EthernetCache[Slot].Known && EthernetCache[Slot].Device == Function->Device &&
+            EthernetCache[Slot].Vendor == Function->Vendor && EthernetCache[Slot].Product == Function->Product) {
+            return EthernetCache[Slot].Ethernet;
+        }
+    }
+
+    //
+    // An ECM interface in any configuration. A device that does not answer
+    // is taken for an adapter, as before.
+    //
+
+    Ethernet = FALSE;
+    if (UsbFunctionControl(Function->Device, 0x80, USB_REQUEST_GET_DESCRIPTOR, USB_DEVICE_DESCRIPTOR_TYPE << 8, 0,
+                           Device, sizeof(Device)) < (LONG)sizeof(Device)) {
+        return TRUE;
+    }
+
+    for (Configuration = 0; Configuration < Device[17] && !Ethernet; Configuration += 1) {
+        Length = UsbFunctionControl(Function->Device, 0x80, USB_REQUEST_GET_DESCRIPTOR,
+                                    (USB_CONFIGURATION_DESCRIPTOR_TYPE << 8) | Configuration, 0, Data, sizeof(Data));
+        for (At = 0; At + 9 <= Length && Data[At] >= 2; At += Data[At]) {
+            if (Data[At + 1] == USB_INTERFACE_DESCRIPTOR_TYPE && Data[At + 5] == USB_CLASS_COMMUNICATION &&
+                Data[At + 6] == ETHERNET_SUBCLASS_ECM) {
+                Ethernet = TRUE;
+                break;
+            }
+        }
+    }
+
+    for (Slot = 0; Slot < ETHERNET_CACHE; Slot += 1) {
+        if (!EthernetCache[Slot].Known || Slot == ETHERNET_CACHE - 1) {
+            EthernetCache[Slot].Device = Function->Device;
+            EthernetCache[Slot].Vendor = Function->Vendor;
+            EthernetCache[Slot].Product = Function->Product;
+            EthernetCache[Slot].Ethernet = Ethernet;
+            EthernetCache[Slot].Known = TRUE;
+            break;
+        }
+    }
+
+    return Ethernet;
+}
+
 static BOOLEAN
 BusIsEthernet (
     IN PUSB_FUNCTION Function
     )
 {
-    return (BOOLEAN)((Function->Vendor == USB_VENDOR_SMSC &&
-                      (Function->Product == USB_PRODUCT_LAN9500 || Function->Product == USB_PRODUCT_LAN7800)) ||
-                     Function->Class == USB_CLASS_COMMUNICATION);
+    return UsbFunctionIsEthernet(Function);
 }
 
 static VOID

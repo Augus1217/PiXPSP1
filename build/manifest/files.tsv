@@ -3197,11 +3197,11 @@ hibeam.cur	source	cd	cd
 hid.dll	system32	comp:drivers/wdm/input/hiddll	comp:drivers/wdm/input/hiddll	
 hidbatt.sys	source	gap:cannot be attached: ACPI batteries (battery.inf); source xp:base/busdrv/acpi/hidbatt	gap:cannot be attached: ACPI batteries (battery.inf); source xp:base/busdrv/acpi/hidbatt	
 hidclass.sys	system32\drivers	comp:drivers/wdm/input/hidclass	comp:drivers/wdm/input/hidclass	
-hidgame.sys	system32\drivers	gap:source not in the list: driver of class hidclass (wdmjoy.inf), xp:drivers/wdm/input/legacy/hidgame	gap:source not in the list: driver of class hidclass (wdmjoy.inf), xp:drivers/wdm/input/legacy/hidgame	
+hidgame.sys	system32\drivers	comp:drivers/wdm/input/legacy/hidgame	comp:drivers/wdm/input/legacy/hidgame	
 hidir.sys	source	gap:source not in the list: driver of class hidclass (input.inf), xp:drivers/wdm/input/hidir	gap:source not in the list: driver of class hidclass (input.inf), xp:drivers/wdm/input/hidir	
 hidparse.sys	system32\drivers	comp:drivers/wdm/input/hidparse	comp:drivers/wdm/input/hidparse	
 hidphone.tsp	system32	gap:source not in the list: xp:net/tapi/skywalker/hidtsp (installed by defltwk.inf)	gap:source not in the list: xp:net/tapi/skywalker/hidtsp (installed by defltwk.inf)	
-hidserv.dll	system32	gap:source not in the list: xp:drivers/wdm/input/client/hidserv (installed by dwup.inf)	gap:source not in the list: xp:drivers/wdm/input/client/hidserv (installed by dwup.inf)	
+hidserv.dll	system32	comp:drivers/wdm/input/client/hidserv	comp:drivers/wdm/input/client/hidserv	
 hidserv.inf	inf	cd	cd	
 hidswvd.sys	source	gap:source not in the list: driver of class hidclass (sdwndr2k.inf), xp:drivers/wdm/input/legacy/mshgame/hidswvd.sys	gap:source not in the list: driver of class hidclass (sdwndr2k.inf), xp:drivers/wdm/input/legacy/mshgame/hidswvd.sys	
 hidusb.sys	system32\drivers	comp:drivers/wdm/input/hidusb	comp:drivers/wdm/input/hidusb	
@@ -6718,6 +6718,7 @@ raspicpu.inf	inf	port:drivers/inf/raspicpu.inf	port:drivers/inf/raspicpu.inf
 raspihal.inf	inf	port:drivers/inf/raspihal.inf	port:drivers/inf/raspihal.inf	
 raspikbd.inf	inf	port:drivers/inf/raspikbd.inf	port:drivers/inf/raspikbd.inf	
 raspimou.inf	inf	port:drivers/inf/raspimou.inf	port:drivers/inf/raspimou.inf	
+pixprndis.inf	inf	port:drivers/inf/pixprndis.inf	port:drivers/inf/pixprndis.inf	USB network adapters that speak Remote NDIS (usb8023.sys, rndismp.sys)
 raspinet.inf	inf	port:drivers/inf/raspinet.inf	port:drivers/inf/raspinet.inf	
 raspisd.inf	inf	port:drivers/inf/raspisd.inf	port:drivers/inf/raspisd.inf	
 raspisnd.inf	inf	port:drivers/inf/raspisnd.inf	port:drivers/inf/raspisnd.inf	
@@ -6867,7 +6868,7 @@ ripple.jpg	source	cd	cd
 riptide.hex	source	gap:cannot be attached: sound cards and tuners on PCI or ISA (wdma_rip.inf); no source in XP's or Server 2003's tree	gap:cannot be attached: sound cards and tuners on PCI or ISA (wdma_rip.inf); no source in XP's or Server 2003's tree	
 rktools.chm	Help	cd	cd	
 rmcast.sys	system32\drivers	gap:no source in any tree (Fec.c of net/mcast/pgm/sys is in neither XP's nor Server 2003's); used by Message Queuing, which is not built	gap:no source in any tree (Fec.c of net/mcast/pgm/sys is in neither XP's nor Server 2003's); used by Message Queuing, which is not built	
-rndismp.sys	system32\drivers	gap:source not in the list: xp:net/rndis/rndismp/sys	comp:? (image with no owner recorded)	
+rndismp.sys	system32\drivers	comp:net/rndis/rndismp/sys	comp:net/rndis/rndismp/sys	
 rnr20.dll	system32	comp:net/sockets/winsock2/rnr20	comp:net/sockets/winsock2/rnr20	
 rod.ttf	source	cd	cd	
 rodtr.ttf	source	cd	cd	
@@ -8208,10 +8209,10 @@ ureg.dll	system32	comp:base/fs/utils/ureg/src/usa	comp:base/fs/utils/ureg/src/us
 url.dll	system32	comp:shell/ext/url/dll	comp:shell/ext/url/dll	
 urlmon.dll	system32	comp:inetcore/urlmon/dll/daytona	comp:inetcore/urlmon/dll/daytona	
 usb.inf	inf	cd	cd	
-usb8023.sys	system32\drivers	gap:unresolved	comp:net/rndis/usb8023/sys	
+usb8023.sys	system32\drivers	comp:net/rndis/usb8023/sys	comp:net/rndis/usb8023/sys	
 usbaudio.sys	source	comp:drivers/wdm/audio/drivers/usbaudio.2	comp:? (image with no owner recorded)	
-usbcamd.sys	system32\drivers	gap:source not in the list: driver of class image (ovcam.inf), xp:drivers/wdm/capture/mini/usbcamd/usbcamd/usbcamd1	comp:drivers/wdm/capture/mini/usbcamd/usbcamd/usbcamd1	
-usbcamd2.sys	system32\drivers	gap:source not in the list: driver of class image (camvid20.inf), xp:drivers/wdm/capture/mini/usbcamd/usbcamd/usbcamd2	comp:drivers/wdm/capture/mini/usbcamd/usbcamd/usbcamd2	
+usbcamd.sys	system32\drivers	comp:drivers/wdm/capture/mini/usbcamd/usbcamd/usbcamd1	comp:drivers/wdm/capture/mini/usbcamd/usbcamd/usbcamd1	
+usbcamd2.sys	system32\drivers	comp:drivers/wdm/capture/mini/usbcamd/usbcamd/usbcamd2	comp:drivers/wdm/capture/mini/usbcamd/usbcamd/usbcamd2	
 usbccgp.sys	system32\drivers	comp:drivers/wdm/usb/usbccgp	comp:? (image with no owner recorded)	
 usbd.sys	system32\drivers	comp:drivers/wdm/usb/usbd	comp:drivers/wdm/usb/usbd	
 usbehci.sys	system32\drivers	-	comp:drivers/wdm/usb/hcd/miniport/usbehci	PCI devices and XP's USB stack: the boards of the 32-bit port have neither a PCI bus the port drives nor these controllers (bcmusb.sys is their USB)
@@ -8221,9 +8222,9 @@ usbohci.sys	system32\drivers	-	comp:drivers/wdm/usb/hcd/miniport/usbohci	PCI dev
 usbport.inf	inf	cd	cd	
 usbport.sys	system32\drivers	-	comp:drivers/wdm/usb/hcd/usbport	PCI devices and XP's USB stack: the boards of the 32-bit port have neither a PCI bus the port drives nor these controllers (bcmusb.sys is their USB)
 usbprint.inf	inf	cd	cd	
-usbprint.sys	source	gap:source not in the list: driver of class usb (usbprint.inf), xp:printscan/print/drivers/kernelmode/usbprint	gap:source not in the list: driver of class usb (usbprint.inf), xp:printscan/print/drivers/kernelmode/usbprint	
+usbprint.sys	source	comp:printscan/print/drivers/kernelmode/usbprint	comp:printscan/print/drivers/kernelmode/usbprint	
 usbscan.sys	source	gap:source not in the list: driver of class image (acerscan.inf), xp:printscan/wia/kernel/usbscan	gap:source not in the list: driver of class image (acerscan.inf), xp:printscan/wia/kernel/usbscan	
-usbser.sys	system32\drivers	gap:source not in the list: driver of class modem (mdmaiwat.inf), xp:drivers/wdm/usb/driver/usbser	gap:source not in the list: driver of class modem (mdmaiwat.inf), xp:drivers/wdm/usb/driver/usbser	
+usbser.sys	system32\drivers	comp:drivers/wdm/usb/driver/usbser	comp:drivers/wdm/usb/driver/usbser	
 usbstor.inf	inf	cd	cd	
 usbstor.sys	system32\drivers	comp:drivers/wdm/usb/driver/usbmass	comp:drivers/wdm/usb/driver/usbmass	
 usbuhci.sys	system32\drivers	-	comp:? (image with no owner recorded)	PCI devices and XP's USB stack: the boards of the 32-bit port have neither a PCI bus the port drives nor these controllers (bcmusb.sys is their USB)

@@ -2387,7 +2387,14 @@ net/unimodem/src/atmini
 base/fs/utils/untfs/src/usa
 shell/ext/url/srcc
 shell/ext/url/dll
+net/rndis/rndismp/sys
 net/rndis/usb8023/sys
+drivers/wdm/capture/mini/usbcamd/usbcamd/usbcamd1
+drivers/wdm/capture/mini/usbcamd/usbcamd/usbcamd2
+drivers/wdm/usb/driver/usbser
+printscan/print/drivers/kernelmode/usbprint
+drivers/wdm/input/client/hidserv
+drivers/wdm/input/legacy/hidgame
 sdktools/verifier
 drivers/video/ms/vga/mini
 net/rras/ip/wanarp2

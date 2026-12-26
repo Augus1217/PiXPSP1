@@ -1,0 +1,82 @@
+; pixprndis.inf: network adapters on the USB that speak Remote NDIS: a telephone sharing its connection
+; ("USB tethering"), a board in gadget mode, some modems. The drivers are XP's own, usb8023.sys over
+; rndismp.sys (net\rndis), which XP ships for the INF of a device's maker to name: this is that INF, for
+; the class identifiers such devices have, written after the template of the tree
+; (net\rndis\inftemplate). The device object is the USB bus's of the port (bcmusb.sys, usbbus.c), which
+; leaves the Ethernet chip of the board and CDC Ethernet functions to bcmeth.sys.
+
+[Version]
+Signature="$WINDOWS NT$"
+Class=Net
+ClassGuid={4D36E972-E325-11CE-BFC1-08002BE10318}
+Provider=%Provider%
+DriverVer=12/26/2026,5.1.2600.1106
+
+[ControlFlags]
+ExcludeFromSelect = *
+
+[Manufacturer]
+%Provider%=Rndis
+
+; Wireless controller, Remote NDIS (what Android gives itself); miscellaneous, Remote NDIS; communication,
+; abstract control model with the vendor protocol (the older form, Windows Mobile and the Linux gadget);
+; and the Linux gadget by name.
+[Rndis]
+%rndis.DeviceDesc% = Rndis.ndi, USB\Class_E0&SubClass_01&Prot_03
+%rndis.DeviceDesc% = Rndis.ndi, USB\Class_EF&SubClass_04&Prot_01
+%rndis.DeviceDesc% = Rndis.ndi, USB\Class_02&SubClass_02&Prot_FF
+%rndis.DeviceDesc% = Rndis.ndi, USB\Vid_0525&Pid_a4a2
+
+[Rndis.ndi.NT]
+Characteristics = 0x84
+BusType         = 15
+AddReg          = Rndis.AddReg, Rndis.Params
+CopyFiles       = Rndis.CopyFiles
+
+[Rndis.ndi.NT.Services]
+AddService = USB_RNDIS, 2, Rndis.Service, Rndis.EventLog
+
+[Rndis.AddReg]
+HKR, Ndi,            Service,    0, "USB_RNDIS"
+HKR, Ndi\Interfaces, UpperRange, 0, "ndis5"
+HKR, Ndi\Interfaces, LowerRange, 0, "ethernet"
+
+[Rndis.Params]
+HKR, NDI\params\NetworkAddress, ParamDesc, 0, %NetworkAddress%
+HKR, NDI\params\NetworkAddress, type,      0, "edit"
+HKR, NDI\params\NetworkAddress, LimitText, 0, "12"
+HKR, NDI\params\NetworkAddress, UpperCase, 0, "1"
+HKR, NDI\params\NetworkAddress, default,   0, " "
+HKR, NDI\params\NetworkAddress, optional,  0, "1"
+
+[Rndis.Service]
+DisplayName    = %rndis.Service%
+ServiceType    = 1
+StartType      = 3
+ErrorControl   = 1
+ServiceBinary  = %12%\usb8023.sys
+LoadOrderGroup = NDIS
+AddReg         = Rndis.Wmi
+
+[Rndis.Wmi]
+HKR, , MofImagePath, 0x00020000, "System32\drivers\rndismp.sys"
+
+[Rndis.EventLog]
+AddReg = Rndis.EventLog.AddReg
+
+[Rndis.EventLog.AddReg]
+HKR, , EventMessageFile, 0x00020000, "%%SystemRoot%%\System32\netevent.dll"
+HKR, , TypesSupported,   0x00010001, 7
+
+[Rndis.CopyFiles]
+usb8023.sys
+rndismp.sys
+
+[DestinationDirs]
+Rndis.CopyFiles = 12
+
+[Strings]
+Provider         = "PiXPSP1"
+rndis.DeviceDesc = "USB Remote NDIS Network Adapter"
+rndis.Service    = "USB Remote NDIS Network Device Driver"
+NetworkAddress   = "Network Address"

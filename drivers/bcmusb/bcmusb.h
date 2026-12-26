@@ -42,6 +42,17 @@ UsbGetFunction(
     OUT PUSB_FUNCTION Function
     );
 
+//
+// Whether a function is an Ethernet adapter of bcmeth.sys (usbbus.c): asked by
+// bcmeth.sys, which takes the first such function, and by the bus, which
+// gives every other function a device of its own.
+//
+
+BOOLEAN
+UsbFunctionIsEthernet(
+    IN PUSB_FUNCTION Function
+    );
+
 LONG
 UsbFunctionControl(
     IN ULONG Device,
