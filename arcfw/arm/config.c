@@ -1706,6 +1706,7 @@ FwInitializePi5Display(VOID)
 
 static UCHAR FwStatusLights = 0;
 static BOOLEAN FwSdTrace = FALSE;
+static UCHAR FwSdMode = 0;                  // sd_mode of config.txt: 1 dma, 2 pio
 static BOOLEAN FwGrowVolume = FALSE;
 static BOOLEAN FwCopyToNvme = FALSE;
 static BOOLEAN FwProbeV3d = FALSE;
@@ -1802,6 +1803,8 @@ FwCrashDumpRequested (
             FwStatusLights = (UCHAR)(*Value == '2' ? 2 : *Value == '1' ? 1 : 0);
         } else if ((Value = FwConfigValue(Line, "sd_trace")) != NULL) {
             FwSdTrace = (BOOLEAN)(*Value == '1');
+        } else if ((Value = FwConfigValue(Line, "sd_mode")) != NULL) {
+            FwSdMode = (UCHAR)((*Value == 'd' || *Value == 'D') ? 1 : (*Value == 'p' || *Value == 'P') ? 2 : 0);
         } else if ((Value = FwConfigValue(Line, "grow_volume")) != NULL) {
             FwGrowVolume = (BOOLEAN)(*Value == '1');
         } else if ((Value = FwConfigValue(Line, "copy_to_nvme")) != NULL) {
@@ -1873,6 +1876,29 @@ Routine Description:
 {
     FwCrashDumpRequested();
     return FwCopyToNvme;
+}
+
+PCHAR
+FwSdModeOption (
+    VOID
+    )
+
+/*++
+
+Routine Description:
+
+    This routine gives the load option of sd_mode of config.txt for the SD
+    card driver (bcmemmc): " SDDMA" for sd_mode=dma, the blocks of a read on
+    the SDHOST of a Pi 3 moved by a DMA channel, which the driver leaves off
+    on a board until asked; " SDPIO" for sd_mode=pio, every block moved by
+    the processor, also on a Pi 4, where the controller's own DMA is the
+    rule; or nothing.
+
+--*/
+
+{
+    FwCrashDumpRequested();
+    return FwSdMode == 1 ? " SDDMA" : FwSdMode == 2 ? " SDPIO" : "";
 }
 
 BOOLEAN

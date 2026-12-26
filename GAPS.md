@@ -4993,6 +4993,25 @@ had its own "all" and "card" for the 32-bit tree. They were not the same build:
 - **No platform switch on `build-xp.sh`** (2026-12-26, the owner: one orchestrator, one place a platform is
   named). It takes the platform from `pixp.sh` and refuses to run by hand; its list commands are
   `build/pixp.sh -p PLATFORM tool COMMAND` (list FILE, stale, status, gaps, unresolved, prime, srcorder, misc).
+- **The SD card on the 32-bit port was slow** (the owner, 2026-12-26: 1 MB/s extracting an ISO). The fast path
+  of bcmemmc for the EMMC2 of a Pi 4, Pi 400 or CM4 (High Speed at 50 MHz, ADMA2, transfers of 256 KB;
+  2026-12-20) was compiled for ARM64 alone. It is compiled for both now: the 32-bit HAL has the cache flush it
+  needs under another name (HalSweepDcacheRange), and gives a driver the VideoCore's address of its common
+  buffer (0xC0000000 over the physical one), which the ADMA check took for memory out of reach: the physical
+  address is taken from it. Seen in QEMU's raspi4b with the card on the EMMC2: SdClockMHz 50, SdDmaState 0, a
+  copy of 44 MB compared equal, and a whole installation from the card (c103) to the desktop. Not on a board:
+  there the cache flushes matter, which QEMU cannot show (the same scheme runs on the ARM64 port's boards).
+  A Pi 3 or Zero 2 W has the SDHOST, which this does not touch: 25 MHz, every block by the processor, reads
+  by a DMA channel only when asked. config.txt has `sd_mode=dma` for that (the load option SDDMA) and
+  `sd_mode=pio` (SDPIO) to take a Pi 4 back to the slow way. Not done: High Speed and DMA writes on the
+  SDHOST.
+- **The cache key was too wide** (2026-12-26): the sources files and makefiles of kernel, boot, hal and drivers
+  and every file of the view's public directory were in the key of every component, so a line changed in
+  boot/setup/sources.inc, or a generated .c written again under public, had the whole tree built again
+  (twelve hours on ARM64, twice in a row). The key now has the headers of those directories, the build files
+  of the component's own project only, and of public what is read like a header. The trees were primed again.
+  And build/xp-check.sh knows files a component writes anew in other words (build/xp-view-regenerated.lst:
+  netdfs_s.c): the link is put back and it is not a fault.
 - **The port's own programs, after the owner's first hours with card 99 on a board (2026-12-26).**
   - *Names, icons, one folder*: "PiXP Disk Management" (pixpdisk.exe) and "PiXP Hardware Sensors" (pixptemp.exe),
     each with an icon drawn for it (tools/pixpicons.py), in the folder "PiXP Apps" of All Programs, with PiBGInfo

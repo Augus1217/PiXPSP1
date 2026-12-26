@@ -1,0 +1,7 @@
+# Files of the port in the build tree that a component writes anew when it is built, with what the port's file
+# says in other words: build/xp-check.sh (view) puts the link to the port's file back and does not count it.
+#   PATH IN THE TREE <TAB> THE PORT'S FILE (under the mirror)
+# netdfs_s.c: the server stub of the DFS interface, checked in under public and written again by MIDL when
+# ds\netapi\svcdlls\dfs\client is built. The port's copy has _M_ARM64 beside _M_AMD64 in its three conditions;
+# the MIDL of the ARM64 tree writes the same conditions itself.
+public/internal/ds/inc/dfs/netdfs_s.c	ported/public/internal/ds/inc/dfs/netdfs_s.c

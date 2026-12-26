@@ -278,6 +278,12 @@
 +            if (FwSdTraceRequested() &&
 +                strlen(OsloadOptions) + sizeof(" SOS SDTRACE") <= sizeof(OsloadOptions)) {
 +                strcat(OsloadOptions, " SOS SDTRACE");
+=1 401 3
++            // sd_mode of config.txt: how the SD card driver moves its blocks.
++            //
++
++            if (strlen(OsloadOptions) + strlen(FwSdModeOption()) < sizeof(OsloadOptions)) {
++                strcat(OsloadOptions, FwSdModeOption());
 +            }
 =1 454 3
 +#ifdef _ARM64_

@@ -348,7 +348,11 @@ typedef struct _DMA_CONTROL_BLOCK {
 // nor with the load option SDPIO (DMA) or SDNOHS (High Speed).
 //
 
-#if defined(_ARM64_)
+// (On both ports since 2026-12-26: until then the 32-bit driver had none of it, and a card on a Pi 4 or a
+// Pi 400 under the 32-bit system moved every block by the processor at 25 MHz.)
+//
+
+#if defined(_ARM64_) || defined(_ARM_)
 #define BCMEMMC_FAST        1
 #endif
 
@@ -473,7 +477,18 @@ static BOOLEAN BcmEmmcNoUhs = FALSE;
 //
 
 __declspec(dllimport) PHYSICAL_ADDRESS MmGetPhysicalAddress(IN PVOID BaseAddress);
+#if defined(_ARM64_)
 __declspec(dllimport) VOID HalFlushDcacheRange(IN PVOID BaseAddress, IN ULONG Length);
+#else
+
+//
+// (the 32-bit HAL has the same under the name the MIPS HALs gave it: DCCIMVAC over the range and a barrier,
+// hal\halarm\j4cache.asm)
+//
+
+__declspec(dllimport) VOID HalSweepDcacheRange(IN PVOID BaseAddress, IN ULONG Length);
+#define HalFlushDcacheRange HalSweepDcacheRange
+#endif
 
 #endif
 
@@ -2994,6 +3009,16 @@ Return Value:
     DeviceExtension->PropertyAddress = ScsiPortConvertPhysicalAddressToUlong(
         ScsiPortGetPhysicalAddress(DeviceExtension, NULL, DeviceExtension->Property, &Length));
     DeviceExtension->UncachedPhysical = DeviceExtension->PropertyAddress;
+#if defined(_ARM_)
+
+    //
+    // (the 32-bit HAL gives a driver the VideoCore's address of a common buffer, the memory of the first
+    // gigabyte at 0xC0000000, which is what the mailbox takes; the EMMC2 takes the address by the board,
+    // AdmaBusBase, over the physical one)
+    //
+
+    DeviceExtension->UncachedPhysical &= 0x3FFFFFFF;
+#endif
     DeviceExtension->AdmaTable = DeviceExtension->Property + UNCACHED_ADMA / sizeof(ULONG);
     DeviceExtension->Scratch = DeviceExtension->Property + UNCACHED_SCRATCH / sizeof(ULONG);
 

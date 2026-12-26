@@ -75,7 +75,7 @@ check_names() {
 
 # ---- view: the files of the port in place, no directory twice
 check_view() {
-    local bad=0 v t
+    local bad=0 v t r
     [ -e "$V/.port" ] || { echo "view: no list of the files of the port in $V (.port): not made yet"; return 2; }
     # (.port: the paths xptree.sh linked, as the container names them, /work/RASPI/obj/xp/tree/...)
     while read -r v; do
@@ -84,7 +84,14 @@ check_view() {
             t=$(readlink "$v")
             case $t in /work/RASPI/obj/xp/tree/*|/work/nt/*) echo "view: ${v#$V/} links to $t, not to the port"; bad=$((bad + 1)) ;; esac
         elif [ -e "$v" ]; then
-            echo "view: ${v#$V/} is a file of its own (written $(date -r "$v" "+%Y-%m-%d %H:%M")), not the link to the port"; bad=$((bad + 1))
+            # (a file its component writes anew, build/xp-view-regenerated.lst: the link put back, by the
+            # container, whose user the tree belongs to)
+            r=$(awk -F"\t" -v p="${v#$V/}" '!/^#/ && $1 == p { print $2 }' "$(dirname "${BASH_SOURCE[0]}")/xp-view-regenerated.lst" 2>/dev/null)
+            if [ -n "$r" ] && [ -f "$W/$r" ] && docker run --rm -v "$W":/work/RASPI --entrypoint bash tenox7/msvc-arm32 -c "ln -sfn '/work/RASPI/$r' '/work/RASPI/obj/xp/tree/${v#$V/}'" 2>/dev/null && [ -L "$v" ]; then
+                echo "view: ${v#$V/} was written anew by its component (expected): the link to the port put back"
+            else
+                echo "view: ${v#$V/} is a file of its own (written $(date -r "$v" "+%Y-%m-%d %H:%M")), not the link to the port"; bad=$((bad + 1))
+            fi
         else
             echo "view: ${v#$V/} is gone"; bad=$((bad + 1))
         fi

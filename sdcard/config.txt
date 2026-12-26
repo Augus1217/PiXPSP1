@@ -106,6 +106,13 @@ debug_sound=0
 # here.
 #grow_volume=1
 
+# How the SD card driver moves its data.
+#   On a Pi 4, Pi 400 or Compute Module 4 the card runs at 50 MHz with the controller's own DMA; if a card
+#   misbehaves there, sd_mode=pio goes back to the slow way (25 MHz, every block moved by the processor).
+#   On a Pi 3 or Zero 2 W the slow way is the rule; sd_mode=dma lets reads go through a DMA channel, which is
+#   faster and has not been tried on many boards: delete the line again if Windows does not start with it.
+#sd_mode=dma
+
 # Raspberry Pi 5 with an NVMe drive on its PCI Express connector (64-bit card only).
 # Setup lists the drive beside the card, and Windows can be installed on it; the card then stays in,
 # for the board starts from it. To do without the card, choose "Copy this card to the NVMe drive" in

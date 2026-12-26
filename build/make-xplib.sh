@@ -108,6 +108,7 @@ fi
 #   - the headers of the port a component of its project can see (kernel, boot, hal, drivers, ported/public,
 #     ported/<project>, obj/xp/gen, obj/xp/ks) and the headers builds published (the real files of the
 #     view's public directory), by content: a change of one builds the whole project again;
+#     the sources files and makefiles only of the component's own project;
 #   - each library its sources files name: the key of the component that made it (obj/xp/cache/libkey), so a
 #     component is built again when a library it links was, and only then; a library no component made by
 #     its size and date; one that is not there as absent (it is tried again when the library appears).
@@ -135,8 +136,16 @@ if [ -z "${ONLY:-}" ] && [ "${KEEP:-0}" != 1 ] && [ "${ARMSTUB:-0}" = 0 ] && mkd
                  [ -d "$d" ] && find "$d" -type f ! -path "*/obj/*" -print0
                  for u in "$(dirname "$d")" "$(dirname "$(dirname "$d")")"; do [ -d "$u" ] && find "$u" -maxdepth 1 -type f -print0; done
              done | csum) )
-    k_hdr=$( (cd "$T" && { find kernel boot hal drivers ported/public "ported/$proj" obj/xp/gen obj/xp/ks -type f \( -name "*.h" -o -name "*.hxx" -o -name "*.hpp" -o -name "*.inc" -o -name "*.idl" -o -name "*.w" -o -name "*.x" -o -name "*.mc" -o -name "*.def" -o -name "*.src" -o -name "sources*" -o -name "makefil*" \) ! -path "*/obj/arm/*" -print0 2>/dev/null
-                           find obj/xp/tree/public -type f -print0 2>/dev/null; } | csum) )
+    # (2026-12-26: the sources and makefiles of the kernel, the loaders, the HAL and the drivers are no longer in
+    # the key of every component, only those of the component's own project: a line changed in
+    # boot/setup/sources.inc had every component of every project built again, twelve hours on the ARM64
+    # tree; they are in the key of their own component, k_own. And of the view's public directory the
+    # headers and what is read like one, not every file: a generated .c written again there did the same.)
+    hx='-name *.h -o -name *.hxx -o -name *.hpp -o -name *.inc -o -name *.idl -o -name *.w -o -name *.x -o -name *.mc -o -name *.def -o -name *.src'
+    k_hdr=$( (cd "$T" && { set -f
+                           find kernel boot hal drivers ported/public obj/xp/gen obj/xp/ks -type f \( $hx \) ! -name "sources*" ! -name "makefil*" ! -path "*/obj/arm/*" -print0 2>/dev/null
+                           find "ported/$proj" -type f \( $hx -o -name "sources*" -o -name "makefil*" \) ! -path "*/obj/arm/*" -print0 2>/dev/null
+                           find obj/xp/tree/public -type f \( $hx -o -name *.tlb -o -name *.odl -o -name *.acf \) -print0 2>/dev/null; set +f; } | csum) )
     CKEY=$(echo "$COMP|${UMAPP:-}|${IMPLIB:-0}|${ALLOW_UNRESOLVED:-0}|${PIXP_CD_RESOURCES:-}|$k_scr|$k_own|$k_hdr" | md5sum | cut -c1-32)
     # the libraries the sources files name, each with what it is now
     # (a name can be the library of several components, srccpp.lib of shell32, shlwapi and comctl32: all of
