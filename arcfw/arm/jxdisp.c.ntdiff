@@ -275,7 +275,14 @@
 +    ULONG Width = FW_DISPLAY_WIDTH;
 +    ULONG Height = FW_DISPLAY_HEIGHT;
 +
++    //
++    // (off since the owner's Pi 400 showed nothing on either port with it, 2026-12-26: the questions it asks
++    // are kept for the next try, the first display is taken as before)
++    //
++
++#if defined(FW_SELECT_DISPLAY)
 +    VideoCoreSelectDisplay();
++#endif
 +    if (FwDisplayNumber != 0) {
 +        Message[Index++] = TAG_SET_DISPLAY_NUM;
 +        Message[Index++] = 4;
