@@ -147,7 +147,7 @@ if [ "${PIXP_ARCH:-arm}" = arm64 ]; then
     cp /work/RASPI/drivers/inf/arm64/*.inf $O/
     # (and the INFs of the Pi, which the layout names: the board is one of the machines of the ARM64 port, and
     # its devices are installed from these, out of the signed catalog of the source, as on the 32-bit port)
-    cp /work/RASPI/drivers/inf/raspi*.inf $O/
+    cp /work/RASPI/drivers/inf/raspi*.inf /work/RASPI/drivers/inf/pixp*.inf $O/
     for f in layout.inf txtsetup.sif; do
         grep -qi "^nete100x\.inf *=" $O/$f || sed -i "0,/^raspinet\.inf *=.*/s//&\nnete100x.inf = 1,,,,,,,20,0,0\r\ne100bex.sys  = 1,,,,,,,4,0,0,,1,4\r/" $O/$f
         grep -qi "^nete100x\.inf *=" $O/$f || { echo "   no line of raspinet.inf in $f to put nete100x.inf after"; exit 1; }

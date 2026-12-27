@@ -101,7 +101,7 @@ a32asms.exe	source	-	comp:base/arm32/a32asms	the x86 side of a 64-bit system (WO
 a32setup.exe	system32	comp:base/arm32/a32setup	-	the x86 layer of the 32-bit port; ARM64 has WOW64
 a64hal.inf	inf	-	port:drivers/inf/arm64/a64hal.inf	devices and guest features of virtual machines, which run the ARM64 port alone
 a_pnt518.ppd	source	gap:printer data: description data of the CD's inbox printers (ntprint.inf); no inbox printers are shipped yet (GAPS.md)	gap:printer data: description data of the CD's inbox printers (ntprint.inf); no inbox printers are shipped yet (GAPS.md)	
-aaaamon.dll	system32	gap:unresolved	gap:unresolved	
+aaaamon.dll	system32	gap:unresolved	comp:net/rras/netsh/aaaa	
 aap1200.gpd	source	gap:printer data: description data of the CD's inbox printers (ntprint.inf); no inbox printers are shipped yet (GAPS.md)	gap:printer data: description data of the CD's inbox printers (ntprint.inf); no inbox printers are shipped yet (GAPS.md)	
 aap2100.gpd	source	gap:printer data: description data of the CD's inbox printers (ntprint.inf); no inbox printers are shipped yet (GAPS.md)	gap:printer data: description data of the CD's inbox printers (ntprint.inf); no inbox printers are shipped yet (GAPS.md)	
 aap2200.gpd	source	gap:printer data: description data of the CD's inbox printers (ntprint.inf); no inbox printers are shipped yet (GAPS.md)	gap:printer data: description data of the CD's inbox printers (ntprint.inf); no inbox printers are shipped yet (GAPS.md)	
@@ -2039,7 +2039,7 @@ dpl20804.ppd	source	gap:printer data: description data of the CD's inbox printer
 dpl85501.ppd	source	gap:printer data: description data of the CD's inbox printers (ntprint.inf); no inbox printers are shipped yet (GAPS.md)	gap:printer data: description data of the CD's inbox printers (ntprint.inf); no inbox printers are shipped yet (GAPS.md)	
 dpl9605.ppd	source	gap:printer data: description data of the CD's inbox printers (ntprint.inf); no inbox printers are shipped yet (GAPS.md)	gap:printer data: description data of the CD's inbox printers (ntprint.inf); no inbox printers are shipped yet (GAPS.md)	
 dpl9654.ppd	source	gap:printer data: description data of the CD's inbox printers (ntprint.inf); no inbox printers are shipped yet (GAPS.md)	gap:printer data: description data of the CD's inbox printers (ntprint.inf); no inbox printers are shipped yet (GAPS.md)	
-dplay.dll	system32	comp:multimedia/directx/dplay/oldbin	gap:source not in the list: xp:multimedia/directx/dplay/oldbin is listed but makes no such image (another target of the directory, or a failed build) (installed by defltwk.inf)	
+dplay.dll	system32	comp:multimedia/directx/dplay/oldbin	comp:multimedia/directx/dplay/oldbin	
 dplaysvr.exe	system32	comp:multimedia/directx/dplay/dplay/dplaysvr/daytona	comp:multimedia/directx/dplay/dplay/dplaysvr/daytona	
 dplayx.dll	system32	gap:source not in the list: xp:multimedia/media/dplayx/dplay/dplay (installed by defltwk.inf)	gap:source not in the list: xp:multimedia/media/dplayx/dplay/dplay (installed by defltwk.inf)	
 dplz2665.ppd	source	gap:printer data: description data of the CD's inbox printers (ntprint.inf); no inbox printers are shipped yet (GAPS.md)	gap:printer data: description data of the CD's inbox printers (ntprint.inf); no inbox printers are shipped yet (GAPS.md)	
@@ -3847,7 +3847,7 @@ if4551mf.gpd	source	gap:printer data: description data of the CD's inbox printer
 if4651mf.gpd	source	gap:printer data: description data of the CD's inbox printers (ntprint.inf); no inbox printers are shipped yet (GAPS.md)	gap:printer data: description data of the CD's inbox printers (ntprint.inf); no inbox printers are shipped yet (GAPS.md)	
 if4700mf.gpd	source	gap:printer data: description data of the CD's inbox printers (ntprint.inf); no inbox printers are shipped yet (GAPS.md)	gap:printer data: description data of the CD's inbox printers (ntprint.inf); no inbox printers are shipped yet (GAPS.md)	
 if4850mf.gpd	source	gap:printer data: description data of the CD's inbox printers (ntprint.inf); no inbox printers are shipped yet (GAPS.md)	gap:printer data: description data of the CD's inbox printers (ntprint.inf); no inbox printers are shipped yet (GAPS.md)	
-ifmon.dll	system32	gap:unresolved	gap:unresolved	
+ifmon.dll	system32	gap:unresolved	comp:net/rras/netsh/if	
 ifp320.gpd	source	gap:printer data: description data of the CD's inbox printers (ntprint.inf); no inbox printers are shipped yet (GAPS.md)	gap:printer data: description data of the CD's inbox printers (ntprint.inf); no inbox printers are shipped yet (GAPS.md)	
 ifp450.gpd	source	gap:printer data: description data of the CD's inbox printers (ntprint.inf); no inbox printers are shipped yet (GAPS.md)	gap:printer data: description data of the CD's inbox printers (ntprint.inf); no inbox printers are shipped yet (GAPS.md)	
 ifsutil.dll	system32	comp:base/fs/utils/ifsutil/src/usa	comp:base/fs/utils/ifsutil/src/usa	
@@ -3980,7 +3980,7 @@ ipfltdrv.sys	system32\drivers	comp:net/rras/ip/fltrdrvr/mp	comp:net/rras/ip/fltr
 ipforwd.mib	source	cd	cd	
 iphlpapi.dll	system32	comp:net/tcpip/apis/iphlpapi/dll	comp:net/tcpip/apis/iphlpapi/dll	
 ipinip.sys	system32\drivers	comp:net/rras/ip/ipinip	comp:net/rras/ip/ipinip	
-ipmontr.dll	system32	gap:unresolved	gap:unresolved	
+ipmontr.dll	system32	gap:unresolved	comp:net/rras/netsh/ip/ipmon	
 ipnat.sys	system32\drivers	gap:source not in the list: xp:net/rras/ip/nat (installed by netrass.inf)	gap:source not in the list: xp:net/rras/ip/nat (installed by netrass.inf)	
 ipnathlp.dll	system32	gap:source not in the list: xp:net/rras/ip/nathlp/dll (installed by defltwk.inf)	gap:source not in the list: xp:net/rras/ip/nathlp/dll (installed by defltwk.inf)	
 ipp_0000.inc	Web\printers	comp:printscan/print/spooler/inetsrv	comp:printscan/print/spooler/inetsrv	
@@ -4024,7 +4024,7 @@ ipsecw.chm	Help	cd	cd
 ipsink.ax	system32	gap:no source: nothing in XP's or Server 2003's tree builds it (installed by dwup.inf)	gap:no source: nothing in XP's or Server 2003's tree builds it (installed by dwup.inf)	
 ipsmsnap.dll	system32	comp:net/mmc/ipsecmon	comp:net/mmc/ipsecmon	
 ipv6.exe	system32	comp:net/tcpip/tpipv6/ipv6	comp:net/tcpip/tpipv6/ipv6	
-ipv6mon.dll	system32	gap:unresolved	gap:unresolved	
+ipv6mon.dll	system32	gap:unresolved	comp:net/tcpip/tpipv6/ipv6mon	
 ipv6p.chm	Help	cd	cd	
 ipxmontr.dll	system32	gap:source not in the list: xp:net/rras/netsh/ipx/ipxmon (installed by defltwk.inf)	gap:source not in the list: xp:net/rras/netsh/ipx/ipxmon (installed by defltwk.inf)	
 ipxpromn.dll	system32	gap:source not in the list: xp:net/rras/netsh/ipx/protocols (installed by defltwk.inf)	gap:source not in the list: xp:net/rras/netsh/ipx/protocols (installed by defltwk.inf)	
@@ -6711,7 +6711,7 @@ rasirda.sys	source	gap:source not in the list: xp:net/irda/rasirda (installed by
 rasl2tp.sys	system32\drivers	comp:net/rras/ndis/rasl2tp	comp:net/rras/ndis/rasl2tp	
 rasman.dll	system32	comp:net/rras/ras/rasman/dll	comp:net/rras/ras/rasman/dll	
 rasmans.dll	system32	gap:source not in the list: xp:net/rras/ras/rasman/rasman (installed by defltwk.inf)	gap:source not in the list: xp:net/rras/ras/rasman/rasman (installed by defltwk.inf)	
-rasmontr.dll	system32	gap:unresolved	gap:unresolved	
+rasmontr.dll	system32	gap:unresolved	comp:net/rras/netsh/ras	
 rasmxs.dll	system32	comp:net/rras/ras/rasman/mxs32	comp:net/rras/ras/rasman/mxs32	
 rasphone.exe	system32	comp:net/rras/ras/ui/rasphone	comp:net/rras/ras/ui/rasphone	
 raspicpu.inf	inf	port:drivers/inf/raspicpu.inf	port:drivers/inf/raspicpu.inf	
