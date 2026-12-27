@@ -143,7 +143,12 @@ if [ -z "${ONLY:-}" ] && [ "${KEEP:-0}" != 1 ] && [ "${ARMSTUB:-0}" = 0 ] && mkd
     # headers and what is read like one, not every file: a generated .c written again there did the same.)
     hx='-name *.h -o -name *.hxx -o -name *.hpp -o -name *.inc -o -name *.idl -o -name *.w -o -name *.x -o -name *.mc -o -name *.def -o -name *.src'
     k_hdr=$( (cd "$T" && { set -f
-                           find kernel boot hal drivers ported/public obj/xp/gen obj/xp/ks -type f \( $hx \) ! -name "sources*" ! -name "makefil*" ! -path "*/obj/arm/*" -print0 2>/dev/null
+                           find kernel boot hal ported/public obj/xp/gen obj/xp/ks -type f \( $hx \) ! -name "sources*" ! -name "makefil*" ! -path "*/obj/arm/*" -print0 2>/dev/null
+                           # (the headers of the port's drivers only for a driver of the port and for a component
+                           # whose sources file names their directory: a prototype added to bcmusb.h had every
+                           # component of the tree built again, 2026-12-26)
+                           case $COMP in drivers/raspi/*) dh=1 ;; *) dh=; grep -qis "drivers.raspi" "ported/$COMP/sources" "$W/../XPSP1/$COMP/sources" 2>/dev/null && dh=1 ;; esac
+                           [ -z "$dh" ] || find drivers -type f \( $hx \) ! -name "sources*" ! -name "makefil*" ! -path "*/obj/arm/*" -print0 2>/dev/null
                            find "ported/$proj" -type f \( $hx -o -name "sources*" -o -name "makefil*" \) ! -path "*/obj/arm/*" -print0 2>/dev/null
                            find obj/xp/tree/public -type f \( $hx -o -name *.tlb -o -name *.odl -o -name *.acf \) -print0 2>/dev/null; set +f; } | csum) )
     CKEY=$(echo "$COMP|${UMAPP:-}|${IMPLIB:-0}|${ALLOW_UNRESOLVED:-0}|${PIXP_CD_RESOURCES:-}|$k_scr|$k_own|$k_hdr" | md5sum | cut -c1-32)
