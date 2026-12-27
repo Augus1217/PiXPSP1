@@ -335,7 +335,10 @@
 +    }
 +
 +    if (hwDeviceExtension->Mailbox != NULL) {
++#if defined(BCM_SELECT_DISPLAY)
++        // (off with the firmware's, arcfw\arm\jxdisp.c, until the choice has been seen to work on a board)
 +        BcmSelectDisplay(hwDeviceExtension);
++#endif
 +        for (Size = 0; Size < sizeof(BcmStandardSizes) / sizeof(BcmStandardSizes[0]); Size += 1) {
 +            if (BcmStandardSizes[Size].Width > hwDeviceExtension->HorizontalResolution ||
 +                BcmStandardSizes[Size].Height > hwDeviceExtension->VerticalResolution) {
