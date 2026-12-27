@@ -161,101 +161,6 @@
 =1 285 6
 +    A display has no position.
 =2 1950 11
-+//
-+// Which display of the VideoCore the frame buffer is asked of. A Raspberry
-+// Pi 4 or 400 has two HDMI ports, and the frame buffer asked for without a
-+// word more is that of the first; config.txt has hdmi_force_hotplug=1, with
-+// which the first port counts as connected whatever is on it. A monitor on
-+// the second port alone then showed the coloured square of the GPU firmware
-+// and nothing after it, while the system started unseen (the owner's Pi
-+// 400, 2026-12-26). So the displays are asked for their monitor's EDID, as
-+// the firmware KMS driver of Linux asks (vc4_firmware_kms.c): when the first
-+// has none and another has one, that one is taken, and every message that
-+// sets the frame buffer up names it first (bcmvideo.sys does the same). In
-+// every other case nothing changes: the first display, and no word about it.
-+//
-+
-+#define TAG_GET_NUM_DISPLAYS    0x00040013
-+#define TAG_GET_DISPLAY_ID      0x00040016
-+#define TAG_SET_DISPLAY_NUM     0x00048013
-+#define TAG_GET_EDID_DISPLAY    0x00030023
-+
-+ULONG FwDisplayNumber = 0;
-+
-+static BOOLEAN
-+VideoCoreDisplayHasMonitor (
-+    IN ULONG Number
-+    )
-+{
-+    static __declspec(align(16)) volatile ULONG Edid[48];
-+    ULONG Id;
-+    ULONG Index;
-+
-+    //
-+    // The identifier of the display (2 and 7 are the two HDMI ports), then
-+    // the first block of its monitor's EDID, which begins 00 FF FF FF FF FF
-+    // FF 00.
-+    //
-+
-+    Edid[0] = 8 * sizeof(ULONG);
-+    Edid[1] = 0;
-+    Edid[2] = TAG_GET_DISPLAY_ID;
-+    Edid[3] = 4;
-+    Edid[4] = 4;
-+    Edid[5] = Number;
-+    Edid[6] = 0;
-+    Edid[7] = 0;
-+    if (MailboxPropertyCall(Edid) != 0 || (Edid[4] & 0x80000000) == 0) {
-+        return FALSE;
-+    }
-+
-+    Id = Edid[5];
-+    for (Index = 0; Index < 48; Index += 1) {
-+        Edid[Index] = 0;
-+    }
-+
-+    Edid[0] = 40 * sizeof(ULONG);
-+    Edid[1] = 0;
-+    Edid[2] = TAG_GET_EDID_DISPLAY;
-+    Edid[3] = 136;
-+    Edid[4] = 8;
-+    Edid[5] = 0;
-+    Edid[6] = Id;
-+    if (MailboxPropertyCall(Edid) != 0 || (Edid[4] & 0x80000000) == 0) {
-+        return FALSE;
-+    }
-+
-+    return (BOOLEAN)(Edid[7] == 0xFFFFFF00 && Edid[8] == 0x00FFFFFF);
-+}
-+
-+static VOID
-+VideoCoreSelectDisplay (
-=2 2226 3
-+    static __declspec(align(16)) volatile ULONG Message[8];
-+    ULONG Count;
-+    ULONG Number;
-+
-+    FwDisplayNumber = 0;
-+    if (!FwBcm2711) {
-=2 2353 3 4
-+    Message[0] = 8 * sizeof(ULONG);
-+    Message[1] = 0;
-+    Message[2] = TAG_GET_NUM_DISPLAYS;
-+    Message[3] = 4;
-+    Message[4] = 0;
-+    Message[5] = 0;
-+    Message[6] = 0;
-+    Message[7] = 0;
-+    if (MailboxPropertyCall(Message) != 0 || (Message[4] & 0x80000000) == 0) {
-=2 2353 3 4
-+    Count = Message[5];
-+    if (Count < 2 || Count > 4 || VideoCoreDisplayHasMonitor(0)) {
-=2 2353 3 4
-+    for (Number = 1; Number < Count; Number += 1) {
-+        if (VideoCoreDisplayHasMonitor(Number)) {
-+            FwDisplayNumber = Number;
-+            return;
-=1 558 4 -8
 +static ARC_STATUS
 +InitializeVideoCore (
 =1 1142 7
@@ -265,7 +170,7 @@
 =1 297 3
 +    ESUCCESS if a frame buffer was allocated, otherwise EINVAL.
 =1 301 4
-+    static __declspec(align(16)) volatile ULONG Message[40];
++    static __declspec(align(16)) volatile ULONG Message[36];
 +    ULONG Index = 2;
 +    ULONG SizeIndex;
 +    ULONG DepthIndex;
@@ -275,22 +180,6 @@
 +    ULONG Width = FW_DISPLAY_WIDTH;
 +    ULONG Height = FW_DISPLAY_HEIGHT;
 +
-+    //
-+    // (off since the owner's Pi 400 showed nothing on either port with it, 2026-12-26: the questions it asks
-+    // are kept for the next try, the first display is taken as before)
-+    //
-+
-+#if defined(FW_SELECT_DISPLAY)
-+    VideoCoreSelectDisplay();
-+#endif
-+    if (FwDisplayNumber != 0) {
-+        Message[Index++] = TAG_SET_DISPLAY_NUM;
-+        Message[Index++] = 4;
-+        Message[Index++] = 4;
-+        Message[Index++] = FwDisplayNumber;
-+    }
-+
-+    SizeIndex = Index;
 +    Message[Index++] = TAG_GET_PHYSICAL_SIZE;
 +    Message[Index++] = 8;
 +    Message[Index++] = 0;
@@ -299,9 +188,9 @@
 +    Message[Index++] = 0;
 +    Message[0] = Index * sizeof(ULONG);
 +    Message[1] = 0;
-+    if ((MailboxPropertyCall(Message) == 0) && (Message[SizeIndex + 3] != 0) && (Message[SizeIndex + 4] != 0)) {
-+        Width = Message[SizeIndex + 3];
-+        Height = Message[SizeIndex + 4];
++    if ((MailboxPropertyCall(Message) == 0) && (Message[5] != 0) && (Message[6] != 0)) {
++        Width = Message[5];
++        Height = Message[6];
 +    }
 +
 +#ifdef _ARM64_
@@ -310,13 +199,6 @@
 +    }
 +#endif
 +    Index = 2;
-+    if (FwDisplayNumber != 0) {
-+        Message[Index++] = TAG_SET_DISPLAY_NUM;
-+        Message[Index++] = 4;
-+        Message[Index++] = 4;
-+        Message[Index++] = FwDisplayNumber;
-+    }
-+
 +    SizeIndex = Index;
 +    Message[Index++] = TAG_SET_PHYSICAL_SIZE;
 +    Message[Index++] = 8;

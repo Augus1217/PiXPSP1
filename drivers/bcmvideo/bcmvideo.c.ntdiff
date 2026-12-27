@@ -46,10 +46,6 @@
 +#define TAG_SET_PIXEL_ORDER     0x00048006
 +#define TAG_ALLOCATE_BUFFER     0x00040001
 +#define TAG_GET_PITCH           0x00040008
-+#define TAG_GET_NUM_DISPLAYS    0x00040013
-+#define TAG_GET_DISPLAY_ID      0x00040016
-+#define TAG_SET_DISPLAY_NUM     0x00048013
-+#define TAG_GET_EDID_DISPLAY    0x00030023
 +
 +//
 +// The modes. Mode 0 is the one the firmware set and the system starts in (the monitor's own
@@ -107,7 +103,6 @@
 +    ULONG ScreenStride;
 +    USHORT BitsPerPixel;
 +    USHORT PixelOrder;
-+    ULONG DisplayNumber;                // the display of the VideoCore the frame buffer is of (BcmSelectDisplay)
 =1 97 1
 =1 103 1
 =1 102 1
@@ -121,8 +116,6 @@
 +    BOOLEAN SetDefaultMode;
 +    BCM_MODE Modes[BCM_MAXIMUM_MODES];
 =1 113 2
-+static VOID BcmSelectDisplay(PHW_DEVICE_EXTENSION hwDeviceExtension);
-+
 =1 116 3
 +// Functions that start with 'Bcm' are entry points for the OS port driver.
 =1 120 3
@@ -335,10 +328,6 @@
 +    }
 +
 +    if (hwDeviceExtension->Mailbox != NULL) {
-+#if defined(BCM_SELECT_DISPLAY)
-+        // (off with the firmware's, arcfw\arm\jxdisp.c, until the choice has been seen to work on a board)
-+        BcmSelectDisplay(hwDeviceExtension);
-+#endif
 +        for (Size = 0; Size < sizeof(BcmStandardSizes) / sizeof(BcmStandardSizes[0]); Size += 1) {
 +            if (BcmStandardSizes[Size].Width > hwDeviceExtension->HorizontalResolution ||
 +                BcmStandardSizes[Size].Height > hwDeviceExtension->VerticalResolution) {
@@ -417,78 +406,6 @@
 +
 +static
 +BOOLEAN
-+BcmDisplayHasMonitor(
-+    PHW_DEVICE_EXTENSION hwDeviceExtension,
-+    ULONG Number
-=1 204 6
-+    Whether a display of the VideoCore has a monitor: its identifier is asked, then the first
-+    block of that display's EDID, which begins 00 FF FF FF FF FF FF 00.
-=1 224 4
-+    ULONG Message[40];
-+    ULONG Index;
-+
-+    Message[0] = 8 * sizeof(ULONG);
-+    Message[1] = 0;
-+    Message[2] = TAG_GET_DISPLAY_ID; Message[3] = 4; Message[4] = 4;
-+    Message[5] = Number;
-+    Message[6] = 0;
-+    Message[7] = 0;
-+    if (!BcmMailboxProperty(hwDeviceExtension->Mailbox, Message, 8) || (Message[4] & 0x80000000) == 0) {
-+        return FALSE;
-+    }
-+
-+    Number = Message[5];
-+    for (Index = 0; Index < 40; Index += 1) {
-+        Message[Index] = 0;
-+    }
-+
-+    Message[0] = 40 * sizeof(ULONG);
-+    Message[2] = TAG_GET_EDID_DISPLAY; Message[3] = 136; Message[4] = 8;
-+    Message[6] = Number;
-+    if (!BcmMailboxProperty(hwDeviceExtension->Mailbox, Message, 40) || (Message[4] & 0x80000000) == 0) {
-+        return FALSE;
-+    }
-+
-+    return (BOOLEAN)(Message[7] == 0xFFFFFF00 && Message[8] == 0x00FFFFFF);
-+}
-+
-+static
-+VOID
-+BcmSelectDisplay(
-=3 1841 7
-+    Finds the display the firmware took the frame buffer of, by the rule the firmware has
-+    (arcfw\arm\jxdisp.c, VideoCoreSelectDisplay): the first, unless it has no monitor and
-+    another has one. A Raspberry Pi 4 or 400 has two HDMI ports, and a mode set without a word
-+    more is set on the first: with the monitor on the second alone the screen went dark at the
-+    first change of the resolution.
-=1 224 4
-+    ULONG Message[8];
-+    ULONG Count;
-+    ULONG Number;
-+
-+    hwDeviceExtension->DisplayNumber = 0;
-+    Message[0] = 8 * sizeof(ULONG);
-+    Message[1] = 0;
-+    Message[2] = TAG_GET_NUM_DISPLAYS; Message[3] = 4; Message[4] = 0;
-+    Message[5] = 0;
-+    Message[6] = 0;
-+    Message[7] = 0;
-+    if (!BcmMailboxProperty(hwDeviceExtension->Mailbox, Message, 8) || (Message[4] & 0x80000000) == 0) {
-+        return;
-+    }
-+
-+    Count = Message[5];
-+    if (Count < 2 || Count > 4 || BcmDisplayHasMonitor(hwDeviceExtension, 0)) {
-+        return;
-+    }
-+
-+    for (Number = 1; Number < Count; Number += 1) {
-+        if (BcmDisplayHasMonitor(hwDeviceExtension, Number)) {
-+            hwDeviceExtension->DisplayNumber = Number;
-+            return;
-=1 517 4 -8
-+static
-+BOOLEAN
 +BcmRequestMode(
 +    PHW_DEVICE_EXTENSION hwDeviceExtension,
 +    ULONG Index,
@@ -504,49 +421,39 @@
 +    the memory of the processor, its length and its scan line are returned.
 =1 224 4
 +    PBCM_MODE Mode = &hwDeviceExtension->Modes[Index];
-+    ULONG Message[34];
-+    ULONG o = hwDeviceExtension->DisplayNumber != 0 ? 4 : 0;
++    ULONG Message[30];
 +
-+    //
-+    // (a frame buffer of another display than the first: the message names it before anything else)
-+    //
-+
-+    Message[0] = (30 + o) * sizeof(ULONG);
++    Message[0] = sizeof(Message);
 +    Message[1] = 0;
-+    if (o != 0) {
-+        Message[2] = TAG_SET_DISPLAY_NUM; Message[3] = 4; Message[4] = 4;
-+        Message[5] = hwDeviceExtension->DisplayNumber;
-+    }
++    Message[2] = TAG_SET_PHYSICAL_SIZE; Message[3] = 8; Message[4] = 8;
++    Message[5] = Mode->Width; Message[6] = Mode->Height;
++    Message[7] = TAG_SET_VIRTUAL_SIZE; Message[8] = 8; Message[9] = 8;
++    Message[10] = Mode->Width; Message[11] = Mode->Height;
++    Message[12] = TAG_SET_DEPTH; Message[13] = 4; Message[14] = 4;
++    Message[15] = Mode->BitsPerPixel;
++    Message[16] = TAG_SET_PIXEL_ORDER; Message[17] = 4; Message[18] = 4;
++    Message[19] = hwDeviceExtension->PixelOrder;
++    Message[20] = TAG_ALLOCATE_BUFFER; Message[21] = 8; Message[22] = 4;
++    Message[23] = 16; Message[24] = 0;
++    Message[25] = TAG_GET_PITCH; Message[26] = 4; Message[27] = 0;
++    Message[28] = 0;
++    Message[29] = 0;
 +
-+    Message[o + 2] = TAG_SET_PHYSICAL_SIZE; Message[o + 3] = 8; Message[o + 4] = 8;
-+    Message[o + 5] = Mode->Width; Message[o + 6] = Mode->Height;
-+    Message[o + 7] = TAG_SET_VIRTUAL_SIZE; Message[o + 8] = 8; Message[o + 9] = 8;
-+    Message[o + 10] = Mode->Width; Message[o + 11] = Mode->Height;
-+    Message[o + 12] = TAG_SET_DEPTH; Message[o + 13] = 4; Message[o + 14] = 4;
-+    Message[o + 15] = Mode->BitsPerPixel;
-+    Message[o + 16] = TAG_SET_PIXEL_ORDER; Message[o + 17] = 4; Message[o + 18] = 4;
-+    Message[o + 19] = hwDeviceExtension->PixelOrder;
-+    Message[o + 20] = TAG_ALLOCATE_BUFFER; Message[o + 21] = 8; Message[o + 22] = 4;
-+    Message[o + 23] = 16; Message[o + 24] = 0;
-+    Message[o + 25] = TAG_GET_PITCH; Message[o + 26] = 4; Message[o + 27] = 0;
-+    Message[o + 28] = 0;
-+    Message[o + 29] = 0;
-+
-+    if (!BcmMailboxProperty(hwDeviceExtension->Mailbox, Message, 30 + o)) {
++    if (!BcmMailboxProperty(hwDeviceExtension->Mailbox, Message, 30)) {
 +        return FALSE;
 +    }
 +
-+    if (Message[o + 5] != Mode->Width || Message[o + 6] != Mode->Height ||
-+        Message[o + 15] != Mode->BitsPerPixel || Message[o + 23] == 0 || Message[o + 24] == 0) {
++    if (Message[5] != Mode->Width || Message[6] != Mode->Height ||
++        Message[15] != Mode->BitsPerPixel || Message[23] == 0 || Message[24] == 0) {
 +        return FALSE;
 =1 369 3
 +    // The address is the VideoCore's, an alias of the memory above 0xC0000000 or
 +    // 0x40000000; the processor's is its low 30 bits.
 +    //
 +
-+    *Base = Message[o + 23] & 0x3FFFFFFF;
-+    *Length = Message[o + 24];
-+    *Stride = Message[o + 28];
++    *Base = Message[23] & 0x3FFFFFFF;
++    *Length = Message[24];
++    *Stride = Message[28];
 +    return TRUE;
 +}
 +

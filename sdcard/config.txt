@@ -17,10 +17,12 @@ device_tree_address=0x2000000
 enable_uart=1
 
 # ---- Display ---------------------------------------------------------------------------
-# HDMI stays on when no monitor answers at the start, and carries sound. Either HDMI port
-# of a Pi 4, 400 or 5 can be used; with a monitor on both, the first is taken.
-hdmi_force_hotplug=1
+# HDMI with sound. Either HDMI port of a Pi 4, 400 or 5 can be used; with a monitor on
+# both, the first is taken. The monitor must be on when the Pi starts.
 hdmi_drive=2
+# For a monitor or switch box that is off or asleep at the start: the picture is put out
+# anyway, on the first HDMI port only.
+#hdmi_force_hotplug=1
 # The picture fills the screen. Delete this line on a TV that cuts off the edges.
 disable_overscan=1
 # For a monitor that stays blank: a plain 640x480 signal.

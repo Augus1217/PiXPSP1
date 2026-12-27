@@ -4993,14 +4993,14 @@ had its own "all" and "card" for the 32-bit tree. They were not the same build:
 - **No platform switch on `build-xp.sh`** (2026-12-26, the owner: one orchestrator, one place a platform is
   named). It takes the platform from `pixp.sh` and refuses to run by hand; its list commands are
   `build/pixp.sh -p PLATFORM tool COMMAND` (list FILE, stale, status, gaps, unresolved, prime, srcorder, misc).
-- **The Pi 400 was not hanging: its monitor was on the second HDMI port** (the owner, 2026-12-26). The frame
-  buffer asked of the VideoCore without a word more is that of its first display, and config.txt has
-  hdmi_force_hotplug=1, with which the first port counts as connected: the second port kept the coloured
-  square while the system started unseen. The firmware of both ports (arcfw\arm\jxdisp.c) and bcmvideo.sys
-  now ask the displays for their monitor's EDID and take another display when the first has none and that
-  one has (the tags of the firmware KMS driver of Linux: the number of displays, a display's identifier, the
-  EDID of a display, the display a frame buffer message is for). In every other case nothing changes. Seen:
-  both emulated boards start as before (QEMU has one display). Not seen: the second port, on the board.
+- **The Pi 400 was not hanging: its monitor was on the second HDMI port** (the owner, 2026-12-26). config.txt had
+  hdmi_force_hotplug=1, with which the first port counts as connected whatever is on it, and the one frame
+  buffer the VideoCore gives is then the first port's: the second kept the coloured square while the system
+  started unseen. Asking the VideoCore for its displays and their monitors (written, tried on the board, and
+  taken out again) was no way: it names one display, whatever is connected, also with max_framebuffers=2.
+  Without the line the port that has the monitor is the display (seen on the board, both ports): the line is
+  off in the template now, with a word on when to turn it on (a monitor or switch box that is off at the
+  start; then the first port only).
 - **The Pi 400 stays at the coloured square of the GPU firmware with the 32-bit card** (the owner, 2026-12-26,
   cards 99 to 103; the device trees of the BCM2711 boards on the card since card 100 changed nothing). Not
   found by reading: the firmware takes the same way as on a Pi 4B, which runs, up to its display; what
