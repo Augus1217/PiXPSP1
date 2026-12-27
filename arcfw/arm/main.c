@@ -150,7 +150,8 @@ Arguments:
 //                          the GPU for its display
 //   five long flashes      the display was not given (the firmware goes on,
 //                          on the serial port)
-//   on again, steady       the display works: what follows is on the screen
+//   off for a second, then the display works: what follows is on the screen
+//   on and steady          (of the display the GPU gave: its first, HDMI 0)
 //
 // The pauses are by the counter of the processor, which needs nothing of
 // the firmware.
@@ -243,6 +244,12 @@ cmain (
     SerialOutput = TRUE;
     DisplayOutput = DisplayBootInitialize() == ESUCCESS;
     if (DisplayOutput) {
+
+        //
+        // (a second of darkness first: a light that only ever stayed on would look the same as this)
+        //
+
+        FwLightDelay(1000);
         FwLight(TRUE);
     } else {
         FwLightFlash(5, 600);
