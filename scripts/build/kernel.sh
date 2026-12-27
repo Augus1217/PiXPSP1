@@ -15,4 +15,7 @@ pixp_sync arm64
 W=$(pixp_mirror arm64); mkdir -p "$PIXP_LOGS/build/arm64"; o=$PIXP_LOGS/build/arm64/kernel-$k.out
 { echo "== $(date '+%F %T') kernel.sh $k"; cd "$W/build" && bash make-xpkernel.sh $k; } > "$o" 2>&1
 tail -4 "$o" | cut -c1-220
-[ $k = mp ] && ls -la "$W/obj/xp/kernel/mp/ntkrnlmp.exe"
+# (the status is the link's: the line of the listing was the last command, and "kernel.sh up" ended with 1 after a
+# good link, which stopped the kernels stage of build/pixp.sh, 2026-12-27)
+grep -q "^   wrote obj/xp/kernel/" "$o" || exit 1
+[ $k != mp ] || ls -la "$W/obj/xp/kernel/mp/ntkrnlmp.exe"
