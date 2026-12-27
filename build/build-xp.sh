@@ -59,7 +59,13 @@ sync_tree() { pixp_sync "$PIXP_ARCH"; }
 
 # the list and the queues after it, as one list
 ALL=$ST/all-components.lst
-all_list() { cat "$LIST" "$REPO/build/xp-iis-queue.lst" "$REPO/build/xp-lang-queue.lst" 2>/dev/null | grep . | awk '!seen[tolower($0)]++' > "$ALL"; }
+# (less what the platform leaves out, SKIP_COMPONENTS of its .conf, and with what it alone has,
+# ALSO_COMPONENTS: the 32-bit HAL, built in the ARM64 tree as the list had it, failed there and left its
+# import library, hal.lib, in place of the ARM64 HAL's, and the kernel no longer linked, 2026-12-26)
+all_list() {
+    { cat "$LIST" "$REPO/build/xp-iis-queue.lst" "$REPO/build/xp-lang-queue.lst" 2>/dev/null; printf '%s\n' ${ALSO_COMPONENTS:-}; } | grep . |
+        awk -v skip=" $(echo ${SKIP_COMPONENTS:-} | tr A-Z a-z) " '!seen[tolower($0)]++ && index(skip, " " tolower($0) " ") == 0' > "$ALL"
+}
 
 # the components of FILE through build-xplist.sh, with a count
 build_list() {
