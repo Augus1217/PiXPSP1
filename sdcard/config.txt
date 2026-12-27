@@ -47,7 +47,8 @@ enable_gic=1
 
 # ---- Windows: the lines below are read by the loader and Windows, not by the Pi --------
 
-# Wi-Fi (Pi 3, 4, 400, Zero 2 W). No name: the adapter stays off. No password: an open
+@32:# Wi-Fi (Pi 3, 4, 400, Zero 2 W). No name: the adapter stays off. No password: an open
+@64:# Wi-Fi (Pi 4, 400, 5). No name: the adapter stays off. No password: an open
 # network. wifi_security is WPA2, WPA2/WPA3 or OPEN; wifi_country a two-letter code.
 wifi_ssid=
 wifi_password=
