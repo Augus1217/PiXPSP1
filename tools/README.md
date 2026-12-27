@@ -9,7 +9,7 @@ sentence of each script's own comment. Do not edit it; run the tool after adding
 | Group | Scripts |
 |---|---|
 | Run by a stage of `build/pixp.sh` (or by `build/make-card.sh`) | 49 |
-| Run by hand: steps of a build from nothing, packages, fetches | 39 |
+| Run by hand: steps of a build from nothing, packages, fetches | 40 |
 | The NT 4.0 build this port grew from (it still makes the host tools) | 8 |
 | Aids for porting and testing | 12 |
 
@@ -79,6 +79,7 @@ sentence of each script's own comment. Do not edit it; run the tool after adding
 | `coffsyms.pl` | the symbol table of a Microsoft COFF image or object (a reference binary, such as Windows 2000 RC2's Alpha osloader.exe, which kept its) |
 | `ffmpeg-vendor.sh` | Copy into third_party/ffmpeg the files of FFmpeg (LGPL, release 4.4.5) that the port's MPEG decoders are built of |
 | `gapclass.py` | say why each row of build/manifest/files.tsv that is only "gap:not built" is not built. |
+| `keygen.pl` | generate Windows XP SP1 product keys (CD keys) for the PiXPSP1 builds. |
 | `mfcdef.pl` | the names of an export list of the MFC library of Visual C++ 6.0 (its Alpha release |
 | `mfcdef64.pl` | an export list of the MFC library for ARM64, made of the port's list for ARM (the Alpha list of Visual C++ 6.0 with the names the ARM compiler gives, tools/mfcdef.pl) and the names the ARM64 compiler  |
 | `pi4/mkcard.sh` | The SD card image of the Raspberry Pi 4 test (ARM64.md, "The Raspberry Pi 4") |
