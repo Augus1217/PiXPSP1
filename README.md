@@ -34,6 +34,7 @@ Most testing is done in emulators; what has run on real boards, and what has not
 | [`build/README.md`](build/README.md) | the build: every script and what runs it |
 | [`sdk/README.md`](sdk/README.md) | building your own programs and drivers for the port |
 | [`docs/`](docs) | plans, sweeps and notes on parts (`PLAN-ARM64.md`, `MESA-PORT.md`, `WINE-PARITY.md`, ...); [`docs/README-detailed-2026-11.md`](docs/README-detailed-2026-11.md) is the long README of the first weeks |
+| [`docs/GENKEY.md`](docs/GENKEY.md) | `tools/genkey.pl`: generating Windows product keys and recommending one from an options file |
 
 ## Where the code comes from
 

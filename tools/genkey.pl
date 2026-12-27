@@ -1,5 +1,6 @@
 #!/usr/bin/perl
-# keygen.pl: generate Windows XP SP1 product keys (CD keys) for the PiXPSP1 builds.
+# genkey.pl: generate Windows XP SP1 product keys (CD keys) for the PiXPSP1 builds, or
+# recommend one from an options file (tools/genkey.opt) for any OS/product.
 #
 # A product key is 25 characters of the alphabet BCDFGHJKMPQRTVWXY2346789, the base-24
 # representation of a 114-bit integer: bits 0..30 are the data (serial << 1 | upgrade),
@@ -9,18 +10,30 @@
 # e == SHA-1(data || sG + eK) truncated to 28 bits. The private key of the Professional
 # retail key set (00044.pub, the set the builds take) is known, so keys can be made here.
 #
-# Usage:  tools/keygen.pl [-n COUNT] [-c CHANNEL] [-s SEQUENCE] [-u UPGRADE] [-k SET] [-v]
-#         tools/keygen.pl -V KEY [-k SET]          verify a key
+# Usage:  tools/genkey.pl [-n COUNT] [-c CHANNEL] [-s SEQUENCE] [-u UPGRADE] [-k SET] [-v]
+#         tools/genkey.pl -V KEY [-k SET]          verify a key
+#         tools/genkey.pl -d KEY [-k SET]          decode a key (channel, sequence, upgrade, hash, signature)
+#         tools/genkey.pl -f FILE [-p PRODUCT]     recommend a key from an options file
+#         tools/genkey.pl -f FILE -l               list the products of an options file
 #
 #   -n COUNT     number of keys (default 1)
-#   -c CHANNEL   channel ID, 0..999 (default 640, retail)
+#   -c CHANNEL   channel ID, 0..999 (default 339, the channel of this distribution)
 #   -s SEQUENCE  sequence, 0..999999 (default random)
 #   -u UPGRADE   upgrade flag, 0 or 1 (default 0)
 #   -k SET       key set: 00044 (Professional retail, default), 00045 (Professional OEM),
-#                00046/00047 (XP VLK), 00000/00001 (Windows 98), 00008/00009 (PLUS!),
-#                00010/00019 (Windows 2000)
+#                00046/00047 (XP VLK), 00002/00003 (Windows 98), 00000/00001 (Windows CE),
+#                00008/00009 (PLUS!), 00010 (Windows 2000 Server), 00012 (Office Communicator
+#                2007), 00018 (Windows 2000 Professional), 00019 (Windows 2000 Server /
+#                Professional), 00040/00041 (XP Evaluation), 00042/00043 (XP Home),
+#                00024/00025 (Office for Mac 2004 / 2008)
 #   -v           verify each key with the same check before printing it
 #   -V KEY       verify KEY and print its data and hash
+#   -d KEY       decode KEY and print its channel, sequence, upgrade, hash and signature
+#   -f FILE      options file (see tools/genkey.opt): one [product] section per OS, naming
+#                the files to read (pub= the .pub public key of the set, setupp= the media's
+#                setupt.ini) and the key set and channel to recommend
+#   -p PRODUCT   the [product] section of the options file to recommend a key for
+#   -l           list the products of the options file and exit
 use strict; use warnings;
 use Math::BigInt;
 use Digest::SHA qw(sha1);
@@ -56,7 +69,7 @@ my %SETS = (
         ky  => '23a2909a0b4803c89f910c7191758b48746cea4d5ff07667444acdb9512080dbca55e6ebf30433672b894f44ace92bfa',
         n   => 'db6b4c58efbafd',
         priv => '565b0dff8496c8' },
-    '00000' => { name => 'Windows 98 (retail)', dd => 22,
+    '00000' => { name => 'Windows CE Platform Builder 3', dd => 22,
         p   => '93f34fd7bdc8df5f787860191295d56f1ef319a4755b838304ad872ed9bdb0a2e33576e1ed486d883da6a790ecc27919',
         a   => '1', b => '0',
         gx  => 'f260835cbc337e7acb63e6603215aff4d68e8abaf0ddaadfe0a1f987e5920cdfbcd078b093f8f5a106b1823948061a9',
@@ -65,7 +78,7 @@ my %SETS = (
         ky  => '20f7671751e957b6a1e081d0ac040a64e6a7e96e27731b47b28dc7a94b3e99ef415a1658ed113c5231678907a8b02692',
         n   => '96dcd7d1233f55',
         priv => 'd8f52a43a615f' },
-    '00001' => { name => 'Windows 98 (OEM)', dd => 22,
+    '00001' => { name => 'Windows CE .Net Platform Builder 4', dd => 22,
         p   => '8ced085eb6834e74c54d9b34f6ab0e81443a0eb6ef9983163bbee4a724f19a2bfc649acf3a7c2a0e61c28e4f209158d9',
         a   => '1', b => '0',
         gx  => '4558ca3fc5b23cbd183f0d3783721b92e82cc4c478d30053a2e17b2c8e844c89c7fc88230c23a53ade1b427c393dd4d7',
@@ -101,7 +114,7 @@ my %SETS = (
         ky  => '4bad089ca1efc5d6c0c9d523ddba63635919025ac3ca7334bd4675aec6c4d7ff4c0156b755441e776eff89eabb710054',
         n   => 'ad3f5c12d3a761',
         priv => '90e24922a88832' },
-    '00019' => { name => 'Office for Mac 2004 / 2008', dd => 22,
+    '00019' => { name => 'Windows 2000 Server / Professional', dd => 22,
         p   => 'd33d46bcf4b09c2de54b02f46cb1d1c5aad04918c3eab7e4c5a7d0f74973d1104600d3df0b0347179f19a1f08676dd89',
         a   => '1', b => '0',
         gx  => 'b260c5260b78ee306e3666b8d4dd47dcf74fe783be8f914708a4095782cf6d3e7fbf38cfe94d49f50036ad0f540e56ef',
@@ -119,6 +132,96 @@ my %SETS = (
         ky  => '3c5fa9e81a05652cf7d4e6bed3a7979a70667d7f38103396bbd0f784879cbb9fbabedc860e5af123f263062669873918',
         n   => 'ddd873abc9bed9',
         priv => '74764e97bf0c4e' },
+    '00002' => { name => 'Windows 98 (retail)', dd => 22,
+        p   => 'f2f1c54eb7f01ded40c52af55d4994d53d78c425292a91344d6a1d20be292045776ac9ca3d4d2337348e2177304cc3c1',
+        a   => '1', b => '0',
+        gx  => '541bd6f01e811d44308971a014a08dda42f97d1f2fe0d104946d4c7e3b02583d30f6a2816bd9af6120cc74df0d327b51',
+        gy  => 'bb6eb8c546c6f1fdc55bef78a28c6b238225f9a79c85dadf5679e251b16775ee1a44fa0fb6f7157e49dfc511b014b208',
+        kx  => 'd13b9794f20dfe26b8f1029330695244c3762c5f7ca58cc3de6015967384d7c9f6618c27c34ac6def764ae8ee3ec25b9',
+        ky  => 'c055572b8b15fd56658c0bf146cba480d8e685bcc27a8ac6269fe3b399673682046580c3c4e5e45229262ce86e792574',
+        n   => 'fd5bf182b5e5e9',
+        priv => '95e1a9256a0149' },
+    '00003' => { name => 'Windows 98 (OEM)', dd => 22,
+        p   => 'ec224ff2613a9fe1411b51e89634643f79a272402ee146b012a3f71098c7e75df4bf8b3713c4f0ce56691ce56b9b5029',
+        a   => '1', b => '0',
+        gx  => 'b5e1957b19951b5523204a62fd83ab22056f59a13bf8aaaf16ac10b7540f8ea92ba28dbfa68996fa12510c024f912340',
+        gy  => 'a84fbc02f311b1fd4521773e01821bd047f067c496ad54ce1504315cb88667d69130caa25efb2cb1e479ed50efb40d6b',
+        kx  => '26ea9efe57ab6da485225a13ed66533c143f81b7b9528e38c8568bb726a8f0f5607da0e8d85aebf2e1425758b409e811',
+        ky  => '1a7c4cebe5f3919e96876a447a813efcd920979e9610d2b2146a04fab1041b31ae65e24efa3e0b0d61622483655716c2',
+        n   => 'e778e33aee6b3d',
+        priv => 'b9e99b9bb9812e' },
+    '00012' => { name => 'Office Communicator 2007', dd => 22,
+        p   => '85fc84b75acf83ba5966db1a9702503e6b69c8f8015efb5ca4bc3208352767ddb4717c56c0ad6ef95841afc16d254f51',
+        a   => '1', b => '0',
+        gx  => '483ea70f3796523e4d92d071cb1505e5107941a4dd7319af2612522777a932132363c2407a1cf21219dbc464418dcb89',
+        gy  => '2283eb554c5b7f098b92aa3df3a1035476d0ab6c631ef869f9d472b2450a449873e9bd6195560841fa739d4ca3c8c420',
+        kx  => '35f112af7673c9773aee5aec6216443dbcd79d031664539818abab1c625015eab6807ee353495787cabeca40d3dfe55f',
+        ky  => '56d34c40900e8623dee9bb36954a6159fc72b0258a219ce8e52a909fea789c6a4e6f348664000b907a039088d746d2b5',
+        n   => 'da613e54652e99',
+        priv => '291e7ac2fc42c' },
+    '00018' => { name => 'Windows 2000 Professional', dd => 22,
+        p   => '846d3f4ab6c214c5d7bff21a3e85c5b8df83cad6f2dfe8c5bd40fd4370a5f4fae970eb38a5a7924757e32d0d4a277e59',
+        a   => '1', b => '0',
+        gx  => '28ffff424ef8922bdcfae5b0d5f09786934d44389e6849ee3018e19f1608308e7b7069f9937b4a5a910cf0199f67e4ff',
+        gy  => '614ca23583f6cc6a7f4f2d84cdb3b3b0835f17be5f9e15e60abecd9482b0d674772f0ce6b0b544022c246b5d6d593dcd',
+        kx  => '389109ad9727224adabc55e11638b99f1ad851dd0a9688e792801dd80360cecee1baaf3a810b47d1c57bbb98575c873f',
+        ky  => '1cdee3d5c14dc3b221a222ecdd923ce1b871f0b4a141e7a764076caf1b8d0270b4ef51ba2292941f3a943e5dea2d51bf',
+        n   => 'c251b5ec78dc55',
+        priv => '46006203fbe546' },
+    '00040' => { name => 'Windows XP Professional Evaluation', dd => 22,
+        p   => 'a412255832257452fee28a56888bd2061236d353455a3df7d8d95547ff4bd1a9ce36477a6915e039e74e994d6ce403ca769465020cc48d35da0acd3c7f3a3061',
+        a   => '1', b => '0',
+        gx  => '4d849e3884bef4acb1dd13e47d1a3a5c12230b3de91a819f4e71d10ffe12669400c9c4624a004df14df67e213fb8f6393393d6f7f072423c07c2c67bfe5800af',
+        gy  => '32e7ffac5f47e4795876f958fed1a5711c9762672547b33bc2ffd6ca5e6adfe362c0e85021e4916c1d74420822f6eaafd2957a193c6d790e97ba1e252c80bcaa',
+        kx  => '9056a1c7675ae4931cced536e3f966ca9f90375ebb44ba295e8c70c1bbc92a8a78ad6a95aa7b300f0e54951b8eddcb9d5e1b1d3618c047a6e3813b397e4b44f2',
+        ky  => '872ead857b53f9c31e6b453407e2d2f21adf69a7f0b1777145464f4927b2140369a9f2c8dfb09d9e9ebe4d83f408bba5290cbebc3fbdabc9bccf61303b1b40c6',
+        n   => '4b696292ff51bac9',
+        priv => '452d3a3910138ab4' },
+    '00041' => { name => 'Windows XP Professional Evaluation (OEM)', dd => 22,
+        p   => 'c2192c33cb0a6a30cad395a610af1dd6fcf8b738ca14ba2620184911166be7d7e5ed1073b85e5c56beede484e4376625870e428678150dd60ba77ac7517fbf11',
+        a   => '1', b => '0',
+        gx  => 'baf3a790037644bea7ef693da0002d412f4bfb58b3e8c8fc4defce1461f08a04f1915792cf3038f1bb21f3efe01bae5d15a7ef7652be403efe35072bc781b578',
+        gy  => 'bda4ba762db7582b61bb4aeaf50b2bfa18859eba407a0e0496d1e3f2bd1060fcf5d6acc71704cb585f519fa1c18cb6885bfa6f1857a7d3c097f4166b32dddd6e',
+        kx  => '55364f4e34bbd22282355e6e0f18fd4406718497f34f8c67d5a5ce0a1946ffe74acd3a36e6277f346837e284ae831c82a0c64f4e357bc24ae5840a180d21c8dc',
+        ky  => '4f8c9a7df4155180246f2cd856135c34af1e27be1262a736d5b68c7769f5b1fc77597fed52428bbf651d76fc74f9224a65efee5003eb45e19854f9df705cbf95',
+        n   => '44627ca9827d4e3d',
+        priv => '14241873c287c9f3' },
+    '00042' => { name => 'Windows XP Home (retail)', dd => 22,
+        p   => 'f71ff57dfca94058e0721b08a53e6a7ca5a7fcef42b27a8b92be1b7fcd82b2f3935ff6b9b584a3bb7b11be36a2e188a58438dc6584327906e910a9d063c23b59',
+        a   => '1', b => '0',
+        gx  => 'de3f7beb1deded6d07c56a7095933ab45b656f2107ea10d671154e7ce7639b83bc29fa4579253fbeaa608b36940cb6de7fa0c40cc9a4728bfa48e18cafa49e2d',
+        gy  => '1554daa13526ea715e9c69c3dc44f3b835a2f38ff6d3343d25f98e973c3f5cea0e126eda4643bd5dabdf580aff70531b553dc2d5bd27e29c19c12b65d8392d8d',
+        kx  => 'b28bc07d60aa0f393185917a9499e1b8ac90d36b3d8c7c783183a9c98bad2122f121fdc9b2aa1ca181c6fc4e68498fc5fd6793b2411dfd53df2115616c4c7d25',
+        ky  => 'b80b4be1a48e95d01a87009eaa61fb24da6992be8b63ff8b27f445c1d5d08796edf460520bcacf403b78c1259f0a52d3c6b9de73bb92839bfe8c294626d4fcea',
+        n   => '4947841b7fab500d',
+        priv => '34f1b087e30cf22e' },
+    '00043' => { name => 'Windows XP Home (OEM)', dd => 22,
+        p   => '843e857234c649ee753a84dfca69ac65cecdb031f666275b6a048dae9dd17cdc232fba8f365e7fe31cc766b8ff8e39ff6cec313a8911c413935c508f49200351',
+        a   => '1', b => '0',
+        gx  => '361eae49439e0ed75965d5483974a36907986aa68f6947f35f43f145c53cf0f93e9b3650a6cc2da2c1366d6e58ec591a7b44e8fc901c9dd0cd0b73cb7115094a',
+        gy  => '5b9aac3d496d84d8c71a729cb964f7d1e4013c414aad0d764650afc1560a100ad081c291d2c4418c6f4a8eeea6bc4c6b1f487e1a54ff352086c33d9447475ff6',
+        kx  => '6ec320968d4dd636b2a9f07a057dda20b5079b63a98a5c4d3c37de87cbeb74672cceac59e21acac6967ddb6c7ba8d77df0486e4261bdf0ac681799b095845873',
+        ky  => '24a6d776ebfea70c3e30d6a142ddc112232d73c45fd71854492bfda586b9d5c08cfb96d26619acd416b58ac4c5da4c2b15acaffa2cffde35d380f0d6bd446421',
+        n   => '4ca80d007f53c101',
+        priv => '25aa518df477b2f7' },
+    '00024' => { name => 'Office for Mac 2004 / 2008', dd => 22,
+        p   => '846d3f4ab6c214c5d7bff21a3e85c5b8df83cad6f2dfe8c5bd40fd4370a5f4fae970eb38a5a7924757e32d0d4a277e59',
+        a   => '1', b => '0',
+        gx  => '28ffff424ef8922bdcfae5b0d5f09786934d44389e6849ee3018e19f1608308e7b7069f9937b4a5a910cf0199f67e4ff',
+        gy  => '614ca23583f6cc6a7f4f2d84cdb3b3b0835f17be5f9e15e60abecd9482b0d674772f0ce6b0b544022c246b5d6d593dcd',
+        kx  => '389109ad9727224adabc55e11638b99f1ad851dd0a9688e792801dd80360cecee1baaf3a810b47d1c57bbb98575c873f',
+        ky  => '1cdee3d5c14dc3b221a222ecdd923ce1b871f0b4a141e7a764076caf1b8d0270b4ef51ba2292941f3a943e5dea2d51bf',
+        n   => 'c251b5ec78dc55',
+        priv => '46006203fbe546' },
+    '00025' => { name => 'Office for Mac 2004 / 2008 (OEM)', dd => 22,
+        p   => 'c24b0e2e1434073303093ac1937e0ff6825f5865c73bd9459b624c2d6b8b21a9152bff7592a27993d82370e6cbb8e3e9',
+        a   => '1', b => '0',
+        gx  => '31470faa00f8182d27dd5273d65518e6dc77eaa1df896bef7f27bc4de617f48e518e63d01b13356d249cde7c2c311808',
+        gy  => '257388d6e78e5ee760124650ee09b553a5303ac89c2c55ea29983f7f0556a3d6b4f04c72edb7eaa8db4ced787bab9cdf',
+        kx  => '7231d554bfa7c11e95fd18db21b03419a63af9d0d672252fe376921172ef8743129667accaab527e1e482356b5e7d03c',
+        ky  => '74fd9ce03124ccd5acbd297d0569ad3dc5356188455a8fb7dcda5a804c96bdab67d64a2b7cc120d4c459afd37200a0a',
+        n   => 'a0c0644dabd0e9',
+        priv => '37635e5174a42a' },
 );
 
 sub bi { Math::BigInt->new($_[0]) }
@@ -262,17 +365,83 @@ sub verify_key {
 }
 
 sub product_id {
-    my ($set, $pData) = @_;
+    my ($set, $pData, $rpc) = @_;
+    $rpc = '55274' unless defined $rpc && $rpc ne '';
     my $serial = $pData >> 1;
     my $channel = int($serial / 1000000);
     my $sequence = $serial % 1000000;
     my $sum = 0;
     $sum += $_ for split //, sprintf('%06d', $sequence);
     my $check = (7 - ($sum % 7)) % 7;
-    return sprintf('55274-%03d-%06d%d-%02d%03d', $channel, $sequence, $check, $set->{dd}, int(rand(1000)));
+    return sprintf('%s-%03d-%06d%d-%02d%03d', $rpc, $channel, $sequence, $check, $set->{dd}, int(rand(1000)));
 }
 
-my ($count, $channel, $sequence, $upgrade, $set_id, $verify, $verify_key) = (1, 640, undef, 0, '00044', 0, undef);
+# Read an options file: INI-like sections, one per OS/product. Returns
+# (\@order, \%sections); each section is a hash of key=value fields.
+sub read_options {
+    my ($file) = @_;
+    open my $fh, '<', $file or die "$0: cannot read $file: $!\n";
+    my (@order, %sec);
+    my $cur;
+    while (my $line = <$fh>) {
+        $line =~ s/\r?\n$//;
+        $line =~ s/^\s+|\s+$//g;
+        next if $line eq '' || $line =~ /^[#;]/;
+        if ($line =~ /^\[(.*)\]$/) {
+            $cur = $1;
+            push @order, $cur unless exists $sec{$cur};
+            $sec{$cur} ||= {};
+        } elsif ($line =~ /^([A-Za-z0-9_.-]+)\s*=\s*(.*)$/) {
+            die "$0: $file: '$1' outside a section\n" unless defined $cur;
+            $sec{$cur}{lc $1} = $2;
+        } else {
+            die "$0: $file: cannot parse line $.: $line\n";
+        }
+    }
+    close $fh;
+    return (\@order, \%sec);
+}
+
+# Read a .pub public key file (the BINK resource of pidgen.dll): DWORD dwKeyIdx,
+# then the SHORTSIGPUBKEY blob: cbKey, cdwHeader (7), unused, dwMagic, cdwModulus,
+# cbitHash, cbitExp, then p, a, b, G.x, G.y, K.x, K.y as little-endian DWORD arrays.
+sub read_pub {
+    my ($path) = @_;
+    open my $fh, '<:raw', $path or return undef;
+    local $/; my $d = <$fh>; close $fh;
+    return undef if length($d) < 4 + 7 * 4;
+    my $idx = unpack('V', substr($d, 0, 4));
+    my ($cbKey, $cdwHeader, $unused, $magic, $cdwModulus, $cbitHash, $cbitExp) =
+        unpack('V7', substr($d, 4, 28));
+    return undef if $cdwHeader != 7 || $cdwModulus < 1 || $cdwModulus > 32;
+    my $off = 4 + 28;
+    return undef if length($d) < $off + 7 * $cdwModulus * 4;
+    my @v;
+    for my $i (0 .. 6) {
+        push @v, unpack('H*', reverse substr($d, $off + $i * $cdwModulus * 4, $cdwModulus * 4));
+    }
+    return ($idx, $v[5], $v[6]);
+}
+
+# Read the Pid= line of a media's setupt.ini: returns (rpc, suffix).
+sub read_setupp {
+    my ($path) = @_;
+    open my $fh, '<', $path or return undef;
+    my ($rpc, $suffix);
+    while (my $line = <$fh>) {
+        $line =~ s/\r?\n$//;
+        if ($line =~ /^\s*Pid\s*=\s*(\S+)/i) {
+            my $v = $1;
+            if ($v =~ /^(\d{5})(.*)$/) { $rpc = $1; $suffix = $2; }
+            last;
+        }
+    }
+    close $fh;
+    return defined $rpc ? ($rpc, $suffix) : ();
+}
+
+my ($count, $channel, $sequence, $upgrade, $set_id, $verify, $verify_key, $decode_key,
+    $opt_file, $product, $list) = (1, 339, undef, 0, '00044', 0, undef, undef, undef, undef, 0);
 while (@ARGV) {
     my $o = shift;
     if ($o eq '-n') { $count = shift }
@@ -282,12 +451,70 @@ while (@ARGV) {
     elsif ($o eq '-k') { $set_id = shift }
     elsif ($o eq '-v') { $verify = 1 }
     elsif ($o eq '-V') { $verify_key = shift }
+    elsif ($o eq '-d') { $decode_key = shift }
+    elsif ($o eq '-f' || $o eq '--options') { $opt_file = shift }
+    elsif ($o eq '-p' || $o eq '--product') { $product = shift }
+    elsif ($o eq '-l' || $o eq '--list') { $list = 1 }
     elsif ($o eq '-h' || $o eq '--help') {
         print "Usage: $0 [-n COUNT] [-c CHANNEL] [-s SEQUENCE] [-u UPGRADE] [-k SET] [-v]\n";
         print "       $0 -V KEY [-k SET]\n";
+        print "       $0 -d KEY [-k SET]\n";
+        print "       $0 -f FILE [-p PRODUCT] [-n COUNT] [-v]\n";
+        print "       $0 -f FILE -l\n";
         exit 0;
     } else { die "$0: unknown option $o\n" }
 }
+
+my $rpc = '55274';
+if ($list && !defined $opt_file) {
+    for my $id (sort keys %SETS) { printf "%s  %s\n", $id, $SETS{$id}{name} }
+    exit 0;
+}
+if (defined $opt_file) {
+    my ($order, $sec) = read_options($opt_file);
+    my @products = grep { $_ ne 'defaults' } @$order;
+    if ($list) {
+        print "$_\n" for @products;
+        exit 0;
+    }
+    my $name = defined $product ? $product : $products[0];
+    die "$0: no product '$name' in $opt_file (have: @products)\n" unless exists $sec->{$name};
+    my $p = $sec->{$name};
+    my $def = $sec->{defaults} || {};
+    my $dir = $opt_file; $dir =~ s{/[^/]*$}{}; $dir = '.' if $dir eq $opt_file;
+    $set_id = $p->{set} if defined $p->{set};
+    $channel = $p->{channel} if defined $p->{channel};
+    $upgrade = $p->{upgrade} if defined $p->{upgrade};
+    $rpc = $p->{rpc} if defined $p->{rpc};
+    if (defined $p->{pub}) {
+        my $pub = $p->{pub};
+        $pub = "$def->{tree}/$pub" if defined $def->{tree} && $pub !~ m{^/};
+        $pub = "$dir/$pub" unless $pub =~ m{^/};
+        my ($idx, $kx, $ky) = read_pub($pub);
+        if (defined $idx) {
+            my $s = $SETS{$set_id};
+            die "$0: $pub: key index $idx does not match set $set_id (dd $s->{dd})\n" if $idx != $s->{dd};
+            die "$0: $pub: public key does not match set $set_id\n"
+                unless lc($kx) eq lc($s->{kx}) && lc($ky) eq lc($s->{ky});
+            print "  read $pub: key index $idx, public key matches set $set_id\n" if $verify;
+        } else {
+            warn "$0: $pub: cannot read the public key (using the built-in one)\n";
+        }
+    }
+    if (defined $p->{setupp}) {
+        my $sif = $p->{setupp};
+        $sif = "$def->{cd}/$sif" if defined $def->{cd} && $sif !~ m{^/};
+        $sif = "$dir/$sif" unless $sif =~ m{^/};
+        my ($r, $suf) = read_setupp($sif);
+        if (defined $r) {
+            $rpc = $r;
+            print "  read $sif: Pid=$r$suf\n" if $verify;
+        } else {
+            warn "$0: $sif: no Pid= line (using rpc $rpc)\n";
+        }
+    }
+}
+
 $set_id = sprintf('%05d', $set_id) if $set_id =~ /^\d+$/;
 my $set = $SETS{$set_id} or die "$0: no key set $set_id\n";
 die "$0: key set $set_id has no curve data\n" if $set->{p} eq '0';
@@ -307,6 +534,22 @@ if (defined $verify_key) {
     exit($ok ? 0 : 1);
 }
 
+if (defined $decode_key) {
+    my $n = unbase24($decode_key);
+    die "$0: not a valid product key: $decode_key\n" unless defined $n;
+    my $pData = $n->copy->band(0x7FFFFFFF)->numify;
+    my $h = $n->copy->brsft(31)->band(0xFFFFFFF)->numify;
+    my $s = $n->copy->brsft(59);
+    my $serial = $pData >> 1;
+    my $ch = int($serial / 1000000);
+    my $seq = $serial % 1000000;
+    my $up = $pData & 1;
+    my $ok = verify_key($set, $decode_key);
+    printf "channel %d, sequence %06d, upgrade %d, hash 0x%07x, signature %s (%s)\n",
+        $ch, $seq, $up, $h, $s->as_hex, $ok ? "valid" : "invalid";
+    exit($ok ? 0 : 1);
+}
+
 for (my $i = 0; $i < $count; $i++) {
     my $seq = defined $sequence ? $sequence : int(rand(1000000));
     die "$0: sequence must be 0..999999\n" unless $seq >= 0 && $seq <= 999999;
@@ -318,6 +561,6 @@ for (my $i = 0; $i < $count; $i++) {
     print format_key($str), "\n";
     if ($verify) {
         printf "  %s: data 0x%08x, hash 0x%07x, signature %s, product ID %s\n",
-            $set->{name}, $pData, $h, $s->as_hex, product_id($set, $pData);
+            $set->{name}, $pData, $h, $s->as_hex, product_id($set, $pData, $rpc);
     }
 }

@@ -1,0 +1,138 @@
+# genkey.opt: options for genkey.pl, one [section] per OS/product.
+#
+# [defaults] names the roots the other sections' files are relative to:
+#   tree   the NT source tree (where the .pub public keys of the sets are)
+#   cd     the CD's files (where setupt.ini is)
+# Each product section names the files the tool reads to recommend a key:
+#   pub      the .pub public key of the key set (read for the key index and K)
+#   setupp   the media's setupt.ini (read for the RPC and site type)
+# and the key set and channel to use:
+#   set      the key set ID (the BID/BINK resource in pidgen.dll)
+#   channel  the channel ID (BBB of the Product ID)
+#   dd       the public key index (DD of the Product ID)
+#   rpc      the OS family constant (AAAAA of the Product ID)
+# A file that is not found is reported and the built-in data is used instead.
+
+[defaults]
+tree=/run/media/dani/BigDisk/src/nt5src/Source/XPSP1/NT
+cd=/run/media/dani/BigDisk/xpcd/files
+
+[Windows XP Professional (retail)]
+set=00044
+channel=339
+dd=22
+rpc=55274
+pub=base/ntsetup/pidgen/pidgen/00044.pub
+setupp=SETUPP.INI
+
+[Windows XP Professional (OEM)]
+set=00045
+channel=339
+dd=22
+rpc=55274
+pub=base/ntsetup/pidgen/pidgen/00045.pub
+setupp=SETUPP.INI
+
+[Windows XP Professional (VLK)]
+set=00046
+channel=640
+dd=23
+rpc=55274
+pub=base/ntsetup/pidgen/pidgen/00046.pub
+setupp=SETUPP.INI
+
+[Windows XP Professional (VLK OEM)]
+set=00047
+channel=640
+dd=23
+rpc=55274
+pub=base/ntsetup/pidgen/pidgen/00047.pub
+setupp=SETUPP.INI
+
+[Windows XP Home (retail)]
+set=00042
+channel=339
+dd=22
+rpc=55277
+pub=base/ntsetup/pidgen/pidgen/00042.pub
+setupp=SETUPP.INI
+
+[Windows XP Home (OEM)]
+set=00043
+channel=339
+dd=22
+rpc=55277
+pub=base/ntsetup/pidgen/pidgen/00043.pub
+setupp=SETUPP.INI
+
+[Windows XP Professional Evaluation]
+set=00040
+channel=339
+dd=22
+rpc=55274
+pub=base/ntsetup/pidgen/pidgen/00040.pub
+setupp=SETUPP.INI
+
+[Windows 98 (retail)]
+set=00002
+channel=000
+dd=22
+rpc=12345
+pub=base/ntsetup/pidgen/pidgen/00002.pub
+setupp=SETUPP.INI
+
+[Windows 98 (OEM)]
+set=00003
+channel=000
+dd=22
+rpc=12345
+pub=base/ntsetup/pidgen/pidgen/00003.pub
+setupp=SETUPP.INI
+
+[Windows 2000 Server]
+set=00010
+channel=000
+dd=22
+rpc=12345
+pub=base/ntsetup/pidgen/pidgen/00010.pub
+setupp=SETUPP.INI
+
+[Windows 2000 Professional]
+set=00018
+channel=000
+dd=22
+rpc=12345
+pub=base/ntsetup/pidgen/pidgen/00018.pub
+setupp=SETUPP.INI
+
+[Windows 2000 Server / Professional]
+set=00019
+channel=000
+dd=22
+rpc=12345
+pub=base/ntsetup/pidgen/pidgen/00019.pub
+setupp=SETUPP.INI
+
+[PLUS! for Windows XP]
+set=00008
+channel=000
+dd=22
+rpc=55274
+pub=base/ntsetup/pidgen/pidgen/00008.pub
+setupp=SETUPP.INI
+
+[PLUS! for Windows XP (OEM)]
+set=00009
+channel=000
+dd=22
+rpc=55274
+pub=base/ntsetup/pidgen/pidgen/00009.pub
+setupp=SETUPP.INI
+
+[Office for Mac 2004 / 2008]
+set=00024
+channel=000
+dd=22
+rpc=12345
+pub=base/ntsetup/pidgen/pidgen/00024.pub
+setupp=SETUPP.INI
