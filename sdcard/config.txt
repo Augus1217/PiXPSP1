@@ -1,157 +1,98 @@
-# Windows NT 5.x (PiXPSP1) ARC firmware (ARM32) on a real Raspberry Pi 2, 3 or 4 - HDMI console.
+@32:# PiXPSP1 - Windows XP for the Raspberry Pi 2, 3, 4 and 400 (32-bit card)
+@64:# PiXPSP1 - Windows XP for the Raspberry Pi 4, 400 and 5 (64-bit card)
 #
-# The GPU firmware (bootcode.bin -> start.elf) reads this file, then loads the
-# kernel image into RAM and runs it. Our loader is a raw ARM binary linked at the
-# firmware's native 32-bit load address (0x8000), so no kernel_address override is
-# needed - it is loaded exactly where it expects to run.
+# The Pi's own firmware reads this file and starts the port's loader; the loader and
+# Windows then read their settings from it as well. A line that begins with # is off.
 
-arm_64bit=0
-kernel=arcfw.bin
-
-# Pin the device tree well clear of the loader. The loader image + stack span
-# ~0x8000-0x21800; default DTB placement varies by firmware version and can land in
-# that range, which our stack would then clobber (a silent crash in C - the loader
-# never reads the DTB, so moving it to 32 MB is purely defensive and free).
+# ---- Start-up: leave as it is ---------------------------------------------------------
+@32:arm_64bit=0
+@32:kernel=arcfw.bin
+@64:arm_64bit=1
+@64:kernel=arcfw64.bin
+@64:kernel_address=0x80000
+@64:initial_turbo=0
+# Keeps the device tree away from the loader.
 device_tree_address=0x2000000
-
-# Keep the serial console (PL011 / GPIO14-15) alive. enable_uart=1 also pins the
-# core clock at 250 MHz on a Pi 3, the clock of the I2C bus of the realtime clock
-# and of the SD host controller (SDHOST) the card runs on: the firmware and NT
-# divide the core clock's maximum rate for the card, so a core clock that moves
-# with load only slows the card; a pinned one keeps it at 25 MHz.
+# Serial console on GPIO 14/15; on a Pi 3 it also holds the SD card's clock steady.
 enable_uart=1
 
-# Force HDMI on even if the monitor is not detected at boot, and use the full
-# HDMI signal (not DVI) so audio-capable displays still show video.
+# ---- Display ---------------------------------------------------------------------------
+# HDMI stays on when no monitor answers at the start, and carries sound. Either HDMI port
+# of a Pi 4, 400 or 5 can be used; with a monitor on both, the first is taken.
 hdmi_force_hotplug=1
 hdmi_drive=2
+# The picture fills the screen. Delete this line on a TV that cuts off the edges.
+disable_overscan=1
+# For a monitor that stays blank: a plain 640x480 signal.
+#hdmi_safe=1
 
-# If the screen stays blank on a particular monitor, uncomment this conservative
-# mode and re-copy the file (it forces a safe 640x480-ish HDMI mode):
-# hdmi_safe=1
-
-# The resolution of NT (firmware, blue screen and Windows): the size of the frame
-# buffer. On Pi 5, ARC requests both dimensions after reading this file.
-# Edit the active pair below or put a pair under [pi5] to change only Pi 5.
-# With neither line ARC uses the size reported by the firmware. The framebuffer
-# size does not select the HDMI signal timing.
+# The size of the screen, for the loader, the blue screen and Windows. The Pi scales it to
+# the monitor's own signal. Delete both lines to take the monitor's size as it is.
 framebuffer_width=1920
 framebuffer_height=1080
+# On a monitor that is not 16:9, set its size above and its signal here (60 Hz), or the
+# picture is stretched. hdmi_mode for each size, with hdmi_group=2:
+#    800x600   9    1024x768  16    1280x800   28    1280x960  32    1280x1024 35
+#   1400x1050 42    1600x1200 51    1680x1050  58    1920x1080 82    1920x1200 68
+#hdmi_group=2
+#hdmi_mode=35
 
-# The HDMI signal is the display's preferred mode, and the GPU scales the frame buffer
-# to fill it: a 4:3 or 5:4 frame buffer on a 16:9 display is stretched, a 16:9 one on a
-# 4:3 or 5:4 monitor squashed. On such a monitor, either delete the two lines above (the
-# frame buffer then takes the monitor's mode) or set both the frame buffer and the HDMI
-# mode in place of them. hdmi_group=2 is the computer monitor (DMT) list; all at 60 Hz:
-#
-#   4:3   800x600    framebuffer_width=800   framebuffer_height=600   hdmi_group=2 hdmi_mode=9
-#   4:3   1024x768   framebuffer_width=1024  framebuffer_height=768   hdmi_group=2 hdmi_mode=16
-#   4:3   1280x960   framebuffer_width=1280  framebuffer_height=960   hdmi_group=2 hdmi_mode=32
-#   4:3   1400x1050  framebuffer_width=1400  framebuffer_height=1050  hdmi_group=2 hdmi_mode=42
-#   4:3   1600x1200  framebuffer_width=1600  framebuffer_height=1200  hdmi_group=2 hdmi_mode=51
-#   5:4   1280x1024  framebuffer_width=1280  framebuffer_height=1024  hdmi_group=2 hdmi_mode=35
-#   16:10 1280x800   framebuffer_width=1280  framebuffer_height=800   hdmi_group=2 hdmi_mode=28
-#   16:10 1680x1050  framebuffer_width=1680  framebuffer_height=1050  hdmi_group=2 hdmi_mode=58
-#   16:10 1920x1200  framebuffer_width=1920  framebuffer_height=1200  hdmi_group=2 hdmi_mode=68
-#   16:9  1920x1080  framebuffer_width=1920  framebuffer_height=1080  hdmi_group=2 hdmi_mode=82
-#
-# For example, a 5:4 monitor:
-# framebuffer_width=1280
-# framebuffer_height=1024
-# hdmi_group=2
-# hdmi_mode=35
-#
-# 1920x1200 is mode 68, reduced blanking: mode 69, its normal-blanking version, needs a
-# faster pixel clock than a Pi 2 or 3 drives (a Pi 4 does). In QEMU the size is RES of
-# build/run.sh (RES=1280x1024 build/run.sh).
-
-# Show the frame buffer on the whole screen. Without this line the GPU firmware takes an HD
-# display for a TV that hides its edges (overscan) and shrinks the picture into a black
-# border, 48 pixels a side. On a TV that does hide them, delete this line.
-disable_overscan=1
-
-# Raspberry Pi 4: its GPU firmware is start4.elf (the boot EEPROM reads this card)
-# and the HAL drives its GIC-400, which the firmware sets up for a 32-bit kernel.
+# ---- Per board: leave as it is ---------------------------------------------------------
 [pi4]
 enable_gic=1
+@64:[pi5]
+@64:framebuffer_depth=32
+@64:max_framebuffers=1
 [all]
 
-# Windows NT's settings. The boot firmware passes over these keys; Windows NT reads them at
-# startup (C:\CONFIG.TXT). Keep them here, after [all].
-#
-# Wi-Fi (Pi 3, 3B+, 3A+, 4, 400, Zero 2 W):
-#   wifi_ssid      the network's name, as written (spaces allowed, no quotes); with none the
-#                  adapter is not started
-#   wifi_password  its passphrase (8-63 characters), or nothing for an open network
-#   wifi_security  WPA2 (default), WPA2/WPA3 (joined with WPA2) or OPEN
-#   wifi_country   two-letter country code (channels and power); XX by default
+# ---- Windows: the lines below are read by the loader and Windows, not by the Pi --------
+
+# Wi-Fi (Pi 3, 4, 400, Zero 2 W). No name: the adapter stays off. No password: an open
+# network. wifi_security is WPA2, WPA2/WPA3 or OPEN; wifi_country a two-letter code.
 wifi_ssid=
 wifi_password=
 wifi_security=WPA2
 wifi_country=XX
 
-# Sound: AUTO plays through HDMI if the display takes sound, else the 3.5 mm jack;
-# HDMI, JACK (Pi 2, 3B, 3B+, 3A+, 4B) or NONE choose one.
+# Sound: AUTO (HDMI if the display takes sound, else the 3.5 mm jack), HDMI, JACK or NONE.
 sound_output=AUTO
 
-# Logs for finding trouble: 1 writes C:\WLAN.LOG (Wi-Fi) or C:\SOUND.LOG (sound).
-debug_wifi=0
-debug_sound=0
+# The menu before Windows starts waits this many seconds (0: none; any key stops it). It
+# also offers Windows XP Setup again and the Recovery Console.
+#boot_countdown=5
 
-# The first partition of the card (C:, with the setup files) has the size it was written with, about
-# 1 GB, and the rest of the card is free: in setup, choose the unpartitioned space, press C to make a
-# partition of it and install Windows there (NTFS or FAT), or install on C: itself.
-# With grow_volume=1 the first partition is instead made as large as the card, up to 32 GB, at the
-# next start, for an installation on C: with room to spare; nothing is lost, and it cannot be undone
-# here.
+# Setup: the first partition (C:, about 1 GB) holds the setup files, the rest of the card
+# is free for Windows. With this line C: grows to the whole card (32 GB at most) at the
+# next start, to install on C: itself. It cannot be undone.
 #grow_volume=1
 
-# How the SD card driver moves its data.
-#   On a Pi 4, Pi 400 or Compute Module 4 the card runs at 50 MHz with the controller's own DMA; if a card
-#   misbehaves there, sd_mode=pio goes back to the slow way (25 MHz, every block moved by the processor).
-#   On a Pi 3 or Zero 2 W the slow way is the rule. sd_mode=dma moves reads and writes through a DMA
-#   channel; sd_mode=fast does that and runs the card at 50 MHz. Both are faster and have not been tried on
-#   many boards: delete the line again if Windows does not start with it, or files come out damaged.
+# SD card speed. Pi 4, 400, CM4: fast by default; sd_mode=pio goes back to the slow way if
+# a card misbehaves. Pi 3, Zero 2 W: slow by default; sd_mode=dma is faster, sd_mode=fast
+# faster still (50 MHz). Both are new: remove the line if Windows does not start or files
+# come out damaged.
 #sd_mode=fast
 
-# A network adapter on a USB port that speaks Remote NDIS (a telephone sharing its connection) is driven
-# by Windows' own Remote NDIS driver without any line here. A device that offers both Remote NDIS and CDC
-# Ethernet runs as CDC Ethernet by the board's own network driver; usb_net=rndis makes it run by Remote
-# NDIS instead (the board's own USB Ethernet chip is not affected, a CDC Ethernet-only device then has
-# no driver).
+# USB network: a phone sharing its connection (USB tethering) works with no line here.
+# usb_net=rndis makes a device that offers both kinds of USB network use Remote NDIS.
 #usb_net=rndis
-# usb_trace=1 writes the first requests to a USB device that is not a disk on the serial port (GPIO14):
-# for a device whose driver does not start.
+
+@64:# Pi 5 with an NVMe drive: Setup can install onto it, and the card stays in to start from.
+@64:# To do without the card, pick "Copy this card to the NVMe drive" in the menu before
+@64:# Windows starts (everything on the drive is lost), then remove the card. This line asks
+@64:# the same at every start, for a keyboard without arrow keys. Not for 4096-byte drives.
+@64:#copy_to_nvme=1
+@64:
+# ---- Finding trouble ---------------------------------------------------------------------
+# 1 writes a log: C:\WLAN.LOG (Wi-Fi), C:\SOUND.LOG (sound).
+debug_wifi=0
+debug_sound=0
+# 1 traces the SD card driver, or the first requests to a USB device, on screen and serial port.
+#sd_trace=1
 #usb_trace=1
-
-# Raspberry Pi 5 with an NVMe drive on its PCI Express connector (64-bit card only).
-# Setup lists the drive beside the card, and Windows can be installed on it; the card then stays in,
-# for the board starts from it. To do without the card, choose "Copy this card to the NVMe drive" in
-# the firmware's menu (the screen with the countdown, before Windows starts: an arrow key stops the
-# countdown). It asks for a Y at the keyboard, since everything on the drive is lost. After the copy
-# turn the board off and take the card out: it starts from the drive. Do not start Windows with the
-# card and its copy both in. A drive with sectors of 4096 bytes cannot take a copy of a card;
-# install Windows onto it with Windows XP Setup instead.
-# (copy_to_nvme=1 here asks the same question at every start, for 30 seconds: for a board whose
-# keyboard has no arrow keys.)
-#copy_to_nvme=1
-
-# For a system that hangs: 1 draws status lights in the top right corner of the screen, one cell
-# for each processor (blue idle, green a program, yellow the kernel, red a driver at raised IRQL;
-# a cell that stops changing is a processor that stopped) and one for device interrupts. A
-# With 2 a processor held by the kernel also stops the system, with STOP 0xEA and the address it
-# was at (not with the wireless network on: its driver is found working at every tick).
+# 1 draws a light for each processor in the top right corner (blue idle, green a program,
+# yellow the kernel, red a driver); 2 also stops the system when a processor stands still.
 debug_lights=0
-
-# Crash dumps, for debugging (off by default). With crash_dump=1 and a memory limit
-# (total_mem, the Pi firmware's, in MB), NT writes all of its memory on a crash (STOP
-# screen) and saves it as C:\WINNT\MEMORY.DMP at the next start. C: needs about twice the
-# limit free (the pagefile and MEMORY.DMP), so grow the partition. Without total_mem,
-# crash_dump is ignored (and NT takes all the memory there is).
-# crash_dump=1
-# total_mem=256
-
-# The boot menu waits this many seconds before it starts Windows (5 without this line; 0 starts
-# at once; a key pressed in the menu stops the countdown). The menu also has "Windows XP Setup"
-# (the setup of the card again, for a repair or a new install) and the Recovery Console.
-#boot_countdown=5
+# Crash dumps: with both lines Windows saves its memory after a STOP screen as MEMORY.DMP.
+# total_mem is the memory Windows gets, in MB; C: needs twice that free.
+#crash_dump=1
+#total_mem=256

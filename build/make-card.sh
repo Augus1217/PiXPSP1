@@ -142,10 +142,9 @@ for f in $PIFILES; do mkdir -p "$T/$(dirname "$f")"; cp "$F/$f" "$T/$f" || die "
 for f in $PIOPTIONAL; do if [ -f "$F/$f" ]; then cp "$F/$f" "$T/$f"; else note "no sdcard/firmware/$f (not on the card)"; fi; done
 cp "$ARCFW" "$T/" || exit 1
 case $P in
-arm)   cp "$R/sdcard/config.txt" "$T/config.txt" ;;
-arm64) sed 's/^arm_64bit=0/arm_64bit=1/; s/^kernel=arcfw\.bin/kernel=arcfw64.bin\nkernel_address=0x80000\ninitial_turbo=0/; s/(ARM32)/(ARM64)/' "$R/sdcard/config.txt" > "$T/config.txt"
-       # (the depth of the frame buffer the ARC firmware draws in, before the first mode set of a Pi 5)
-       printf '\n[pi5]\nframebuffer_depth=32\nmax_framebuffers=1\n[all]\n' >> "$T/config.txt"
+# (config.txt: one template for both cards, sdcard/config.txt; a line of one card alone begins @32: or @64:)
+arm)   sed -e '/^@64:/d' -e 's/^@32://' "$R/sdcard/config.txt" > "$T/config.txt" ;;
+arm64) sed -e '/^@32:/d' -e 's/^@64://' "$R/sdcard/config.txt" > "$T/config.txt"
        grep -q '^arm_64bit=1' "$T/config.txt" && grep -q '^kernel=arcfw64.bin' "$T/config.txt" || die "config.txt not made 64-bit"
        # (the program the firmware starts: the setup loader, where the firmware of any machine looks for one)
        mkdir -p "$T/EFI/BOOT"; cp "$SETUPLDR" "$T/EFI/BOOT/BOOTAA64.EFI" || exit 1 ;;
