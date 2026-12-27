@@ -133,6 +133,89 @@ Arguments:
     FwProcessorSystemBoot(Number);
 }
 
+//
+// The light of a BCM2711 board (GPIO 42: the green light of a Raspberry Pi 4,
+// the light beside the keyboard of a Pi 400, which the GPU firmware leaves
+// on), for a board that stays at the coloured square of the GPU firmware:
+// the firmware has no other way to say where it is before its display works
+// (the owner's Pi 400, 2026-12-26; the ARM64 firmware has had the same since
+// its first board).
+//
+//   stays on, never off    the GPU firmware did not start this firmware
+//   goes off and stays off it started, and stopped before or in its
+//                          translation tables
+//   one short flash        the translation is on; it stopped in the system
+//                          block or releasing the other processors
+//   two short flashes      the processors are released; it stopped asking
+//                          the GPU for its display
+//   five long flashes      the display was not given (the firmware goes on,
+//                          on the serial port)
+//   on again, steady       the display works: what follows is on the screen
+//
+// The pauses are by the counter of the processor, which needs nothing of
+// the firmware.
+//
+
+#define FW_LIGHT_SELECT (*(volatile ULONG *)0xFE200010)
+#define FW_LIGHT_SET    (*(volatile ULONG *)0xFE200020)
+#define FW_LIGHT_CLEAR  (*(volatile ULONG *)0xFE20002C)
+#define FW_LIGHT_BIT    (1 << (42 - 32))
+
+static
+VOID
+FwLight (
+    IN BOOLEAN On
+    )
+{
+    if (FwBcm2711) {
+        if (On) {
+            FW_LIGHT_SET = FW_LIGHT_BIT;
+        } else {
+            FW_LIGHT_CLEAR = FW_LIGHT_BIT;
+        }
+    }
+}
+
+static
+VOID
+FwLightDelay (
+    IN ULONG Milliseconds
+    )
+{
+    ULONG Frequency = _MoveFromCoprocessor(15, 0, 14, 0, 0);
+    ULONGLONG Start = _MoveFromCoprocessor64(15, 1, 14);
+
+    if (Frequency == 0) {
+        Frequency = 54000000;
+    }
+
+    while ((_MoveFromCoprocessor64(15, 1, 14) - Start) < (ULONGLONG)(Frequency / 1000) * Milliseconds) {
+    }
+}
+
+static
+VOID
+FwLightFlash (
+    IN ULONG Count,
+    IN ULONG Milliseconds
+    )
+{
+    if (!FwBcm2711) {
+        return;
+    }
+
+    FwLightDelay(400);
+    while (Count != 0) {
+        FwLight(TRUE);
+        FwLightDelay(Milliseconds);
+        FwLight(FALSE);
+        FwLightDelay(Milliseconds);
+        Count -= 1;
+    }
+
+    FwLightDelay(400);
+}
+
 VOID
 cmain (
     VOID
@@ -141,12 +224,30 @@ cmain (
     _MoveToCoprocessor((ULONG)FwExceptionVectors & ~1, 15, 0, 12, 0, 0);
     __isb(_ARM_BARRIER_SY);
     FwSocInitialize();
+    if (FwBcm2711) {
+
+        //
+        // (the pin an output, and the light off: this firmware runs)
+        //
+
+        FW_LIGHT_SELECT = (FW_LIGHT_SELECT & ~(7 << 6)) | (1 << 6);
+        FwLight(FALSE);
+    }
+
     FwMmuInitialize();
+    FwLightFlash(1, 150);
     FwSystemBlockInitialize();
     FwStartProcessors();
+    FwLightFlash(2, 150);
     SerialBootSetup(SERIAL_PORT0_BASE);
     SerialOutput = TRUE;
     DisplayOutput = DisplayBootInitialize() == ESUCCESS;
+    if (DisplayOutput) {
+        FwLight(TRUE);
+    } else {
+        FwLightFlash(5, 600);
+    }
+
     FwPrint("\r\n%s\r\n", FW_TITLE_MSG);
     FwEnableAsynchronousAborts();
     FwBootSystem();

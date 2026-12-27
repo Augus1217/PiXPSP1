@@ -4993,6 +4993,13 @@ had its own "all" and "card" for the 32-bit tree. They were not the same build:
 - **No platform switch on `build-xp.sh`** (2026-12-26, the owner: one orchestrator, one place a platform is
   named). It takes the platform from `pixp.sh` and refuses to run by hand; its list commands are
   `build/pixp.sh -p PLATFORM tool COMMAND` (list FILE, stale, status, gaps, unresolved, prime, srcorder, misc).
+- **The Pi 400 stays at the coloured square of the GPU firmware with the 32-bit card** (the owner, 2026-12-26,
+  cards 99 to 103; the device trees of the BCM2711 boards on the card since card 100 changed nothing). Not
+  found by reading: the firmware takes the same way as on a Pi 4B, which runs, up to its display; what
+  differs is 4 GB of memory and the later stepping of the chip, and QEMU has neither the GPU firmware nor
+  that board. The 32-bit firmware now says where it is with the board's light, as the ARM64 firmware does
+  (arcfw\arm\main.c: off when it runs, one flash after the translation tables, two after the processors,
+  five long ones when the display is refused, on when the display works). Waiting for what the light does.
 - **The owner's order of 2026-12-26, evening: the SDHOST, the xHCI, the games' icons, the ARM64 card.**
   - *SDHOST (Pi 3, Zero 2 W)*: writes by the DMA channel too (the block interrupt enabled from the start; at
     the one after the channel ended the controller is waited for as Linux does), and High Speed: CMD6 with
