@@ -28,8 +28,9 @@ disable_overscan=1
 # For a monitor that stays blank: a plain 640x480 signal.
 #hdmi_safe=1
 
-# The size of the screen, for the loader, the blue screen and Windows. The Pi scales it to
-# the monitor's own signal. Delete both lines to take the monitor's size as it is.
+# The size of the screen for the loader, the blue screens and Setup; Windows starts in it
+# the first time and from then on uses the size chosen in Display Properties. The Pi scales
+# it to the monitor's own signal. Delete both lines to take the monitor's size as it is.
 framebuffer_width=1920
 framebuffer_height=1080
 # On a monitor that is not 16:9, set its size above and its signal here (60 Hz), or the
