@@ -409,15 +409,18 @@ mkdir -p "$(dirname "$IMG")"
 case $P in
 arm)
     # MBR and one FAT32 partition, formatted for a card of GROW_GB (the firmware grows the volume into the card
-    # at the first start, config.txt grow_volume=1) and cut to what its files take, 1 GB at the least
+    # at the first start, config.txt grow_volume=1) and cut to what its files take and SLACK_MB more (1024:
+    # Windows warns of a full C: under 200 MB free, and a volume that was not grown must stay well clear of
+    # that; with more the image passes 2 GB, which zstd --patch-from does not take, and new cards go out as
+    # deltas)
     truncate -s ${GROW_GB:-32}G "$T.part"
     mkfs.vfat -F 32 -s $(( ${CLUSTER_KB:-4} * 2 )) -n $LABEL "$T.part" > /dev/null || exit 1
     (cd "$T" && mcopy -s -i "$T.part" ./* ::) || die "the files were not copied into the volume"
     SIZE_MB=${SIZE_MB:-}
     if [ -z "$SIZE_MB" ]; then
         need=$(perl "$R/tools/xpfatfit.pl" "$T.part" need) || exit 1
-        SIZE_MB=$(( ((need + 2047) / 2048 + 1 + 16 + 31) / 32 * 32 )); [ $SIZE_MB -ge ${MIN_MB:-1024} ] || SIZE_MB=${MIN_MB:-1024}
-        note "the files take $(( (need + 2047) / 2048 )) MB with the tables: an image of $SIZE_MB MB"
+        SIZE_MB=$(( ((need + 2047) / 2048 + 1 + 16 + ${SLACK_MB:-1024} + 31) / 32 * 32 ))
+        note "the files take $(( (need + 2047) / 2048 )) MB with the tables: an image of $SIZE_MB MB (${SLACK_MB:-1024} MB free)"
     fi
     truncate -s 0 "$IMG"; truncate -s ${SIZE_MB}M "$IMG"
     printf "label: dos\nstart=2048, type=0c, bootable\n" | sfdisk "$IMG" > /dev/null || exit 1
@@ -431,10 +434,11 @@ arm)
         "AUTOLOAD=YES" "COUNTDOWN=1" || exit 1
     ;;
 arm64)
-    # MBR and one FAT32 partition as large as its files and SPARE_MB more (150): text setup makes the partition
-    # for Windows of the rest of the card. The firmware starts \EFI\BOOT\BOOTAA64.EFI by itself.
+    # MBR and one FAT32 partition as large as its files and SPARE_MB more (1224: this volume stays drive C: of
+    # the installed system, which warns of a full disk under 200 MB free; 1 GB above that): text setup makes
+    # the partition for Windows of the rest of the card. The firmware starts \EFI\BOOT\BOOTAA64.EFI by itself.
     kb=$(find "$T" -type f -printf '%s\n' | awk '{ n += int(($1 + 4095) / 4096) * 4 } END { print n }')
-    MB=$(( kb / 1024 + kb / 1024 / 50 + 12 + ${SPARE_MB:-150} ))
+    MB=$(( kb / 1024 + kb / 1024 / 50 + 12 + ${SPARE_MB:-1224} ))
     note "$((kb / 1024)) MB of files, a partition of $MB MB"
     SECTORS=$((MB * 2048)); [ -n "$DISK_MB" ] || DISK_MB=$((MB + 2))
     [ "$DISK_MB" -ge $((MB + 2)) ] || die "--disk-mb is less than the partition and its table ($((MB + 2)))"
