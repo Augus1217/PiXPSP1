@@ -13,6 +13,7 @@ own record.
 | [`build-notes.md`](build-notes.md) | traps of the build tree and its tooling, the C++ exception flag, the patches-only rule |
 | [`debugging.md`](debugging.md) | debugging the kernel and user mode through the emulator; facts of an installed system; test mistakes that cost time |
 | [`components.md`](components.md) | where Remote Desktop and a few other larger pieces stood when last recorded |
+| [`remote-desktop-map.md`](remote-desktop-map.md) | how XP does Remote Desktop and Fast User Switching, winlogon's part read from its binary; what the port lacks and in which order to build it (2026-12-28) |
 
 What is not here, on purpose: anything about the machine the port is built on, credentials and keys of any
 kind, and the owner's working arrangements with the assistant. The notes are otherwise as written, so they

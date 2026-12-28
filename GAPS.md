@@ -5144,3 +5144,14 @@ pass, nothing else.
 - **Cards.** 1 GB of free space on the FAT volume of every card (Windows warned of a full C:); the menu
   waits 10 seconds; PiXP Disk Management and PiXP Hardware Sensors are entered in the Start menu by setup.
 - **Not tested:** USB network adapters and USB tethering (Remote NDIS).
+
+## 2026-12-28: Remote Desktop and Fast User Switching, mapped against XP (nothing changed yet)
+
+`clanker/docs/remote-desktop-map.md` has how XP does it (Terminal Services, win32k and msgina from their source, winlogon
+from the CD's binary), the port's differences one by one, and the order to build them in. What is missing, all of it in winlogon:
+the handshake of a reconnection (`ReconEvent`, unlocking, ending a session nobody is logged on to), the choice of the
+session with the questions to both users and one session a user, Switch User and the hand-over of credentials to
+another session, the single-session design of domain machines, automatic reconnection, the visual limits by
+connection speed, Remote Assistance's notices. *From reading only; no test was run.* The console at 640 by 480 after a
+session is still not proven: win32k falls back to that size without a word when the display driver refuses the
+stored mode, so `bcmvideo` has to record a refusal first.
