@@ -88,34 +88,53 @@ int __cdecl sprintf(char *Buffer, const char *Format, ...);
 __declspec(dllimport) VOID HalDisplayString(PUCHAR String);
 
 //
-// The same on the screen, and ten seconds to read it: a board has no serial
-// line connected as a rule, and what follows a drive that did not start is
-// a stop that tells nothing (a Pi 5 of 2026-12-28: STOP 0x7B when Setup was
-// started from the drive, which the firmware had read without trouble).
+// Where a start failed is kept, shown on the screen and written to the
+// registry by NvmeFindAdapter, which tries the start once itself (a board
+// has no serial line connected as a rule; a Pi 5 of 2026-12-28 read the
+// drive in the firmware and Windows had no disk): the values StartStep (0:
+// the start went through), StartCsts, StartCc, StartCap, StartCapHigh,
+// StartMemory and StartMemoryHigh of Services\pixpnvme.
 //
 
-static VOID
-NvmeShow(
-    IN PCHAR Text
-    )
-{
-    ULONG Second;
+long __stdcall RtlWriteRegistryValue(ULONG RelativeTo, const unsigned short *Path, const unsigned short *ValueName,
+                                     ULONG ValueType, PVOID ValueData, ULONG ValueLength);
 
-    DbgPrint("%s", Text);
-    HalDisplayString((PUCHAR)Text);
-    for (Second = 0; Second < 10; Second += 1) {
-        ScsiPortStallExecution(1000000);
-    }
-}
+__declspec(dllimport) VOID HalFlushDcacheRange(IN PVOID BaseAddress, IN ULONG Length);
+
+//
+// The queues, the lists and the buffers of the requests are flushed from the
+// data caches of the processor around every command: what the port driver
+// hands out as its uncached extension is cached memory on a board (a Pi 5 of
+// 2026-12-28: the drive was ready and its first command never completed,
+// neither side saw what the other had written; with the flushes the start
+// went through. An emulator has no caches to show it). In a virtual machine
+// the flushes cost little and change nothing.
+//
+
+#define NVME_FLUSH(Address, Length) HalFlushDcacheRange((PVOID)(Address), (ULONG)(Length))
+
+static ULONG NvmeFailStep;
+static ULONG NvmeFailCsts;
+static ULONG NvmeFailCc;
+static ULONG NvmeLastStatus;            // of the last admin command; 0xFFFFFFFF when none came
 
 #define NVME_FAIL(Step) \
     do { \
-        CHAR Text[128]; \
-        sprintf(Text, "\npixpnvme: start failed at step %d, CSTS %08lx CC %08lx\n", (Step), \
-                REG_READ(Extension, NVME_CSTS), REG_READ(Extension, NVME_CC)); \
-        NvmeShow(Text); \
+        NvmeFailStep = (Step); \
+        NvmeFailCsts = REG_READ(Extension, NVME_CSTS); \
+        NvmeFailCc = REG_READ(Extension, NVME_CC); \
+        DbgPrint("pixpnvme: start failed at step %d, CSTS %08lx CC %08lx\n", (Step), NvmeFailCsts, NvmeFailCc); \
         return FALSE; \
     } while (0)
+
+static VOID
+NvmeRecord(
+    IN const unsigned short *Name,
+    IN ULONG Value
+    )
+{
+    RtlWriteRegistryValue(1, L"pixpnvme", Name, 4, &Value, sizeof(ULONG));     // RTL_REGISTRY_SERVICES, REG_DWORD
+}
 
 #define NVME_REGISTER_LENGTH    0x2000
 
@@ -329,9 +348,14 @@ Return Value:
     Completion = (PNVME_COMPLETION)(Extension->Memory + MEMORY_ADMIN_CQ) + (Extension->AdminHead % ADMIN_ENTRIES);
     ScsiPortMoveMemory(&Queue[Extension->AdminTail], Command, sizeof(NVME_COMMAND));
     Extension->AdminTail = (Extension->AdminTail + 1) % ADMIN_ENTRIES;
+    NVME_FLUSH(Queue, ADMIN_ENTRIES * sizeof(NVME_COMMAND));
+    NVME_FLUSH(Extension->Memory + MEMORY_IDENTIFY, NVME_PAGE);
+
     NvmeDoorbell(Extension, 0, Extension->AdminTail);
 
     for (Count = 0; Count < NVME_ADMIN_TIMEOUT; Count += 1) {
+        NVME_FLUSH(Completion, sizeof(NVME_COMPLETION));
+
         Status = Completion->Status;
         if ((ULONG)(Status & 1) == Phase) {
             break;
@@ -340,8 +364,12 @@ Return Value:
     }
 
     if (Count == NVME_ADMIN_TIMEOUT) {
+        NvmeLastStatus = 0xFFFFFFFF;
         return FALSE;
     }
+
+    NvmeLastStatus = Status;
+    NVME_FLUSH(Extension->Memory + MEMORY_IDENTIFY, NVME_PAGE);
 
     if (Result != NULL) {
         *Result = Completion->Result;
@@ -523,6 +551,7 @@ Return Value:
 
     for (;;) {
         Completion = &Queue[Extension->IoHead % IO_ENTRIES];
+        NVME_FLUSH(Completion, sizeof(NVME_COMPLETION));
         Status = Completion->Status;
         if ((ULONG)(Status & 1) != ((Extension->IoHead / IO_ENTRIES + 1) & 1)) {
             break;
@@ -538,6 +567,16 @@ Return Value:
         if ((Id < NVME_COMMANDS) && ((Srb = Extension->Srb[Id]) != NULL)) {
             Extension->Srb[Id] = NULL;
             Extension->Outstanding -= 1;
+
+            //
+            // (what was read: out of the caches once more, since the
+            // processor may have brought lines of the buffer back in while
+            // the drive wrote it)
+            //
+
+            if (((Srb->SrbFlags & SRB_FLAGS_DATA_IN) != 0) && (Srb->DataBuffer != NULL) && (Srb->DataTransferLength != 0)) {
+                NVME_FLUSH(Srb->DataBuffer, Srb->DataTransferLength);
+            }
             if ((Status >> 1) == 0) {
                 Srb->SrbStatus = SRB_STATUS_SUCCESS;
                 Srb->ScsiStatus = SCSISTAT_GOOD;
@@ -702,6 +741,12 @@ Return Value:
 
     Extension->Srb[Id] = Srb;
     Extension->Outstanding += 1;
+    if (Opcode != NVM_FLUSH) {
+        NVME_FLUSH(Srb->DataBuffer, Blocks << Extension->BlockShift);
+        NVME_FLUSH(Extension->Memory + MEMORY_LISTS + Id * NVME_PAGE, NVME_PAGE);
+    }
+
+    NVME_FLUSH(Command, sizeof(NVME_COMMAND));
     Extension->IoTail = (Extension->IoTail + 1) % IO_ENTRIES;
     NvmeDoorbell(Extension, 2, Extension->IoTail);
 
@@ -1022,7 +1067,8 @@ Return Value:
 
     *Again = FALSE;
     if ((Range->RangeLength == 0) || Range->RangeInMemory == FALSE) {
-        { CHAR Text[160]; sprintf(Text, "\npixpnvme: no adapter (%d), range %08lx%08lx length %lx memory %d\n", 1, (ULONG)Range->RangeStart.HighPart, Range->RangeStart.LowPart, Range->RangeLength, (int)Range->RangeInMemory); NvmeShow(Text); }
+        NvmeRecord(L"StartStep", 100 + 1);
+        DbgPrint("pixpnvme: no adapter (%d), range %08lx%08lx length %lx memory %d\n", 1, (ULONG)Range->RangeStart.HighPart, Range->RangeStart.LowPart, Range->RangeLength, (int)Range->RangeInMemory);
         return SP_RETURN_NOT_FOUND;
     }
 
@@ -1033,7 +1079,8 @@ Return Value:
                                                  NVME_REGISTER_LENGTH,
                                                  FALSE);
     if (Extension->Registers == NULL) {
-        { CHAR Text[160]; sprintf(Text, "\npixpnvme: no adapter (%d), range %08lx%08lx length %lx memory %d\n", 2, (ULONG)Range->RangeStart.HighPart, Range->RangeStart.LowPart, Range->RangeLength, (int)Range->RangeInMemory); NvmeShow(Text); }
+        NvmeRecord(L"StartStep", 100 + 2);
+        DbgPrint("pixpnvme: no adapter (%d), range %08lx%08lx length %lx memory %d\n", 2, (ULONG)Range->RangeStart.HighPart, Range->RangeStart.LowPart, Range->RangeLength, (int)Range->RangeInMemory);
         return SP_RETURN_ERROR;
     }
 
@@ -1045,6 +1092,7 @@ Return Value:
     ConfigInfo->InitiatorBusId[0] = 7;
     ConfigInfo->ScatterGather = TRUE;
     ConfigInfo->Master = TRUE;
+    ConfigInfo->MapBuffers = TRUE;          // the buffers are flushed from the caches by their addresses
     ConfigInfo->Dma32BitAddresses = TRUE;
     ConfigInfo->CachesData = TRUE;
     ConfigInfo->TaggedQueuing = TRUE;
@@ -1056,18 +1104,57 @@ Return Value:
 
     Extension->Memory = ScsiPortGetUncachedExtension(Extension, ConfigInfo, MEMORY_SIZE);
     if (Extension->Memory == NULL) {
-        { CHAR Text[160]; sprintf(Text, "\npixpnvme: no adapter (%d), range %08lx%08lx length %lx memory %d\n", 3, (ULONG)Range->RangeStart.HighPart, Range->RangeStart.LowPart, Range->RangeLength, (int)Range->RangeInMemory); NvmeShow(Text); }
+        NvmeRecord(L"StartStep", 100 + 3);
+        DbgPrint("pixpnvme: no adapter (%d), range %08lx%08lx length %lx memory %d\n", 3, (ULONG)Range->RangeStart.HighPart, Range->RangeStart.LowPart, Range->RangeLength, (int)Range->RangeInMemory);
         return SP_RETURN_ERROR;
     }
 
     Physical = ScsiPortGetPhysicalAddress(Extension, NULL, Extension->Memory, &Length);
     if ((Length < MEMORY_SIZE) || ((Physical.LowPart & (NVME_PAGE - 1)) != 0)) {
-        { CHAR Text[160]; sprintf(Text, "\npixpnvme: no adapter (%d), range %08lx%08lx length %lx memory %d\n", 4, (ULONG)Range->RangeStart.HighPart, Range->RangeStart.LowPart, Range->RangeLength, (int)Range->RangeInMemory); NvmeShow(Text); }
+        NvmeRecord(L"StartStep", 100 + 4);
+        DbgPrint("pixpnvme: no adapter (%d), range %08lx%08lx length %lx memory %d\n", 4, (ULONG)Range->RangeStart.HighPart, Range->RangeStart.LowPart, Range->RangeLength, (int)Range->RangeInMemory);
         return SP_RETURN_ERROR;
     }
 
     Extension->MemoryLow = Physical.LowPart;
     Extension->MemoryHigh = (ULONG)Physical.HighPart;
+
+    //
+    // The start is tried here once, where its result can be written down
+    // (NvmeInitialize does it again with the interrupt of the adapter).
+    //
+
+    NvmeFailStep = 0;
+    NvmeFailCsts = 0;
+    NvmeFailCc = 0;
+    NvmeRecord(L"StartCap", REG_READ(Extension, NVME_CAP_HIGH - 4));
+    NvmeRecord(L"StartCapHigh", REG_READ(Extension, NVME_CAP_HIGH));
+    NvmeRecord(L"StartMemory", Extension->MemoryLow);
+    NvmeRecord(L"StartMemoryHigh", Extension->MemoryHigh);
+    NvmeRecord(L"StartCstsBefore", REG_READ(Extension, NVME_CSTS));
+    {
+        ULONG Config[16];
+
+        Config[1] = Config[4] = 0xEEEEEEEE;
+        ScsiPortGetBusData(Extension, PCIConfiguration, ConfigInfo->SystemIoBusNumber, ConfigInfo->SlotNumber,
+                           Config, sizeof(Config));
+        NvmeRecord(L"StartPciCommand", Config[1]);
+        NvmeRecord(L"StartPciBar0", Config[4]);
+        NvmeRecord(L"StartPciBus", ConfigInfo->SystemIoBusNumber);
+        NvmeRecord(L"StartPciSlot", ConfigInfo->SlotNumber);
+    }
+
+    NvmeRecord(L"StartStep", 99);
+    if (!NvmeStart(Extension) && NvmeFailStep == 0) {
+        NvmeFailStep = 9;
+    }
+
+    NvmeRecord(L"StartStep", NvmeFailStep);
+    NvmeRecord(L"StartAdminStatus", NvmeLastStatus);
+    NvmeRecord(L"StartCqWord", *(PULONG)(Extension->Memory + MEMORY_ADMIN_CQ + 12));
+    NvmeRecord(L"StartSqWord", *(PULONG)(Extension->Memory + MEMORY_ADMIN_SQ));
+    NvmeRecord(L"StartCsts", NvmeFailStep != 0 ? NvmeFailCsts : REG_READ(Extension, NVME_CSTS));
+    NvmeRecord(L"StartCc", NvmeFailStep != 0 ? NvmeFailCc : REG_READ(Extension, NVME_CC));
     return SP_RETURN_FOUND;
 }
 
