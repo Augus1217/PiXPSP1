@@ -5121,3 +5121,26 @@ Known and left: a component whose library is also published under public/interna
 cache (the published copy is keyed by its date, which each build changes): it costs its compile time in each
 pass, nothing else.
 
+
+## 2026-12-28: the Pi 5 on the user's board (NVMe, fan, sensors, screen size)
+
+- **NVMe on a real Pi 5.** The firmware read the drive and Windows had no disk (STOP 0x7B when Setup was
+  started from the drive). Read on the board over Remote Desktop: `pixpnvme` failed at its first admin
+  command. What the port driver hands out as the uncached extension is cached memory on a board, so the
+  drive and the driver never saw each other's writes. `pixpnvme` now flushes its queues, lists and the
+  requests' buffers from the data caches around every command, and writes where a start failed into
+  `Services\pixpnvme` (StartStep and the registers). ARM64 card 73.
+- **Fan and the RP1's temperature.** The HAL gave the fan pin to the PWM with the pad and overrides the
+  firmware left; it now sets them as Linux's pinctrl-rp1 does, runs the fan full for the first two
+  seconds, and switches on the clock of the RP1's converter (the Sensors program read nothing there).
+- **Firmware log.** `fw_log=1` of config.txt writes what the firmware printed up to its menu into
+  `FWLOG.TXT` on the card (written in place; cards have the file). The menu of a Pi 5 shows what is on
+  the PCI Express connector and what the NVMe drive answered.
+- **Known: the screen size of a Pi 5.** The Pi offers 1920x1080 and grants a smaller size without
+  rescaling (pitch and size stay those of the 1920x1080 buffer); the firmware falls back to the Pi's
+  size, and Display Properties has that one size. Needs the BCM2712's scaler programmed by the port:
+  `clanker/docs/pi5-scaler-handover.md` has the measurements and a plan. Also seen and not looked into:
+  the processor clock reads 1500 MHz there.
+- **Cards.** 1 GB of free space on the FAT volume of every card (Windows warned of a full C:); the menu
+  waits 10 seconds; PiXP Disk Management and PiXP Hardware Sensors are entered in the Start menu by setup.
+- **Not tested:** USB network adapters and USB tethering (Remote NDIS).
