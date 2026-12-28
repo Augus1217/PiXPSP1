@@ -367,6 +367,7 @@ aps80522.ppd	source	gap:printer data: description data of the CD's inbox printer
 aptolld1.ppd	source	gap:printer data: description data of the CD's inbox printers (ntprint.inf); no inbox printers are shipped yet (GAPS.md)	gap:printer data: description data of the CD's inbox printers (ntprint.inf); no inbox printers are shipped yet (GAPS.md)	
 aptollw1.ppd	source	gap:printer data: description data of the CD's inbox printers (ntprint.inf); no inbox printers are shipped yet (GAPS.md)	gap:printer data: description data of the CD's inbox printers (ntprint.inf); no inbox printers are shipped yet (GAPS.md)	
 arcfw.bin	card:/	card	-	the firmware, loaders and device tree of the 32-bit card
+arcfw.elf	card:/	card	-	the firmware of the 32-bit card as an ELF file, for QEMU (-kernel)
 arcfw64.bin	card:/	-	card	the firmware, loaders and device trees of the ARM64 card
 arial.ttf	Fonts	cd	cd	
 arialbd.ttf	Fonts	cd	cd	

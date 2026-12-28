@@ -72,6 +72,19 @@ Grow a copy of the ARM64 image to 16 GB or more (`truncate -s 16G`), convert it 
 disk format (`qemu-img convert -O vmdk` for VMware Fusion, `-O qcow2` for QEMU/UTM), attach it as an
 NVMe disk on a UEFI ARM64 machine, and start. Setup runs as on a Pi.
 
+### The 32-bit card in QEMU
+
+QEMU's Pi machines do not run the Pi's own start-up from the card, so the firmware is given to QEMU
+directly. The card has it for this purpose as `arcfw.elf`. Copy that file off the card's first partition,
+grow a copy of the image to a power of two (`truncate -s 4G`), and run a QEMU built with the patches in
+[`build/qemu`](build/qemu):
+
+```
+qemu-system-aarch64 -M raspi3b -cpu cortex-a53,aarch64=off -m 1G \
+    -kernel arcfw.elf -drive if=sd,format=raw,file=card.img \
+    -device usb-kbd -device usb-tablet -serial stdio
+```
+
 ## Good to know
 
 - **Screen size.** `framebuffer_width` and `framebuffer_height` in `config.txt` set the size for the

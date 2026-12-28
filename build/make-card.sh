@@ -141,6 +141,9 @@ F=$R/sdcard/firmware
 for f in $PIFILES; do mkdir -p "$T/$(dirname "$f")"; cp "$F/$f" "$T/$f" || die "sdcard/firmware/$f not copied"; done
 for f in $PIOPTIONAL; do if [ -f "$F/$f" ]; then cp "$F/$f" "$T/$f"; else note "no sdcard/firmware/$f (not on the card)"; fi; done
 cp "$ARCFW" "$T/" || exit 1
+# (the same firmware as an ELF file, where the build makes one: what QEMU takes with -kernel, since its Pi
+# machines do not run the Pi's own start from the card)
+[ ! -f "${ARCFW%.bin}.elf" ] || cp "${ARCFW%.bin}.elf" "$T/" || exit 1
 # (FWLOG.TXT: the file fw_log=1 of config.txt has the firmware write its start-up lines into, in place)
 head -c 32768 /dev/zero | tr '\0' ' ' > "$T/fwlog.txt"
 case $P in
