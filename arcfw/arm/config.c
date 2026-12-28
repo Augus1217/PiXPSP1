@@ -1709,6 +1709,79 @@ static BOOLEAN FwSdTrace = FALSE;
 static UCHAR FwSdMode = 0;                  // sd_mode of config.txt: 1 dma, 2 pio, 3 fast
 static BOOLEAN FwUsbRndis = FALSE;          // usb_net=rndis of config.txt
 static BOOLEAN FwUsbTrace = FALSE;          // usb_trace=1 of config.txt
+static BOOLEAN FwLogWanted = FALSE;         // fw_log=1 of config.txt
+
+//
+// fw_log=1 of config.txt: what the firmware printed up to its menu is written
+// into the file FWLOG.TXT of the card, which a card has ready (32768 bytes of
+// blanks): written in place, to the length the file has, so that nothing of
+// the volume changes but the file's own clusters. For a board without a
+// serial line, whose start-up lines are gone before they can be read.
+//
+
+#define FW_LOG_SIZE             32768
+#define FW_LOG_PATH             "scsi(0)disk(0)rdisk(0)partition(1)\\FWLOG.TXT"
+
+static CHAR FwLogBuffer[FW_LOG_SIZE];
+static CHAR FwLogScratch[512];
+static ULONG FwLogLength;
+
+VOID
+FwLogAppend (
+    IN PCHAR Text,
+    IN ULONG Length
+    )
+{
+    while (Length != 0 && FwLogLength < FW_LOG_SIZE - 2) {
+        FwLogBuffer[FwLogLength++] = ((UCHAR)*Text == 0x9B) ? '^' : *Text;
+        Text += 1;
+        Length -= 1;
+    }
+}
+
+VOID
+FwLogSave (
+    VOID
+    )
+{
+    static BOOLEAN Saved = FALSE;
+    ULONG FileId, Count, Size = 0, Index;
+
+    FwCrashDumpRequested();
+    if (Saved || !FwLogWanted) {
+        return;
+    }
+
+    Saved = TRUE;
+    if (FwOpen(FW_LOG_PATH, ArcOpenReadOnly, &FileId) != ESUCCESS) {
+        FwPrint("fw_log: no FWLOG.TXT on the card\r\n");
+        return;
+    }
+
+    while (Size < FW_LOG_SIZE &&
+           FwRead(FileId, FwLogScratch, sizeof(FwLogScratch), &Count) == ESUCCESS && Count != 0) {
+        Size += Count;
+    }
+
+    FwClose(FileId);
+    if (Size > FW_LOG_SIZE) {
+        Size = FW_LOG_SIZE;
+    }
+
+    if (Size < 512 || FwOpen(FW_LOG_PATH, ArcOpenReadWrite, &FileId) != ESUCCESS) {
+        FwPrint("fw_log: FWLOG.TXT cannot be written (%lu bytes)\r\n", Size);
+        return;
+    }
+
+    for (Index = FwLogLength; Index < FW_LOG_SIZE; Index += 1) {
+        FwLogBuffer[Index] = ' ';
+    }
+
+    FwLogBuffer[Size - 2] = '\r';
+    FwLogBuffer[Size - 1] = '\n';
+    FwWrite(FileId, FwLogBuffer, Size, &Count);
+    FwClose(FileId);
+}
 static BOOLEAN FwGrowVolume = FALSE;
 static BOOLEAN FwCopyToNvme = FALSE;
 static BOOLEAN FwProbeV3d = FALSE;
@@ -1807,6 +1880,8 @@ FwCrashDumpRequested (
             FwSdTrace = (BOOLEAN)(*Value == '1');
         } else if ((Value = FwConfigValue(Line, "usb_trace")) != NULL) {
             FwUsbTrace = (BOOLEAN)(*Value == '1');
+        } else if ((Value = FwConfigValue(Line, "fw_log")) != NULL) {
+            FwLogWanted = (BOOLEAN)(*Value == '1');
         } else if ((Value = FwConfigValue(Line, "usb_net")) != NULL) {
             FwUsbRndis = (BOOLEAN)(*Value == 'r' || *Value == 'R');
         } else if ((Value = FwConfigValue(Line, "sd_mode")) != NULL) {

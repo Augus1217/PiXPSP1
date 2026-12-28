@@ -1499,6 +1499,7 @@ comuid.dll	source	gap:no source: nothing in XP's or Server 2003's tree builds it
 conf.adm	inf	cd	cd	
 conf1.chm	Help	cd	cd	
 config.txt	card:/	card	card	
+fwlog.txt	card:/	card	card	
 confmsp.dll	system32	comp:net/tapi/skywalker/ipconf/msp	comp:net/tapi/skywalker/ipconf/msp	
 conime.exe	system32	comp:windows/core/ntcon/conime/daytona	comp:windows/core/ntcon/conime/daytona	
 connect.cnt	source	cd	cd	

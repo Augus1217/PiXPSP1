@@ -217,6 +217,17 @@
 +
 +        FwSetPosition(NumberOfMenuChoices + 13, 0);
 +        UsbPrintDevices();
++
++        //
++        // (fw_log=1 of config.txt: what was printed so far goes into
++        // FWLOG.TXT of the card, config.c)
++        //
++
++        {
++            extern VOID FwLogSave(VOID);
++
++            FwLogSave();
++        }
 =1 306 10
 +
 +                //

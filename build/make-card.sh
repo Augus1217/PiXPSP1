@@ -141,6 +141,8 @@ F=$R/sdcard/firmware
 for f in $PIFILES; do mkdir -p "$T/$(dirname "$f")"; cp "$F/$f" "$T/$f" || die "sdcard/firmware/$f not copied"; done
 for f in $PIOPTIONAL; do if [ -f "$F/$f" ]; then cp "$F/$f" "$T/$f"; else note "no sdcard/firmware/$f (not on the card)"; fi; done
 cp "$ARCFW" "$T/" || exit 1
+# (FWLOG.TXT: the file fw_log=1 of config.txt has the firmware write its start-up lines into, in place)
+head -c 32768 /dev/zero | tr '\0' ' ' > "$T/fwlog.txt"
 case $P in
 # (config.txt: one template for both cards, sdcard/config.txt; a line of one card alone begins @32: or @64:)
 arm)   sed -e '/^@64:/d' -e 's/^@32://' "$R/sdcard/config.txt" > "$T/config.txt" ;;

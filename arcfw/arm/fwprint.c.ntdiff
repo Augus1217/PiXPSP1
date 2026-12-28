@@ -15,7 +15,13 @@
 +    OUT PULONG Count
 +    );
 +
-=1 39 30
+=1 39 20
++    {
++        extern VOID FwLogAppend(PCHAR Text, ULONG Length);
++
++        FwLogAppend((PCHAR)Buffer, Length);     // (fw_log of config.txt: config.c)
++    }
+=1 59 10
 +                    SerialBootWrite(ASCII_ESC, SERIAL_PORT0_BASE);
 +                    SerialBootWrite('[', SERIAL_PORT0_BASE);
 +                } else {

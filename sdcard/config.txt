@@ -99,6 +99,8 @@ boot_countdown=10
 # 1 writes a log: C:\WLAN.LOG (Wi-Fi), C:\SOUND.LOG (sound).
 debug_wifi=0
 debug_sound=0
+# 1 writes what the firmware printed while starting into FWLOG.TXT on this card.
+#fw_log=1
 # 1 traces the SD card driver, or the first requests to a USB device, on screen and serial port.
 #sd_trace=1
 #usb_trace=1
