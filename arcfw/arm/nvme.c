@@ -33,12 +33,34 @@ Abstract:
 
 --*/
 
+#include <stdarg.h>
+#include <stdio.h>
 #include "fwp.h"
 
 #ifdef _ARM64_
 
 extern ULONG FwPcieNvmeRegisters;     // pcie.c: the controller's registers on the bus; the bus is at 1B_00000000
 #define NVME_REGISTERS          (0x1B00000000ui64 + FwPcieNvmeRegisters)
+
+//
+// What the drive answered is kept as well as printed, for the boot menu.
+//
+
+CHAR FwNvmeNote[128];
+
+static VOID
+NvmeNote (
+    IN PCHAR Format,
+    ...
+    )
+{
+    va_list Arguments;
+
+    va_start(Arguments, Format);
+    vsprintf(FwNvmeNote, Format, Arguments);
+    va_end(Arguments);
+    FwPrint("%s\r\n", FwNvmeNote);
+}
 #define NVME_REG(Offset)        (*(volatile ULONG *)(NVME_REGISTERS + (Offset)))
 
 #define NVME_CAP_LOW            0x00
@@ -178,7 +200,7 @@ Routine Description:
     Start = FwGetMicroseconds();
     while ((Entry->Status & 1) != (((NvmeHead[Queue] / QUEUE_ENTRIES) & 1) ^ 1)) {
         if (FwGetMicroseconds() - Start >= NVME_TIMEOUT) {
-            FwPrint("NVMe: command %02lx timed out\r\n", Command->Opcode & 0xFF);
+            NvmeNote("NVMe: command %02lx timed out", Command->Opcode & 0xFF);
             return FALSE;
         }
     }
@@ -187,7 +209,7 @@ Routine Description:
     NvmeHead[Queue] = (USHORT)((NvmeHead[Queue] + 1) % (2 * QUEUE_ENTRIES));
     NVME_REG(NVME_DOORBELLS + (2 * Queue + 1) * NvmeDoorbellStride) = NvmeHead[Queue] % QUEUE_ENTRIES;
     if (Status != 0) {
-        FwPrint("NVMe: command %02lx status %04x\r\n", Command->Opcode & 0xFF, Status);
+        NvmeNote("NVMe: command %02lx status %04x", Command->Opcode & 0xFF, Status);
         return FALSE;
     }
 
@@ -227,7 +249,7 @@ Return Value:
 
     NVME_REG(NVME_CC) = NVME_REG(NVME_CC) & ~CC_ENABLE;
     if (!NvmeWait(0)) {
-        FwPrint("NVMe: the controller does not stop (%08lx)\r\n", NVME_REG(NVME_CSTS));
+        NvmeNote("NVMe: the controller does not stop (%08lx)", NVME_REG(NVME_CSTS));
         return FALSE;
     }
 
@@ -241,7 +263,7 @@ Return Value:
     NvmeHead[0] = NvmeHead[1] = 0;
     NVME_REG(NVME_CC) = CC_IOSQES_64 | CC_IOCQES_16 | CC_ENABLE;
     if (!NvmeWait(CSTS_READY)) {
-        FwPrint("NVMe: the controller does not start (%08lx)\r\n", NVME_REG(NVME_CSTS));
+        NvmeNote("NVMe: the controller does not start (%08lx)", NVME_REG(NVME_CSTS));
         return FALSE;
     }
 
@@ -266,7 +288,7 @@ Return Value:
     Format = Identify[26] & 0xF;
     NvmeSectorShift = Identify[128 + 4 * Format + 2];
     if (Blocks == 0 || (NvmeSectorShift != 9 && NvmeSectorShift != 12)) {
-        FwPrint("NVMe: namespace 1 has %lu blocks of 2^%lu bytes: not used\r\n", (ULONG)Blocks, NvmeSectorShift);
+        NvmeNote("NVMe: namespace 1 has %lu blocks of 2^%lu bytes: not used", (ULONG)Blocks, NvmeSectorShift);
         return FALSE;
     }
 
@@ -304,7 +326,7 @@ Return Value:
     }
 
     NvmeReady = TRUE;
-    FwPrint("NVMe: drive of %lu MB on the PCI Express connector\r\n", NvmeSectors / 2048);
+    NvmeNote("NVMe: drive of %lu MB on the PCI Express connector", NvmeSectors / 2048);
     return TRUE;
 }
 

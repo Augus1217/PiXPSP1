@@ -29,6 +29,8 @@ Abstract:
 
 --*/
 
+#include <stdarg.h>
+#include <stdio.h>
 #include "fwp.h"
 
 #ifdef _ARM64_
@@ -602,6 +604,28 @@ PcieInitializeRp1(VOID)
 #define PCIE1_INTA_VECTOR       219             // the HAL's places for the pins A to D of the link, GIC interrupts 251-254: 219-222 (halp.h, HAL_PI5_PCIE1_SLOT)
 #define CLASS_NVME              0x00010802
 
+
+//
+// What was found, or why nothing was, is kept as well as printed: the boot
+// menu shows it (the lines of the start are gone before they can be read).
+//
+
+CHAR FwPcieNote[128];
+
+static VOID
+PcieNote (
+    IN PCHAR Format,
+    ...
+    )
+{
+    va_list Arguments;
+
+    va_start(Arguments, Format);
+    vsprintf(FwPcieNote, Format, Arguments);
+    va_end(Arguments);
+    FwPrint("%s\r\n", FwPcieNote);
+}
+
 BOOLEAN FwPcieExternalPresent;
 ULONG FwPcieExternalClass;
 
@@ -700,7 +724,7 @@ Arguments:
                 //
 
                 if (PcieNextBus >= 31) {
-                    FwPrint("PCIe1: bridge %lu.%lu.%lu left alone, too many buses\r\n", Bus, Device, Function);
+                    PcieNote("PCIe1: bridge %lu.%lu.%lu left alone, too many buses", Bus, Device, Function);
                     continue;
                 }
 
@@ -735,7 +759,7 @@ Arguments:
                 PcieFunctionWrite(Bus, Device, Function, PCI_COMMAND,
                                   (PcieFunctionRead(Bus, Device, Function, PCI_COMMAND) & ~0x400) |
                                   COMMAND_MEMORY | COMMAND_MASTER);
-                FwPrint("PCIe1: %lu.%lu.%lu %04lx:%04lx bridge to bus %lu-%lu, window %08lx-%08lx\r\n", Bus, Device,
+                PcieNote("PCIe1: %lu.%lu.%lu %04lx:%04lx bridge to bus %lu-%lu, window %08lx-%08lx", Bus, Device,
                         Function, Id & 0xFFFF, Id >> 16, Secondary, PcieNextBus, Base, PcieNextMemory);
                 continue;
             }
@@ -763,7 +787,7 @@ Arguments:
 
                 Base = (PcieNextMemory + Size - 1) & ~(Size - 1);
                 if (Base < PcieNextMemory || Base >= PCIE1_OUTBOUND_END || Size > PCIE1_OUTBOUND_END - Base) {
-                    FwPrint("PCIe1: %lu.%lu.%lu range %lu of %lu KB has no room in the window\r\n", Bus, Device,
+                    PcieNote("PCIe1: %lu.%lu.%lu range %lu of %lu KB has no room in the window", Bus, Device,
                             Function, Index, Size / 1024);
                 } else {
                     PcieFunctionWrite(Bus, Device, Function, PCI_BAR0 + 4 * Index, Base);
@@ -791,7 +815,7 @@ Arguments:
             PcieFunctionWrite(Bus, Device, Function, PCI_COMMAND,
                               (PcieFunctionRead(Bus, Device, Function, PCI_COMMAND) & ~0x400) |
                               COMMAND_MEMORY | COMMAND_MASTER);
-            FwPrint("PCIe1: %lu.%lu.%lu %04lx:%04lx class %06lx%s, interrupt %lu\r\n", Bus, Device, Function,
+            PcieNote("PCIe1: %lu.%lu.%lu %04lx:%04lx class %06lx%s, interrupt %lu", Bus, Device, Function,
                     Id & 0xFFFF, Id >> 16, Class, Class == CLASS_NVME ? " (NVMe)" : "",
                     (Pin <= 3) ? (ULONG)(PCIE1_INTA_VECTOR + Pin) : 0);
         }
@@ -815,7 +839,7 @@ PcieInitializeExternal(VOID)
 
     PcieExternal = FW_PI5_PCIE1;
     if (!FwProbeRead(PCIE_BASE + MISC_PCIE_STATUS, &Value)) {
-        FwPrint("PCIe1: no root complex\r\n");
+        PcieNote("PCIe1: no root complex");
         goto Done;
     }
 
@@ -827,7 +851,7 @@ PcieInitializeExternal(VOID)
     for (Index = 0; Index < sizeof(Pll) / sizeof(Pll[0]); Index++) {
         Value = Pll[Index][1];
         if (!PcieMdio(MDIO_WRITE, Pll[Index][0], &Value)) {
-            FwPrint("PCIe1: PHY timeout %lu\r\n", Index);
+            PcieNote("PCIe1: PHY timeout %lu", Index);
             goto Done;
         }
     }
@@ -870,7 +894,7 @@ PcieInitializeExternal(VOID)
     Start = FwGetMicroseconds();
     while ((PCIE(MISC_PCIE_STATUS) & PCIE2_STATUS) != PCIE2_STATUS) {
         if (FwGetMicroseconds() - Start >= 200000) {
-            FwPrint("PCIe1: nothing on the connector (%08lx)\r\n", PCIE(MISC_PCIE_STATUS));
+            PcieNote("PCIe1: nothing on the connector (%08lx)", PCIE(MISC_PCIE_STATUS));
             goto Done;
         }
         FwStallExecution(5000);
@@ -885,7 +909,7 @@ PcieInitializeExternal(VOID)
     Id = PcieConfigRead(1, PCI_ID);
     Class = PcieConfigRead(1, PCI_CLASS) >> 8;
     if (Id == 0xFFFFFFFF || Id == 0) {
-        FwPrint("PCIe1: the link is up and no device answers\r\n");
+        PcieNote("PCIe1: the link is up and no device answers");
         goto Done;
     }
 
@@ -908,9 +932,9 @@ PcieInitializeExternal(VOID)
     FwPcieExternalPresent = (BOOLEAN)(PcieExternalFunctions != 0);
     FwPcieExternalClass = Class;
     Found = FwPcieExternalPresent;
-    FwPrint("PCIe1: %lu function%s on %lu bus%s, %lu KB of the window used\r\n", PcieExternalFunctions,
-            PcieExternalFunctions == 1 ? "" : "s", PcieNextBus, PcieNextBus == 1 ? "" : "es",
-            (PcieNextMemory - PCIE1_OUTBOUND_BUS) / 1024);
+    PcieNote("PCIe1: %lu function%s on %lu bus%s, first %04lx:%04lx class %06lx, NVMe registers %08lx",
+             PcieExternalFunctions, PcieExternalFunctions == 1 ? "" : "s", PcieNextBus, PcieNextBus == 1 ? "" : "es",
+             Id & 0xFFFF, Id >> 16, Class, FwPcieNvmeRegisters);
 
 Done:
     PcieExternal = 0;

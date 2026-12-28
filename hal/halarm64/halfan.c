@@ -36,11 +36,14 @@ Abstract:
 #define RP1_PWM1                0x09C000
 #define RP1_IO_BANK2            0x0D8000
 #define RP1_RIO2                0x0E8000
+#define RP1_PADS_BANK2          0x0F8000
 #define RP1_BLOCK_SIZE          0x4000
 
 #define CLK_PWM1_CTRL           0x84
 #define CLK_PWM1_DIV_INT        0x88
 #define CLK_PWM1_DIV_FRAC       0x8C
+#define CLK_ADC_CTRL            0x144           // its parent 0 is the crystal
+#define CLK_ADC_DIV_INT         0x148
 #define CLK_CTRL_ENABLE         0x00000800
 #define CLK_CTRL_AUXSRC_XOSC    (2 << 5)
 
@@ -56,7 +59,12 @@ Abstract:
 
 #define FAN_PIN                 11              // GPIO 45 in bank 2
 #define FAN_CONTROL             (FAN_PIN * 8 + 4)
+#define FAN_PAD                 (4 + FAN_PIN * 4)
+#define PAD_INPUT_ENABLE        0x40
+#define PAD_OUTPUT_DISABLE      0x80
 #define FUNCSEL_MASK            0x1F
+#define CTRL_OUTOVER_MASK       0x00003000      // 0: the output is the function's
+#define CTRL_OEOVER_MASK        0x0000C000      // 0: so is its enable
 #define FUNCSEL_PWM1            0
 #define FUNCSEL_RIO             5
 #define RIO_OUT                 0x0
@@ -91,6 +99,7 @@ static PUCHAR HalpFanClocks;
 static PUCHAR HalpFanPwm;
 static PUCHAR HalpFanBank;
 static PUCHAR HalpFanRio;
+static PUCHAR HalpFanPads;
 static PUCHAR HalpFanTemperature;
 static KTIMER HalpFanTimer;
 static KDPC HalpFanDpc;
@@ -105,8 +114,20 @@ HalpFanSet (
     IN ULONG State
     )
 {
-    ULONG Control = FAN_READ(HalpFanBank, FAN_CONTROL) & ~FUNCSEL_MASK;
+    ULONG Control = FAN_READ(HalpFanBank, FAN_CONTROL) & ~(FUNCSEL_MASK | CTRL_OUTOVER_MASK | CTRL_OEOVER_MASK);
     ULONG Level;
+
+    //
+    // The pad of the pin drives: its output is disabled until someone says
+    // otherwise, and the pin's overrides are left to the function, as Linux's
+    // pinctrl-rp1 does with every function it sets (rp1_set_fsel). Without
+    // this neither the PWM nor the pin reached the fan (a Pi 5 of 2026-12-25
+    // and 2026-12-28: the fan never turned and the board stopped after a few
+    // minutes).
+    //
+
+    FAN_WRITE(HalpFanPads, RIO_CLEAR + FAN_PAD, PAD_OUTPUT_DISABLE);
+    FAN_WRITE(HalpFanPads, RIO_SET + FAN_PAD, PAD_INPUT_ENABLE);
 
     if (State > FAN_TRIPS) {
 
@@ -226,9 +247,11 @@ Routine Description:
     HalpFanBank = MmMapIoSpace(Address, RP1_BLOCK_SIZE, MmNonCached);
     Address.QuadPart = PI5_RP1 + RP1_RIO2;
     HalpFanRio = MmMapIoSpace(Address, RP1_BLOCK_SIZE, MmNonCached);
+    Address.QuadPart = PI5_RP1 + RP1_PADS_BANK2;
+    HalpFanPads = MmMapIoSpace(Address, RP1_BLOCK_SIZE, MmNonCached);
     Address.QuadPart = PI5_AVS_TEMPERATURE;
     HalpFanTemperature = MmMapIoSpace(Address, sizeof(ULONG), MmNonCached);
-    if ((HalpFanClocks == NULL) || (HalpFanPwm == NULL) || (HalpFanBank == NULL) || (HalpFanRio == NULL) ||
+    if ((HalpFanClocks == NULL) || (HalpFanPwm == NULL) || (HalpFanBank == NULL) || (HalpFanRio == NULL) || (HalpFanPads == NULL) ||
         (HalpFanTemperature == NULL)) {
         HalpSerialOutput("Pi 5 HAL: fan control not started, the fan stays on\n");
         return;
@@ -244,7 +267,24 @@ Routine Description:
     FAN_WRITE(HalpFanClocks, CLK_PWM1_CTRL, CLK_CTRL_AUXSRC_XOSC);
     FAN_WRITE(HalpFanClocks, CLK_PWM1_CTRL, CLK_CTRL_AUXSRC_XOSC | CLK_CTRL_ENABLE);
 
-    HalpFanState = FAN_TRIPS + 1;
+    //
+    // The clock of the RP1's converter as well (50 MHz of the crystal, as
+    // Linux's rp1-adc has it before it touches the block): the temperature
+    // of the RP1 that pixptherm reads is a conversion, and without the clock
+    // none ends (a Pi 5 of 2026-12-28: "No reading", and the system barely
+    // answered while the Sensors program asked).
+    //
+
+    FAN_WRITE(HalpFanClocks, CLK_ADC_DIV_INT, 1);
+    FAN_WRITE(HalpFanClocks, CLK_ADC_CTRL, 0);
+    FAN_WRITE(HalpFanClocks, CLK_ADC_CTRL, CLK_CTRL_ENABLE);
+
+    //
+    // Full on until the first look two seconds from now: a fan that turns
+    // at the start of Windows shows that the pin reaches it.
+    //
+
+    HalpFanSet(FAN_TRIPS + 1);
     KeInitializeDpc(&HalpFanDpc, HalpFanDeferred, NULL);
     KeInitializeTimerEx(&HalpFanTimer, NotificationTimer);
     Due.QuadPart = -10000 * (LONGLONG)FAN_INTERVAL_MS;

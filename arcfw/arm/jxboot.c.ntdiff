@@ -199,6 +199,22 @@
 +            } else {
 +                FwPrint(" V3D: not probed (%lu: 1 the firmware refused, 3 the domain is not on)", V3dStatus);
 =1 254 3
++#ifdef _ARM64_
++
++        //
++        // A Raspberry Pi 5: what is on the PCI Express connector and what the
++        // NVMe drive answered (pcie.c, nvme.c), where it can be read.
++        //
++
++        if (FwBcm2712) {
++            extern CHAR FwPcieNote[], FwNvmeNote[];
++
++            FwSetPosition(NumberOfMenuChoices + 9, 0);
++            FwPrint(" %s", FwPcieNote[0] != 0 ? FwPcieNote : "PCIe1: not looked at");
++            FwSetPosition(NumberOfMenuChoices + 10, 0);
++            FwPrint(" %s", FwNvmeNote[0] != 0 ? FwNvmeNote : "NVMe: no drive was asked");
+=2 363 3
++
 +        FwSetPosition(NumberOfMenuChoices + 13, 0);
 +        UsbPrintDevices();
 =1 306 10
