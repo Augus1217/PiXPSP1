@@ -5,8 +5,11 @@
 # that gets no entry (a helper or a command-line tool of another entry). ICON: a file of apps/icons for the
 # entry of a program that carries no icon (the card script puts it beside the program; ARGUMENTS may be empty). A program that has no line here gets
 # an entry by its file name in "PiNT Apps", "PiNT Games", "PiXP Apps" or "PiXP Games", as before 2026-12-26.
-# (PiXP Disk Management and PiXP Hardware Sensors make their own entries in PiXP Apps: pixpdisk /shortcut,
-# pixptemp /shortcut.)
+# (PiXP Disk Management and PiXP Hardware Sensors also make their own entries, pixpdisk /shortcut and
+# pixptemp /shortcut at the first logon of an administrator; the lines here make the same entries at setup,
+# so that they are there whoever logs on first.)
+system:pixpdisk.exe	PiXP Apps	PiXP Disk Management
+system:pixptemp.exe	PiXP Apps	PiXP Hardware Sensors
 system:pibginfo.exe	PiXP Apps	PiBGInfo
 system:pibginfo.exe	PiXP Apps	PiBGInfo Settings	/config
 nt4apps/apps/wincdemu/vmnt.exe	PiXP Apps\WinCDEmu	WinCDEmu Settings	/settings
