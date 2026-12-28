@@ -84,10 +84,36 @@ Environment:
 //
 
 ULONG __cdecl DbgPrint(PCHAR Format, ...);
+int __cdecl sprintf(char *Buffer, const char *Format, ...);
+__declspec(dllimport) VOID HalDisplayString(PUCHAR String);
+
+//
+// The same on the screen, and ten seconds to read it: a board has no serial
+// line connected as a rule, and what follows a drive that did not start is
+// a stop that tells nothing (a Pi 5 of 2026-12-28: STOP 0x7B when Setup was
+// started from the drive, which the firmware had read without trouble).
+//
+
+static VOID
+NvmeShow(
+    IN PCHAR Text
+    )
+{
+    ULONG Second;
+
+    DbgPrint("%s", Text);
+    HalDisplayString((PUCHAR)Text);
+    for (Second = 0; Second < 10; Second += 1) {
+        ScsiPortStallExecution(1000000);
+    }
+}
+
 #define NVME_FAIL(Step) \
     do { \
-        DbgPrint("pixpnvme: start failed at step %d, CSTS %08lx CC %08lx\n", (Step), \
-                 REG_READ(Extension, NVME_CSTS), REG_READ(Extension, NVME_CC)); \
+        CHAR Text[128]; \
+        sprintf(Text, "\npixpnvme: start failed at step %d, CSTS %08lx CC %08lx\n", (Step), \
+                REG_READ(Extension, NVME_CSTS), REG_READ(Extension, NVME_CC)); \
+        NvmeShow(Text); \
         return FALSE; \
     } while (0)
 
@@ -457,7 +483,7 @@ Return Value:
     Command.Prp1Low = Extension->MemoryLow + MEMORY_IO_SQ;
     Command.Cdw11 = (1 << 16) | 1;
     if (!NvmeAdmin(Extension, &Command, NULL)) {
-        return FALSE;
+        NVME_FAIL(8);
     }
 
     REG_WRITE(Extension, NVME_INTMC, 0xFFFFFFFF);
@@ -996,7 +1022,7 @@ Return Value:
 
     *Again = FALSE;
     if ((Range->RangeLength == 0) || Range->RangeInMemory == FALSE) {
-        DbgPrint("pixpnvme: no adapter (%d), range %08lx%08lx length %lx memory %d\n", 1, (ULONG)Range->RangeStart.HighPart, Range->RangeStart.LowPart, Range->RangeLength, (int)Range->RangeInMemory);
+        { CHAR Text[160]; sprintf(Text, "\npixpnvme: no adapter (%d), range %08lx%08lx length %lx memory %d\n", 1, (ULONG)Range->RangeStart.HighPart, Range->RangeStart.LowPart, Range->RangeLength, (int)Range->RangeInMemory); NvmeShow(Text); }
         return SP_RETURN_NOT_FOUND;
     }
 
@@ -1007,7 +1033,7 @@ Return Value:
                                                  NVME_REGISTER_LENGTH,
                                                  FALSE);
     if (Extension->Registers == NULL) {
-        DbgPrint("pixpnvme: no adapter (%d), range %08lx%08lx length %lx memory %d\n", 2, (ULONG)Range->RangeStart.HighPart, Range->RangeStart.LowPart, Range->RangeLength, (int)Range->RangeInMemory);
+        { CHAR Text[160]; sprintf(Text, "\npixpnvme: no adapter (%d), range %08lx%08lx length %lx memory %d\n", 2, (ULONG)Range->RangeStart.HighPart, Range->RangeStart.LowPart, Range->RangeLength, (int)Range->RangeInMemory); NvmeShow(Text); }
         return SP_RETURN_ERROR;
     }
 
@@ -1030,13 +1056,13 @@ Return Value:
 
     Extension->Memory = ScsiPortGetUncachedExtension(Extension, ConfigInfo, MEMORY_SIZE);
     if (Extension->Memory == NULL) {
-        DbgPrint("pixpnvme: no adapter (%d), range %08lx%08lx length %lx memory %d\n", 3, (ULONG)Range->RangeStart.HighPart, Range->RangeStart.LowPart, Range->RangeLength, (int)Range->RangeInMemory);
+        { CHAR Text[160]; sprintf(Text, "\npixpnvme: no adapter (%d), range %08lx%08lx length %lx memory %d\n", 3, (ULONG)Range->RangeStart.HighPart, Range->RangeStart.LowPart, Range->RangeLength, (int)Range->RangeInMemory); NvmeShow(Text); }
         return SP_RETURN_ERROR;
     }
 
     Physical = ScsiPortGetPhysicalAddress(Extension, NULL, Extension->Memory, &Length);
     if ((Length < MEMORY_SIZE) || ((Physical.LowPart & (NVME_PAGE - 1)) != 0)) {
-        DbgPrint("pixpnvme: no adapter (%d), range %08lx%08lx length %lx memory %d\n", 4, (ULONG)Range->RangeStart.HighPart, Range->RangeStart.LowPart, Range->RangeLength, (int)Range->RangeInMemory);
+        { CHAR Text[160]; sprintf(Text, "\npixpnvme: no adapter (%d), range %08lx%08lx length %lx memory %d\n", 4, (ULONG)Range->RangeStart.HighPart, Range->RangeStart.LowPart, Range->RangeLength, (int)Range->RangeInMemory); NvmeShow(Text); }
         return SP_RETURN_ERROR;
     }
 
