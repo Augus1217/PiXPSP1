@@ -22,19 +22,27 @@ firmware, HAL and board drivers it began from.
 - x86 programs: Office 2003 installs and runs
 - Raspberry Pi 5: NVMe drives (install onto one, start from one, copy the card to one), fan control
 - Bundled tools in the **PiXP Apps** menu: PiXP Disk Management, PiXP Hardware Sensors, PiBGInfo, WinCDEmu
+- Other programs and games in the Start menu, among them 7-Zip, Notepad++, PuTTY, FileZilla, Doom and Quake:
+  [the list, with pictures](docs/INSTALL-GUIDE.md#5-the-programs-that-come-with-it)
 
 Product activation is not part of the port. Windows Update is not included.
 
-## Installing
+## Installing on a Raspberry Pi
 
 You need an SD card of 8 GB or more, a Raspberry Pi from the table above with a keyboard, mouse and
 HDMI monitor, and your own Windows XP Professional product key.
 
-### 1. Write the card
+**Boards used for development.** The Pi 5 work, NVMe included, is done on a **Raspberry Pi 5 Model B,
+8 GB (board revision 1.0, code `d04170`)**, with an M.2 drive on a 52Pi adapter board. The port has also run
+on a Pi 4 Model B (1 GB), Pi 3, 3 A+ and Zero 2 W. Other memory sizes and adapter boards should work but
+have had less testing.
 
-Take the installer image for your board (the file ending `-nokey.img`: `pixp64-...` for ARM64,
-`xp-setup-sd...` for 32-bit) and write it to the SD card with Raspberry Pi Imager ("Use custom"),
-balenaEtcher, or `dd`.
+### 1. Write the SD card
+
+Take the installer image for your board: the file ending `-nokey.img`, `pixp64-...` for ARM64 or
+`xp-setup-sd...` for 32-bit. Write it to the card with Raspberry Pi Imager ("Use custom"; skip its
+customisation settings), balenaEtcher, or `dd`. There is no need to expand the image: Setup uses the rest
+of the card.
 
 ### 2. Optional: settings before the first start
 
@@ -44,33 +52,144 @@ The card's first partition opens on any computer. Two files there are worth a lo
 - **`PRODUCT-KEY.TXT`**: how to put your key into the answer file so Setup does not ask for it.
   If you skip this, Setup asks for the key on its "Your Product Key" page.
 
-### 3. Start the Pi from the card
+### 3. Start the Pi and run Setup
 
 A blue menu appears and starts **Windows XP Setup** by itself after 10 seconds.
 
 1. **Text part.** Press Enter at the welcome page and F8 to accept the licence. Setup then lists the
-   disks. Pick the unpartitioned space on the card, press Enter, and choose **NTFS (Quick)**. Setup
-   copies its files and restarts.
+   disks. Pick the **unpartitioned space** on the card, press Enter, and choose **NTFS (Quick)**
+   (the first line, not the one highlighted). Leave the existing first partition alone: it holds the
+   setup files. Setup copies its files and restarts.
 2. **Graphical part.** Answer the wizard: region, your name, product key, computer name, administrator
-   password, time zone, user accounts.
-3. The Pi restarts into the Welcome screen.
+   password, time zone, network.
+3. The Pi restarts into Windows.
+
+[`docs/INSTALL-GUIDE.md`](docs/INSTALL-GUIDE.md) goes through every screen, with pictures of the partitioning.
 
 Leave the card in: Windows runs from it.
 
-### Raspberry Pi 5 with an NVMe drive
+### Raspberry Pi 5: installing on an NVMe drive
 
-- **Windows on the drive, card stays in:** in the text part, pick the NVMe drive instead of the card.
-- **No card at all:** on the blue menu choose **Copy this card to the NVMe drive** (everything on the
-  drive is lost), switch off, remove the card and start again. Setup then runs from the drive.
-  If the Pi does not start from the drive, its boot loader needs `BOOT_ORDER=0xf416`, and
-  `PCIE_PROBE=1` for an adapter board that is not a HAT+ (`sudo rpi-eeprom-config --edit` in
-  Raspberry Pi OS).
+Write an SD card as above, connect the drive with the power off, and start from the card. The blue menu
+has two lines, `PCIe1` and `NVMe`, that show whether the drive was found. Then choose one of these:
 
-### Virtual machines
+**A. Windows on the drive, card stays in.** Let Setup start. In its list of disks pick the unpartitioned
+space of the NVMe drive instead of the card. The Pi still starts from the card, so leave it in.
 
-Grow a copy of the ARM64 image to 16 GB or more (`truncate -s 16G`), convert it to your hypervisor's
-disk format (`qemu-img convert -O vmdk` for VMware Fusion, `-O qcow2` for QEMU/UTM), attach it as an
-NVMe disk on a UEFI ARM64 machine, and start. Setup runs as on a Pi.
+**B. No card at all.** This erases the whole drive.
+
+1. On the blue menu choose **Copy this card to the NVMe drive** and answer `Y`. Do this before you install
+   Windows.
+2. When the copy is done, switch off, take the card out, and start again. Setup now runs from the drive.
+3. Install into the drive's unpartitioned space, as in step 3 above.
+
+**Making the Pi 5 start from NVMe.** Route B needs a boot loader that tries the drive. The recommended way to set it
+is Raspberry Pi Imager:
+
+1. Put a **spare** SD card in your computer; it will be erased. Do not use the PiXPSP1 card.
+2. In Imager choose the Raspberry Pi 5, then **Misc utility images > Bootloader (Pi 5 family) > NVMe/USB Boot**
+   ("Boot from NVMe before trying USB and then SD Card"), and write it to the spare card.
+3. Start the Pi from that card and wait until the green light blinks steadily (a connected screen turns green).
+   Switch off and take the card out.
+
+Do this after the copy: from then on a drive that already holds a bootable system starts before the SD card.
+
+If the drive is still not found on an adapter board that is not a HAT+, also add `PCIE_PROBE=1` with
+`sudo rpi-eeprom-config --edit` in Raspberry Pi OS.
+
+Drives with 4096-byte sectors work with A but not with B.
+
+## Virtual machines
+
+The ARM64 image (`pixp64-...-nokey.img`) is also the installer for virtual machines. Make it into a larger
+virtual disk, attach that disk, and Setup installs Windows into the added space.
+
+The virtual machine is always an **ARM64** one. On an Apple silicon Mac or an ARM64 Linux machine it can run at
+near full speed. On an x64 PC, QEMU translates every instruction, so it works but is slow.
+
+### 1. Make the disk
+
+You need `qemu-img`. It comes with QEMU (`brew install qemu` on a Mac, `qemu-utils` on Debian and Ubuntu, the
+QEMU installer on Windows). Work on a copy, because the first command changes the file:
+
+```
+cp pixp64-pi-setup-nokey.img pixp.img
+qemu-img resize -f raw pixp.img 32G
+```
+
+Use 16G or more. The new space must stay unpartitioned; the disk file grows only as it is used. Then convert it:
+
+| For | Command | Makes |
+|---|---|---|
+| QEMU (x64 or ARM64 host), UTM | `qemu-img convert -f raw -O qcow2 pixp.img pixp.qcow2` | `pixp.qcow2` |
+| VMware Fusion | `qemu-img convert -f raw -O vmdk pixp.img pixp.vmdk` | `pixp.vmdk` |
+
+`pixp.img` can be deleted afterwards.
+
+### 2. Settings for every hypervisor
+
+| Setting | Use |
+|---|---|
+| Machine | ARM64 (aarch64) with UEFI firmware |
+| Disk | the converted file, on **NVMe** (not VirtIO, SCSI or SATA) |
+| Memory, processors | 2 GB and 2 to 4 cores; 1 GB is enough |
+| Network | Intel **e1000e** (82574L); there is no VirtIO network driver |
+| Keyboard, mouse | USB 3 (xHCI) |
+| Display | `ramfb` in QEMU, `virtio-ramfb` in UTM, the default in Fusion |
+
+### QEMU on an x64 computer
+
+```
+qemu-system-aarch64 -M virt -cpu cortex-a72 -smp 4 -m 2048 \
+    -bios edk2-aarch64-code.fd \
+    -drive if=none,id=hd,format=qcow2,file=pixp.qcow2 -device nvme,drive=hd,serial=pixp \
+    -device ramfb -device qemu-xhci -device usb-kbd -device usb-tablet \
+    -nic user,model=e1000e
+```
+
+`edk2-aarch64-code.fd` is the UEFI firmware that comes with QEMU. On Debian and Ubuntu install
+`qemu-efi-aarch64` and use `-bios /usr/share/qemu-efi-aarch64/QEMU_EFI.fd`.
+
+### QEMU on an ARM64 computer
+
+Use the same command with the host's own processor. Replace `-M virt -cpu cortex-a72` with:
+
+| Host | Options |
+|---|---|
+| Linux with KVM | `-M virt,gic-version=host -accel kvm -cpu host` |
+| Apple silicon Mac | `-M virt -accel hvf -cpu host` |
+
+These two have not been tested with the port. If one stops, go back to the x64 command, which also works on
+ARM64 hosts.
+
+### UTM
+
+1. **Create a New Virtual Machine > Virtualize > Other**, and skip the ISO (boot device "None"). Set the
+   memory and cores, accept any disk size, and tick **Open VM Settings** at the end.
+2. **System:** architecture ARM64 (aarch64), system `virt`; **QEMU:** UEFI Boot on.
+3. **Drives:** delete the drive UTM made. Choose **New > Import**, pick `pixp.qcow2`, and set the interface to
+   **NVMe**.
+4. **Display:** `virtio-ramfb`. **Network:** card "Intel 82574L Gigabit Ethernet" (`e1000e`). **Input:** USB 3.0
+   (XHCI).
+5. Save and start. If it stops under "Virtualize", make the machine with **Emulate** instead: slower, but nearer
+   to what was tested.
+
+### VMware Fusion
+
+For Apple silicon Macs. Developed on an M4.
+
+1. **File > New > Create a custom virtual machine**, and choose **Other > Other 64-bit Arm**.
+2. At the disk step choose **Use an existing virtual disk** and pick `pixp.vmdk`. If Fusion does not offer it, let
+   it make a disk, then in **Settings** remove that one and add `pixp.vmdk` as an existing disk.
+3. Before the first start open **Settings**, select the hard disk, and under Advanced options set the bus type to
+   **NVMe**. On SATA or SCSI the firmware finds nothing to start.
+4. Set 2 processors and 2 GB of memory, and start.
+
+### 3. Run Setup
+
+Setup starts by itself and runs as on a Pi ([step 3 above](#3-start-the-pi-and-run-setup)): pick the
+**unpartitioned space**, choose NTFS (Quick), and let it restart by itself.
+[`docs/INSTALL-GUIDE.md`](docs/INSTALL-GUIDE.md) shows every screen of an installation in QEMU.
 
 ### The 32-bit card in QEMU
 
@@ -121,13 +240,14 @@ build/pixp.sh --platform arm64 all                # or: --platform arm
 build/make-card.sh --platform arm64 --out card.img --strip-key
 ```
 
-`--strip-key` gives a card without your product key, the kind described under Installing.
+`--strip-key` gives a card without your product key, the kind described under [Installing](#installing-on-a-raspberry-pi).
 [`build/README.md`](build/README.md) has every stage and the steps a first build needs by hand.
 
 ## More to read
 
 | Read | For |
 |---|---|
+| [`docs/INSTALL-GUIDE.md`](docs/INSTALL-GUIDE.md) | installing Windows, screen by screen |
 | [`GAPS.md`](GAPS.md) | the running log of what was found, done and left; newest at the end |
 | [`ARM64.md`](ARM64.md), [`ARM32.md`](ARM32.md) | the design of the 64-bit port; x86 programs on the 32-bit port |
 | [`GPL-COMPONENTS.txt`](GPL-COMPONENTS.txt) | what on a card is GPL or LGPL, and where its source is |

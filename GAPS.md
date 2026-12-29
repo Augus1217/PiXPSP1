@@ -5155,3 +5155,15 @@ another session, the single-session design of domain machines, automatic reconne
 connection speed, Remote Assistance's notices. *From reading only; no test was run.* The console at 640 by 480 after a
 session is still not proven: win32k falls back to that size without a word when the display driver refuses the
 stored mode, so `bcmvideo` has to record a refusal first.
+
+## 2026-12-28: an installation guide
+
+- `docs/INSTALL-GUIDE.md`, from a whole installation of card 74 in QEMU `virt` (NVMe, xHCI, e1000e, 32 GB): 28 minutes, no
+  errors seen. The product key page was not seen (the key was in the answer file).
+- As XP has it: the format page highlights the full NTFS format, and after C (create a partition) the list highlights the
+  first partition again, the setup files' own. The guide says so at both places.
+- The programs of the Start menu, each opened once from its shortcut on an installed card 68 (ARM64, QEMU `virt`): 45 of
+  46 start. **OpenTTD does not**: it ends by itself with code 0 and no message, with and without a sound device and with
+  or without its `openttd.cfg`. `ttd.exe -m null` (no music) starts, `-s null` (no sound) does not, so the fault is in its
+  MIDI driver or the MIDI output under it. Not traced further; not tried on a Pi.
+- In `build/startmenu.tsv` but not on the ARM64 card: Internet Explorer (PiNT), UnixBench (PiNT build).
