@@ -127,4 +127,4 @@ def main():
             for t in calls:
                 if t not in im.name: im.show(t, "sub of " + n)
 
-main()
+if __name__ == "__main__": main()

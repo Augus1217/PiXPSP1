@@ -1,0 +1,34 @@
+--- a/src/dynarec/dynarec_native.c
++++ b/src/dynarec/dynarec_native.c
+@@ -582,6 +582,11 @@
+         dynarec_log(LOG_DEBUG, "Not creating dynablock at %p because EXEC protection is missing\n", (void*)addr);
+         return NULL;
+     }
++#else
++    // PiXP: a jump to memory that is not there. The interpreter meets the fault, with no lock held
++    int PixpCodeReadable(uintptr_t addr);
++    if(!PixpCodeReadable(addr))
++        return NULL;
+ #endif
+     if(current_helper) {
+         if(current_helper==redundant_helper) {
+--- a/src/dynarec/arm64/dynarec_arm64_00.c
++++ b/src/dynarec/arm64/dynarec_arm64_00.c
+@@ -4983,7 +4983,7 @@
+                             UDIVx(x2, x3, ed);
+                             if(BOX64ENV(dynarec_div0)) {
+                                 SUBx_UXTW(x5, x2, x2);
+-                                CBNZw_MARK2(x5);
++                                CBNZx_MARK2(x5);  // PiXP: what is left is in the upper half
+                             }
+                             MSUBx(x4, x2, ed, xRAX);
+                             MOVw_REG(xRAX, x2);
+@@ -5068,7 +5068,7 @@
+                         SDIVx(x2, x3, wb);
+                         if(BOX64ENV(dynarec_div0)) {
+                             SUBx_SXTW(x5, x2, x2);
+-                            CBNZw_MARK2(x5);
++                            CBNZx_MARK2(x5);  // PiXP: what is left is in the upper half
+                         }
+                         MSUBx(x4, x2, wb, x3);
+                         MOVw_REG(xRAX, x2);

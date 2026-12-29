@@ -160,9 +160,9 @@ tier	dll	function	SP3 ordinal	ARM64	ARM	x86	note
 3	netshell.dll	NormalizeExtendedStatus	30	32	32	CD file	
 3	netshell.dll	RaiseSupportDialog	31	no	no	CD file	left out: the window of the address check of SP2, which netman does not do here
 3	newdev.dll	WindowsUpdateDriverSearchingPolicyUi	12	no	no	CD file	left out: Windows Update is not part of the port
-3	ntdll.dll	KiFastSystemCall	41	no	no	1411	x86 only: names of its ways into the kernel
-3	ntdll.dll	KiFastSystemCallRet	42	no	no	1412	x86 only: names of its ways into the kernel
-3	ntdll.dll	KiIntSystemCall	43	no	no	1413	x86 only: names of its ways into the kernel
+3	ntdll.dll	KiFastSystemCall	41	1411	1411	1411	names of the ways into the kernel; on ARM each runs the service whose number is in the register the port uses
+3	ntdll.dll	KiFastSystemCallRet	42	1412	1412	1412	names of the ways into the kernel; on ARM each runs the service whose number is in the register the port uses
+3	ntdll.dll	KiIntSystemCall	43	1413	1413	1413	names of the ways into the kernel; on ARM each runs the service whose number is in the register the port uses
 3	ntdll.dll	LdrHotPatchRoutine	66	no	no	no	left out: applies hot patches, which exist only for Microsoft's own x86 files
 3	ntdll.dll	RtlAddRefMemoryStream	399	396	396	396	
 3	ntdll.dll	RtlCloneMemoryStream	433	430	430	430	

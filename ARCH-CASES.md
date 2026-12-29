@@ -690,4 +690,9 @@ found on card 27:
   pointer stays as it is.
 - The caller of `bind` (`GetOwnerModuleFromTcpEntry`) is found by a walk up the user stack from the kernel. x86 follows
   EBP; the ARM ports unwind with the `.pdata` of the images (`kernel\rtl\arm\getcalr.c`, `arm64\stkwalk.c`).
-- `KiFastSystemCall`, `KiFastSystemCallRet` and `KiIntSystemCall` are x86 code and exported by the x86 `ntdll` alone.
+- `KiFastSystemCall`, `KiFastSystemCallRet` and `KiIntSystemCall` name x86 code. The ARM ports export the names, with
+  the port's own way into the kernel behind them.
+- `mswsock`'s setup has to register the TCP/IP providers twice on 64 bits (`WSCInstallProvider64_32`): x86 programs read a
+  catalog of their own. Systems installed before run `tools/x86-sockets.cmd`.
+- An exception inside code Box64 translated has an ARM64 address. `CpuResetToConsistentState` finds the x86 address and
+  registers for it, and faults Box64 makes itself (divide, `INT n`, privileged) get the codes a Pentium would give.

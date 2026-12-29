@@ -15,13 +15,12 @@ test program.
 |---|---|---|---|
 | Tier 1, ordinary programs (55) | 55 | 55 | 20 |
 | Tier 2, programs for administration (73) | 28 | 28 | 0 |
-| Tier 3, Windows itself (111) | 78 | 78 | 34 |
+| Tier 3, Windows itself (111) | 81 | 81 | 34 |
 
 - **x86 programs.** Only `ntdll`, `kernel32`, `gdi32` and `rpcrt4` of the DLLs in question are built from the tree for
   x86. The others are the files of the XP CD, which
   [stay unchanged by decision](../clanker/docs/design-decisions.md); "CD file" in the table is such a function.
 - **msi (45).** They belong to Windows Installer 3. The source trees have 2.0. Open.
-- **x86 only (3).** `KiFastSystemCall`, `KiFastSystemCallRet` and `KiIntSystemCall` name x86 code; native builds have none.
 - **Left out (30).** The table says why for each: the service behind it is not in the port (key negotiation of IPsec,
   the wireless service of SP2, UPnP folders, Windows Update), or it is of no use outside Microsoft's x86 files.
 

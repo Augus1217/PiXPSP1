@@ -11,5 +11,6 @@ for d in kernel32 user32 advapi32; do
 done
 export INCLUDE='Z:\kit\inc;Z:\kit\inc\crt'
 cl -nologo -c -Zl -GS- -O1 -Oi- -W3 -D_X86_ -D_WIN32_WINNT=0x0501 "/s/$N.c" "-Fo$N.obj" || exit 1
-link -nologo -machine:x86 -subsystem:console,5.01 -osversion:5.01 -entry:start -nodefaultlib -safeseh:no "-out:$N.exe" "$N.obj" kernel32.lib user32.lib advapi32.lib || exit 1
+x=; for l in $LIBS; do x="$x Z:\\xl\\$l"; done
+link -nologo -machine:x86 -subsystem:console,5.01 -osversion:5.01 -entry:start -nodefaultlib -safeseh:no "-out:$N.exe" "$N.obj" kernel32.lib user32.lib advapi32.lib $x || exit 1
 cp "$N.exe" /o/ && chown "$U" "/o/$N.exe"

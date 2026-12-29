@@ -21,11 +21,9 @@
 +    RtlInitializeStackTraceDataBase         // (the port) everywhere, as Service Pack 3
 +#if i386
 =1 526 2
-+#if defined (BUILD_WOW6432)
 +    KiFastSystemCall
 +    KiFastSystemCallRet
 +    KiIntSystemCall
-+#endif
 =1 528 200
 +; (the port: in the x86 ntdll too, which Service Pack 3 has them in)
 =1 729 24

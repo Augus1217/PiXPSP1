@@ -234,6 +234,16 @@ static void box_to_context(CONTEXT32* ctx, x64emu_t* emu)
     box_to_fpu(ctx, emu);
 }
 
+/* whether there is code to read at addr (patches/box64.patch: asked before a new piece is translated) */
+int PixpCodeReadable(uintptr_t addr)
+{
+    MEMORY_BASIC_INFORMATION info;
+
+    if (!NT_SUCCESS(NtQueryVirtualMemory(NtCurrentProcess(), (PVOID)addr, MemoryBasicInformation, &info, sizeof(info), NULL)))
+        return 0;
+    return info.State == MEM_COMMIT && !(info.Protect & (PAGE_NOACCESS | PAGE_GUARD));
+}
+
 static NTSTATUS invalidate_mapped_section(PVOID addr)
 {
     MEMORY_BASIC_INFORMATION mem_info;
@@ -291,6 +301,8 @@ NTSTATUS CpuProcessInit(PWSTR pImageName, PSIZE_T pCpuThreadDataSize)
     *pCpuThreadDataSize = sizeof(PIXP_CPU_THREAD);
 
     LoadEnvVariables();
+    /* (a division by zero is an exception on x86 and gives 0 on ARM64: Box64 looks only if asked) */
+    SET_BOX64ENV(dynarec_div0, 1);
     InitializeEnvFiles();
     InitializeSystemInfo();
 
@@ -413,6 +425,78 @@ VOID CpuSimulate(VOID)
     thread->EntryContext = outer_context;
 }
 
+/*
+ * An exception of the x86 program that Box64 finds itself (a division by zero, INT 3, an instruction
+ * of the kernel): raised by wow64.dll as by XP's own processor modules, Wow64RaiseException, with the
+ * registers in the thread's block and the address where Wow64DispatchExceptionTo32 looks for it.
+ */
+typedef struct _X86_RAISE {
+    x64emu_t* emu;
+    ULONG address;              /* what the program is told */
+    ULONG eip;                  /* what its context says (after INT 3: wow64.dll takes one off) */
+    DWORD interrupt;            /* the interrupt to simulate, or -1 with a record */
+    EXCEPTION_RECORD record;
+} X86_RAISE;
+
+static void RaiseX86Impl(void* arg, int unused)
+{
+    X86_RAISE* r = (X86_RAISE*)arg;
+    x64emu_t* emu = r->emu;
+    PIXP_CPU_THREAD* thread = CpuThread();
+
+    CHECK_FLAGS(emu);
+    R_RIP = r->eip;
+    box_to_context(&thread->Context, emu);
+    Wow64TlsSetValue(WOW64_TLS_EXCEPTIONADDR, ULongToPtr(r->address));
+
+    Wow64RaiseException(r->interrupt, r->interrupt == (DWORD)-1 ? &r->record : NULL);
+
+    /* (back here only if a debugger took it) */
+    context_to_box(&thread->Context, emu, 1);
+}
+
+static void SEHFrameTrampoline2Args(void* Arg0, int Arg1, void* Func, uint64_t Sp, uint64_t Pc);
+
+static void RaiseX86(X86_RAISE* r)
+{
+    PIXP_CPU_THREAD* thread = CpuThread();
+    CONTEXT* entry_context = thread->EntryContext;
+
+    SEHFrameTrampoline2Args(r, 0, (void*)RaiseX86Impl, entry_context->Sp, entry_context->Pc);
+    thread->EntryContext = entry_context;
+}
+
+/* the interrupt num at address, with the context at eip */
+void PixpRaiseInterrupt(x64emu_t* emu, int num, ULONG address, ULONG eip)
+{
+    X86_RAISE r;
+
+    memset(&r, 0, sizeof(r));
+    r.emu = emu;
+    r.interrupt = num;
+    r.address = address;
+    r.eip = eip;
+    RaiseX86(&r);
+}
+
+/* the exception status at address; an access violation is a protection fault, which has no address of the memory */
+void PixpRaiseStatus(x64emu_t* emu, NTSTATUS status, ULONG address)
+{
+    X86_RAISE r;
+
+    memset(&r, 0, sizeof(r));
+    r.emu = emu;
+    r.interrupt = (DWORD)-1;
+    r.address = r.eip = address;
+    r.record.ExceptionCode = status;
+    r.record.ExceptionAddress = ULongToPtr(address);
+    if (status == STATUS_ACCESS_VIOLATION) {
+        r.record.NumberParameters = 2;
+        r.record.ExceptionInformation[1] = 0xffffffff;
+    }
+    RaiseX86(&r);
+}
+
 static void EmitInterruptionImpl(x64emu_t* emu, int code)
 {
     if (code == 0x2e /* NT syscall */) {
@@ -432,8 +516,6 @@ static void EmitInterruptionImpl(x64emu_t* emu, int code)
 
         context_to_box(ctx, emu, 0);
         R_EAX = result;
-    } else {
-        RtlRaiseStatus(STATUS_ACCESS_VIOLATION);
     }
 }
 
@@ -457,6 +539,17 @@ void EmitInterruption(x64emu_t* emu, int num, void* addr)
     PIXP_CPU_THREAD* thread = CpuThread();
     CONTEXT* entry_context = thread->EntryContext;
 
+    if (num == 4) {
+        /* INTO: Box64 is behind the instruction */
+        PixpRaiseInterrupt(emu, 4, R_RIP - 1, R_RIP);
+        return;
+    }
+    if (num != 0x2e) {
+        /* an interrupt no program may use */
+        PixpRaiseStatus(emu, STATUS_ACCESS_VIOLATION, R_RIP);
+        return;
+    }
+
     SEHFrameTrampoline2Args(emu, num, (void*)EmitInterruptionImpl, entry_context->Sp, entry_context->Pc);
     thread->EntryContext = entry_context;
 }
@@ -465,11 +558,61 @@ void EmitInterruption(x64emu_t* emu, int num, void* addr)
  * Exception handling, context manipulation.
  */
 
+/*
+ * The x86 instruction a fault belongs to, for a fault that is not in the translated code itself but in what
+ * it called (Box64's helpers, a function of ntdll.dll below them) or in the interpreter. The registers are in
+ * Box64's processor then: the translator writes them there before it calls.
+ */
+static int find_x86_state(PIXP_CPU_THREAD* thread, EXCEPTION_RECORD* rec, const CONTEXT* fault)
+{
+    x64emu_t* emu = thread->Emu;
+    CONTEXT c = *fault;
+    int i;
+
+    if (!thread->EntryContext)
+        return 0;
+
+    for (i = 0; i < 64 && c.Pc && c.Sp < thread->EntryContext->Sp; i++) {
+        ULONG_PTR base;
+        PRUNTIME_FUNCTION fe;
+        dynablock_t* db = i ? FindDynablockFromNativeAddress((void*)(c.Pc - 4)) : NULL;
+
+        if (db) {
+            uintptr_t x86pc = getX64Address(db, c.Pc - 4);
+
+            if (!x86pc)
+                return 0;
+            emu->eflags.x64 = (uint32_t)c.X[26];
+            CHECK_FLAGS(emu);
+            R_RIP = x86pc;
+            return 1;
+        }
+        fe = RtlLookupFunctionEntry(c.Pc, &base, NULL);
+        if (fe) {
+            PVOID data;
+            ULONG_PTR frame;
+
+            RtlVirtualUnwind(UNW_FLAG_NHANDLER, base, c.Pc, fe, &c, &data, &frame, NULL);
+        } else {
+            if (i || c.Pc == c.Lr)
+                return 0;
+            c.Pc = c.Lr;
+        }
+    }
+
+    /* no translated code on the way: the interpreter, or the code itself could not be read */
+    CHECK_FLAGS(emu);
+    if (rec->NumberParameters < 2 || rec->ExceptionInformation[1] - R_RIP >= 16)
+        R_RIP = emu->old_ip;
+    return 1;
+}
+
 VOID CpuResetToConsistentState(PEXCEPTION_POINTERS ptrs)
 {
     PIXP_CPU_THREAD* thread = CpuThread();
     EXCEPTION_RECORD* rec = ptrs->ExceptionRecord;
     CONTEXT* ctx = ptrs->ContextRecord;
+    dynablock_t* db;
     x64emu_t* emu;
 
     if (!thread || !thread->Emu)
@@ -490,11 +633,8 @@ VOID CpuResetToConsistentState(PEXCEPTION_POINTERS ptrs)
         }
     }
 
-    dynablock_t* db = FindDynablockFromNativeAddress((void*)ctx->Pc);
-    if (!db)
-        return;
-
-    {
+    db = FindDynablockFromNativeAddress((void*)ctx->Pc);
+    if (db) {
         uintptr_t x64pc = getX64Address(db, ctx->Pc);
 
         for (int i = 0; i < 8; i++) // x10-x17 hold RAX-RDI
@@ -502,9 +642,13 @@ VOID CpuResetToConsistentState(PEXCEPTION_POINTERS ptrs)
         emu->eflags.x64 = (uint32_t)ctx->X[26];
         CHECK_FLAGS(emu);
         R_RIP = x64pc ? x64pc : (uint32_t)ctx->X[27];
+    } else if (!find_x86_state(thread, rec, ctx))
+        return;
 
-        box_to_context(&thread->Context, emu);
-    }
+    box_to_context(&thread->Context, emu);
+
+    /* where wow64.dll takes the address of the exception from: that of the x86 instruction */
+    Wow64TlsSetValue(WOW64_TLS_EXCEPTIONADDR, ULongToPtr((ULONG)R_RIP));
 
     /* Replace the host context with one captured before JIT entry so host code can unwind */
     if (thread->EntryContext)

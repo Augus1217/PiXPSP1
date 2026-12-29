@@ -4,4 +4,75 @@
 =1 1 132
 +// (mswsock.dll: the provider is in it in Windows XP, and its catalog names it; msafd.dll in Windows 2000)
 +#define DEFAULT_PROVIDER_PATH   TEXT("%SystemRoot%\\system32\\mswsock.dll")
-=1 134 5910
+=1 134 77
++#ifdef _WIN64
++
++//
++// PiXP: x86 programs (WOW64) read a catalog of their own. A provider goes into
++// both and comes out of both, as netcfg does with RSVP and the name spaces.
++//
++
++LPWSCDEINSTALLPROVIDER WSCDeinstallProvider32Proc = NULL;
++
++#endif
++
++INT
++DeinstallProvider(
++    LPGUID ProviderId,
++    LPINT Error
++    );
+=1 210 1049
++#ifdef _WIN64
++                                        "WSCInstallProvider64_32"
++#else
+=1 1259 1
++#endif
+=1 1260 9
++#ifdef _WIN64
++    WSCDeinstallProvider32Proc = (PVOID)GetProcAddress(
++                                            Winsock2DllHandle,
++                                            "WSCDeinstallProvider32"
++                                            );
++
++    if( WSCDeinstallProvider32Proc == NULL ) {
+=1 1235 5
+=1 4117 6
+=1 1273 47
++#ifdef _WIN64
++    WSCDeinstallProvider32Proc = NULL;
++#endif
++
++}   // TerminateSetup
++
++
++INT
++DeinstallProvider(
++    LPGUID ProviderId,
++    LPINT Error
+=1 537 6
++    Takes a provider out of the protocol catalog; on 64 bits also out of the
++    one of 32-bit programs, whose result does not count: a system set up
++    before both were written has the provider in the first alone.
+=1 5814 5
++    Error - Receives the error.
+=1 610 3
++    INT - 0 if successful, SOCKET_ERROR otherwise.
+=1 614 5
++#ifdef _WIN64
++    INT error32;
++
++    (VOID)(WSCDeinstallProvider32Proc)( ProviderId, &error32 );
++#endif
++
++    return (WSCDeinstallProviderProc)( ProviderId, Error );
++
++}   // DeinstallProvider
++
++
+=1 1322 2262
++        result = DeinstallProvider(
+=1 3585 1631
++        (VOID)DeinstallProvider(
+=1 5217 620
++    result = DeinstallProvider(
+=1 5838 206

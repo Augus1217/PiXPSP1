@@ -39,4 +39,27 @@
         b       LdrpInitialize
         LEAF_END LdrInitializeThunk
 
+;++
+;
+; Routine Description:
+;
+;    The three names Service Pack 3 gives the ways into the kernel of its system
+;    call stubs, which are x86 code: SYSENTER, where that comes back, and INT 2EH.
+;    Here there is one way, and every stub has it itself. The names do the same as
+;    there: the service whose number is in r12, with the arguments where the caller
+;    of the stub has put them.
+;
+;--
+
+        LEAF_ENTRY KiFastSystemCall
+        svc     #1
+        ALTERNATE_ENTRY KiFastSystemCallRet
+        bx      lr
+        LEAF_END KiFastSystemCall
+
+        LEAF_ENTRY KiIntSystemCall
+        svc     #1
+        bx      lr
+        LEAF_END KiIntSystemCall
+
         END

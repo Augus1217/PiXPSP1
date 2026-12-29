@@ -25,13 +25,20 @@ docker image inspect pixp-clang > /dev/null 2>&1 || { echo "make-wow64cpu: no im
 # (the directory of the objects belongs to the user who builds: obj/xp is the build image's, made by root)
 [ -w "$T/obj/xp/box64cpu" ] || docker run --rm -v "$T/obj/xp":/x --entrypoint bash tenox7/msvc-arm32 -c "mkdir -p /x/box64cpu && chown $(id -u):$(id -g) /x/box64cpu" || exit 1
 mkdir -p "$T/obj/xp/box64cpu/o" "$T/obj/xp/box64cpu/err"
+# (corrections of files of Box64 too large to stand in the overlay: ported/base/wow64/box64/patches/box64.patch, made
+# into whole files here, which the build then lays over its copy as it does the overlay)
+D=$T/obj/xp/box64cpu/patched; mkdir -p "$D"; x=$(mktemp -d)
+for f in $(sed -n 's#^+++ b/\([^[:space:]]*\).*#\1#p' "$T/ported/base/wow64/box64/patches/box64.patch"); do mkdir -p "$x/$(dirname "$f")" && cp "$BOX64/$f" "$x/$f" || exit 1; done
+patch -s -d "$x" -p1 < "$T/ported/base/wow64/box64/patches/box64.patch" || { echo "make-wow64cpu: patches/box64.patch does not fit this Box64"; exit 1; }
+(cd "$x" && find . -type f) | while read -r f; do cmp -s "$x/$f" "$D/$f" || { mkdir -p "$D/$(dirname "$f")"; cp "$x/$f" "$D/$f"; }; done
+rm -rf "$x"
 docker run --rm --user "$(id -u):$(id -g)" -e CJ="${CJ:-4}" -e FORCE="${FORCE:-0}" -e PROBE="${PROBE:-0}" \
     -v "$BOX64":/b:ro -v "$T/..":/work -v "$T/../../XPSP1":/work/nt:ro -w /work/RASPI/build pixp-clang bash -c '
 set -u
 P=/work/RASPI/ported/base/wow64/box64; O=/work/RASPI/obj/xp/box64cpu; V=/work/RASPI/obj/xp/tree
 # the sources as they are built: a copy of Box64 (what is newer), with the files of the overlay of the port over it
 # (ported/base/wow64/box64/overlay: a file there stands for the one of the same path, its changes marked PiXP)
-mkdir -p $O/src && cp -au /b/src /b/wine /b/external $O/src/ && cp -a $P/overlay/. $O/src/ || exit 1
+mkdir -p $O/src && cp -au /b/src /b/wine /b/external $O/src/ && cp -a $P/overlay/. $O/src/ && cp -a $O/patched/. $O/src/ || exit 1
 B=$O/src
 [ "$FORCE" != 1 ] || rm -f $O/o/*.obj
 RES=$(clang -print-resource-dir)/include

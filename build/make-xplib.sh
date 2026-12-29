@@ -1203,6 +1203,8 @@ LORDER="$LORDER $(macro CRTLIBS | tr " " "\n" | grep -i "\.lib" | grep -v "^\$("
 # enduser\\vccomsupport; the port links without default libraries, so it is named here for every
 # image, and taken where something of it is wanted)
 case $TT:$NAME in DYNLINK:*|PROGRAM:*) [ ! -f $IL/vccomsup.lib ] || LORDER="$LORDER vccomsup.lib" ;; esac
+# (the x86 library of that name the tree carries: the SDK before the projects)
+x86lib() { find /work/nt/public/sdk/lib/i386 -maxdepth 1 -iname "$1" 2>/dev/null | head -1 | grep . || find /work/nt/public/internal/*/lib/i386 -maxdepth 1 -iname "$1" 2>/dev/null | head -1; }
 for l in $LORDER; do
   b=$(basename "$(echo $l | tr "\\\\" /)")
   # (not the import library of the image itself; a program may link a library of its own name, though:
@@ -1254,6 +1256,8 @@ for l in $LORDER; do
   # (named with the machine or with the star for it, $(SDK_LIB_DEST)\*\advapi32.lib of gdi32)
   if [ -z "$f" ] && [ "$A" = i386 ]; then case $(echo $p | tr A-Z a-z) in /work/nt/public/*/lib/i386/*|/work/nt/public/*/lib/\*/*|/work/nt/public/*/lib/obj/i386/*)
     f=$(find "$(dirname "$(echo $p | tr A-Z a-z | sed "s|/lib/[*]/|/lib/i386/|; s|/lib/obj/i386/|/lib/i386/|")")" -maxdepth 1 -iname "$b" 2>/dev/null | head -1); [ -z "$f" ] || echo "   x86 library of the tree: $b" ;; esac; fi
+  # (and one named without a path, mpr.lib of the link line of a component: the same, of the SDK or of a project)
+  if [ -z "$f" ] && [ "$A" = i386 ] && [ -z "${c:-}" ]; then f=$(x86lib "$b"); [ -z "$f" ] || echo "   x86 library of the tree: $b"; fi
   n4=; [ -n "$f" ] || [ -n "${c:-}" ] || { f=$(find /work/RASPI/obj -maxdepth 1 -iname "$b" 2>/dev/null | head -1); n4=1; }
   [ -n "$f" ] || [ -n "${c:-}" ] || { f=$(find /work/RASPI/obj/um -maxdepth 1 -iname "$b" 2>/dev/null | head -1); n4=1; }
   [ -n "$f" ] && [ -n "$n4" ] && echo "   NT 4.0 library: $b"
@@ -1279,7 +1283,7 @@ DLF=
 for d in $(macro DELAYLOAD | tr ";" " "); do DLF="$DLF -delayload:$d"; done
 if [ -n "$DLF" ]; then
   case $(macro DLOAD_ERROR_HANDLER | tr -d " " | tr A-Z a-z) in kernel32|kernel32.dll) h="kernel32dloadhandler.lib kernl32p.lib" ;; *) h=delayload.lib ;; esac
-  for b in $h; do f=$(find $IL -maxdepth 1 -iname $b | head -1); [ -n "$f" ] && LIBS="$LIBS $f" || echo "   not built yet: $b"; done
+  for b in $h; do f=$(find $IL -maxdepth 1 -iname $b | head -1); [ -n "$f" ] || [ "$A" != i386 ] || f=$(x86lib "$b"); [ -n "$f" ] && LIBS="$LIBS $f" || echo "   not built yet: $b"; done
 fi
 # (with -n, the strings of the tables ended by a null, where the makefile.inc of the component asks for it,
 # RCOPTIONS=-N: net\config, whose code takes a string of the resources where it lies)
