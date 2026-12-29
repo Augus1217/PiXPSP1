@@ -248,7 +248,7 @@ build/make-card.sh --platform arm64 --out card.img --strip-key
 | Read | For |
 |---|---|
 | [`docs/INSTALL-GUIDE.md`](docs/INSTALL-GUIDE.md) | installing Windows, screen by screen |
-| [`GAPS.md`](GAPS.md) | the running log of what was found, done and left; newest at the end |
+| [`GAPS.md`](GAPS.md) | what is open: faults, missing features, what no board has tried |
 | [`ARM64.md`](ARM64.md), [`ARM32.md`](ARM32.md) | the design of the 64-bit port; x86 programs on the 32-bit port |
 | [`GPL-COMPONENTS.txt`](GPL-COMPONENTS.txt) | what on a card is GPL or LGPL, and where its source is |
 | [`sdk/README.md`](sdk/README.md) | building your own programs and drivers for the port |

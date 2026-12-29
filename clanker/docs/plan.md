@@ -1,7 +1,7 @@
 # Plan
 
-The high-level plan of the port, as it stood on 2026-12-17. The day-by-day record is in `PLAN-ARM64.md` and
-`GAPS.md` at the top of the repository; this is the shape of it.
+The high-level plan of the port, as it stood on 2026-12-17. The day-by-day record is in `docs/PLAN-ARM64.md`
+and the git history; what is open now is in `GAPS.md` at the top of the repository. This is the shape of it.
 
 ## What the port is
 

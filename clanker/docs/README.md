@@ -15,6 +15,8 @@ own record.
 | [`components.md`](components.md) | where Remote Desktop and a few other larger pieces stood when last recorded |
 | [`remote-desktop-map.md`](remote-desktop-map.md) | how XP does Remote Desktop and Fast User Switching, winlogon's part read from its binary; what the port lacks and in which order to build it (2026-12-28) |
 
+Prompts to start a session on one open piece of work are in [`clanker/resumes`](../resumes/README.md).
+
 What is not here, on purpose: anything about the machine the port is built on, credentials and keys of any
 kind, and the owner's working arrangements with the assistant. The notes are otherwise as written, so they
 carry dates, mention scripts by the names they had then (the kept ones are now under `scripts/`, see
