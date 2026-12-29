@@ -972,6 +972,7 @@ base/cluster/clusrtl
 ds/security/authz
 termsrv/tsutil
 termsrv/icaapi
+termsrv/rdfilter
 termsrv/common/license/common/certlib/asn1/win32
 termsrv/common/license/common/certutil
 termsrv/common/license/common/cryptkey/win32

@@ -1,0 +1,28 @@
+"object.property(index) = value" of a property that takes no index and returns an object goes to the default member of that object, as in the engine of Microsoft (recordset.Fields("name") = value).
+
+--- a/dlls/vbscript/vbdisp.c
++++ b/dlls/vbscript/vbdisp.c
+@@ -1772,6 +1772,23 @@
+         hres = IDispatch_Invoke(disp, id, &IID_NULL, ctx->lcid, flags, dp, NULL, &ei, &err);
+     }
+ 
++    /* PiXP: "object.property(index) = value" of a property that takes no index and returns an object: the
++     * object refuses the assignment, and Microsoft's engine then assigns to the default member of what the
++     * property returns (recordset.Fields("name") = value). */
++    if((hres == DISP_E_BADPARAMCOUNT || hres == DISP_E_MEMBERNOTFOUND) && id != DISPID_VALUE
++       && dp->cArgs > dp->cNamedArgs) {
++        DISPPARAMS no_args = {0};
++        VARIANT v;
++
++        V_VT(&v) = VT_EMPTY;
++        if(SUCCEEDED(disp_call(ctx, disp, id, &no_args, &v))) {
++            if(V_VT(&v) == VT_DISPATCH && V_DISPATCH(&v))
++                hres = disp_propput(ctx, V_DISPATCH(&v), DISPID_VALUE, flags, dp);
++            VariantClear(&v);
++            return hres;
++        }
++    }
++
+     if(hres == DISP_E_EXCEPTION) {
+         clear_ei(&ctx->ei);
+         ctx->ei = ei;

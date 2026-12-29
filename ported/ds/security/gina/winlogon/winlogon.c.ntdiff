@@ -6,13 +6,10 @@
 =1 361 44
 +    //
 +    // PiXP: the event by which XP's winlogon tells Terminal Services that the session may be handed to
-+    // another connection (termsrv, WinStationConnectWorker: it opens Local\WinlogonTSSynchronizeEvent of
-+    // session 0 and refuses to connect the console session to a client when the event is not there, or not
-+    // set). This source (Windows 2000) had none, so a Remote Desktop logon by the user of the console got
-+    // a second session. Set from the start and never reset: XP resets it while a logon or logoff is going on.
++    // another connection (termsrv, WinStationConnectWorker; see tsession.c).
 +    //
 =1 406 1
-+        CreateEventW(NULL, TRUE, TRUE, L"Local\\WinlogonTSSynchronizeEvent");
++        g_hTSSynchronizeEvent = CreateEventW(NULL, TRUE, TRUE, L"Local\\WinlogonTSSynchronizeEvent");
 =1 441 5
 =1 408 297
 +//
@@ -105,7 +102,9 @@
 +    if (hThread != NULL) {
 +        CloseHandle( hThread );
 =1 649 3
-=1 705 184
+=1 705 111
++    TsConnected();
+=1 816 73
 +    //
 +    // The server of user profiles (IUserProfile of userenv.dll, by which
 +    // LoadUserProfile of any process loads a profile in this one), as XP's
@@ -114,7 +113,9 @@
 +    //
 +
 +    InitializeUserProfile();
-=1 888 125
+=1 888 72
++    if ( pTerm->SafeMode || g_fHelpAssistantSession )
+=1 961 52
 +    //
 +    // XP: the winlogon of the console starts Terminal Services
 +    //
@@ -122,4 +123,13 @@
 +    if (g_IsTerminalServer && g_Console) {
 +        StartTermServiceLater();
 =1 449 4
-=1 1015 361
+=1 1015 3
++    TsAutoReconnect();
+=1 1018 26
++         TsLeave(pTerm);
+=1 1043 61
++    if (!TsInitialize(pTerm)) {
++        DebugLog((DEB_ERROR, "Could not create the reconnect event\n"));
++        LocalFree(pTerm);
+=1 1091 4
+=1 1105 271

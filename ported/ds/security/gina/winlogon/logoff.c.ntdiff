@@ -22,6 +22,27 @@
 +        //
 +
 +        NotifyLogoffToTermSrv();
-=1 878 240
+=1 878 236
++    //
++    // The logon screen that comes after this one is the only one of the machine
++    // (the GINA lets go of the mutex when its dialog is up); a shutdown tells
++    // the other sessions that no more logons are taken.
++    //
++
++    TsAcquireLogonMutex(pTerm);
++    if (IsShutdown(LoggedOnResult) && pTerm->Gina.pShellSignalShutdown != NULL) {
++        pTerm->Gina.pShellSignalShutdown();
++    }
+=1 1113 5
 +    ShellNotifyThemeUserChange( pTerm, SHELL_ULT_LOGOFF, NULL );
-=1 1118 535
+=1 1118 2
++    TsLimitVisuals(pTerm, VisualsLogoff);
+=1 1120 122
++    if (g_fHelpAssistantSession) {
++        ;
++    } else if (g_IsTerminalServer && !pTerm->fSingleSession) {
++        TsHangUp(pTerm, TRUE);
++    } else {
+=1 1242 1 4
+=1 274 3
+=1 1245 408

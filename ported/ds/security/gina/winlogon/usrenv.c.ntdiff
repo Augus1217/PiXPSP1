@@ -1,4 +1,16 @@
 #ntdiff w2k/private/windows/gina/winlogon/usrenv.c
 #sha256 b1c87ff172318e3e9858927c01807a0d6ce44b6736f38035b1645e25fa6de403
 #crlf
-=1 1 715
+=1 1 157
++    // (not for a helper of Remote Assistance, who has no desktop)
++
++    Status = g_fHelpAssistantSession ? STATUS_SUCCESS : RestoreUserProfile(pTerm);
+=1 159 8
++    if (!g_fHelpAssistantSession &&
++        GetUserProfileDirectory (pWS->UserProcessData.UserToken,
+=1 168 11
++    if (g_fHelpAssistantSession) {
+=1 97 3 4
+=1 179 9
++    TsLimitVisuals(pTerm, VisualsLogon);
+=1 188 528

@@ -1,6 +1,5 @@
 #ntdiff w2k/private/windows/gina/winlogon/wlx.c
 #sha256 96787b1e63fb60774da61c5d7d711520af95f5c5c491aca023710962d7b2bf02
-#crlf
 =1 1 13
 +
 +//
@@ -9,13 +8,198 @@
 +
 +VOID
 +ShellNotifyThemeUserChange(PTERMINAL pTerm, UINT eUserLogType, HANDLE hToken);
++
++VOID
++ShellStatusHostEnd(PTERMINAL pTerm, UINT uiEndType);
 =1 14 105
 +NotifyLogoffToTermSrv(
 +    VOID
 +    );
-=1 117 1211
+=1 117 424
++    DWORD               SasType;
+=1 541 32
++    if (!IsActiveConsole()) {
+=1 574 26
++        WinStationSetInformationW(
+=1 601 11
++    if ( pTerm->IgnoreAutoLogon || pTerm->fForcedLogoff )
+=1 613 2
++    pTerm->fForcedLogoff = FALSE;
+=1 614 6
++    //
++    // A logon that Terminal Services hands over (one session, tsession.c)
++    // comes to the GINA as an authenticated one
++    //
++
++    SasType = pTerm->SasType;
++    if (g_fPreReconnectAtLogon) {
++        g_fPreReconnectAtLogon = FALSE;
++        SasType = WLX_SAS_TYPE_AUTHENTICATED;
++        TsDesktopReady(pTerm);
++    }
++
++LoggedOut:
+=1 619 2
++            SasType,
+=1 622 8
++    TsTrace("the logon dialog: %d, SAS %lu", WlxResult, pTerm->SasType);
++
++    if (WlxResult == WLX_SAS_ACTION_SWITCH_CONSOLE || g_fPreReconnectAtLogon) {
++        g_fPreReconnectAtLogon = FALSE;
++        SasType = WLX_SAS_TYPE_AUTHENTICATED;
++        TsDesktopReady(pTerm);
++        goto LoggedOut;
++    }
+=1 629 8
++        WinStationSetInformationW(
+=1 638 7
++    if (WlxResult == WLX_SAS_ACTION_LOGON && SasType == WLX_SAS_TYPE_AUTHENTICATED &&
++        !TsLogonTransferred(&MprInfo, hToken, &pLogonSid))
++    {
+=1 2893 3 -4
+=1 645 14
++            WlxResult = TsLogon(pTerm, &MprInfo, hToken, SasType == WLX_SAS_TYPE_AUTHENTICATED);
++            TsTrace("the logon: %d", WlxResult);
+=1 660 668
 +    ShellNotifyThemeUserChange( pTerm, SHELL_ULT_STARTSHELL, NULL );
-=1 1327 1034
+=1 1327 24
++    //
++    // The desktop of the user comes when their shell says that it is ready
++    // (LoggedonDlgProc), not empty before
++    //
++
++    if (pTerm->Gina.pShellSwitchWhenReady != NULL) {
++        pTerm->Gina.pShellSwitchWhenReady(SHELL_SWITCH_CREATE, pTerm->Gina.pGinaContext);
++    }
+=1 1350 69
++    //
++    // (the Welcome screen is told first, so that it does not come back half drawn)
++    //
++
++    if (g_pTerminals != NULL && g_pTerminals->Gina.pShellStatusHostPowerEvent != NULL) {
++        g_pTerminals->Gina.pShellStatusHostPowerEvent();
++    }
+=1 1419 67
++    if (pTerm->Gina.pShellIsFriendlyUIActive && pTerm->Gina.pShellIsFriendlyUIActive()) {
++
++        //
++        // The Welcome screen: no security dialog. Ctrl+Alt+Del is the task
++        // manager, and the SAS of msgina is Switch User.
++        //
++
++        if (SasType == WLX_SAS_TYPE_SWITCHUSER &&
++            pTerm->Gina.pShellReturnToWelcome != NULL &&
++            !IsLocked(pTerm->WinlogonState)) {
++
++            Result = TsSwitchUser(pTerm);
++            if (Result == WLX_SAS_ACTION_NONE) {
++                pTerm->WinlogonState = Winsta_LoggedOnUser;
++            }
+=1 1873 3 8
++        Result = (SasType == WLX_SAS_TYPE_CTRL_ALT_DEL) ?
++                    WLX_SAS_ACTION_TASKLIST : WLX_SAS_ACTION_NONE;
++        if (pTerm->WinlogonState == Winsta_LoggedOn_SAS) {
++            pTerm->WinlogonState = Winsta_LoggedOnUser;
++        }
++
++        goto GinaDone;
++    }
+=1 1485 19
++        WinStationSetInformationW(
+=1 1505 18
++        WinStationSetInformationW(
+=1 638 7
++GinaDone:
+=1 1530 145
++    TsReportLock(pTerm, TRUE);
+=1 1674 6
+=1 1682 21
++        if (pTerm->SasType == WLX_SAS_TYPE_AUTHENTICATED)
++        {
++            //
++            // The session is disconnected, or connected again: who connects
++            // to it has logged on to do so
++            //
++
++            Result = WLX_SAS_ACTION_UNLOCK_WKSTA;
+=1 1974 3
+=1 1703 9
++                TsReportLock(pTerm, FALSE);
+=1 1712 51
++            TsReportLock(pTerm, FALSE);
+=1 1762 21
++            WinStationSetInformationW(
+=1 1784 17
++            WinStationSetInformationW(
+=1 1802 23
++                TsReportLock(pTerm, FALSE);
+=1 1825 28
++        TsReportLock(pTerm, FALSE);
+=1 1853 8
++        TsDesktopReady(pTerm);
++        TsReportLock(pTerm, FALSE);
++
++        //
++        // (the security dialog that chose the lock is gone)
++        //
++
++        if (PriorState == Winsta_LoggedOn_SAS)
++        {
++            PriorState = Winsta_LoggedOnUser;
++        }
+=1 1862 47
++    BOOL    ToWelcome = FALSE;
++    DWORD   UserCount;
+=1 1909 20
++    //
++    // With several users at the Welcome screen a secure screen saver ends
++    // there, not in the lock dialog
++    //
++
++    if (!WkstaLocked && pTerm->UserLoggedOn && TsIsWelcomeSwitching(pTerm) &&
++        pTerm->Gina.pShellGetUserList != NULL && pTerm->Gina.pShellSwitchUser != NULL &&
++        pTerm->Gina.pShellGetUserList(TRUE, &UserCount, NULL) == ERROR_SUCCESS &&
++        UserCount > 1 && !GetSystemMetrics(SM_REMOTESESSION))
++    {
++        ToWelcome = TRUE;
++    }
++
++    pTerm->fLockAfterScreenSaver = FALSE;
+=1 1928 19
++            if (pTerm->WinlogonState == Winsta_WaitForLogoff ||
++                pTerm->SasType == WLX_SAS_TYPE_AUTHENTICATED ||
++                pTerm->fDisconnected)
++            {
+=1 1968 1
++                Result = 0 ;
+=1 1944 11
++            if (ToWelcome && pTerm->Gina.pShellSwitchUser(TRUE) == ERROR_SUCCESS)
++            {
++                Result = WLX_SAS_ACTION_UNLOCK_WKSTA;
+=1 806 3
+=1 1955 1 4
++            }
+=1 1956 166
++            // Switch to app desktop and release lock. With the Welcome screen
++            // msgina does both when the shell of the user is ready.
++            //
++
++            if (pTerm->Gina.pShellSwitchWhenReady == NULL ||
++                !pTerm->Gina.pShellSwitchWhenReady(SHELL_SWITCH_REGISTER, pTerm->Gina.pGinaContext))
++            {
++                ShellStatusHostEnd(pTerm, HOST_END_HIDE);
+=1 1563 1 4
+=1 1235 3
+=1 2128 9
++        case WM_DESTROY:
++
++            if (pTerm != NULL && pTerm->Gina.pShellSwitchWhenReady != NULL)
++            {
++                pTerm->Gina.pShellSwitchWhenReady(SHELL_SWITCH_CANCEL, NULL);
++            }
++
++            return(FALSE);
+=1 2136 225
 =1 177 2
 +//  Function:   SetMsvProcessOptions
 +//
@@ -119,15 +303,8 @@
 +        pTerm->Gina.pShellNotifyThemeUserChange(eUserLogType, hToken);
 =1 211 3
 =1 2361 7
-+
-+    //
-+    // The user is logged on and the desktop is theirs: the host of the
-+    // Welcome screen ends.
-+    //
-+
-+    ShellStatusHostEnd(pTerm, HOST_END_HIDE);
-+
-=1 2368 117
+=1 1515 2
+=1 2370 115
 +    //
 +    // The Welcome screen: once the GINA is initialized (which makes what the
 +    // status host needs), on this thread (that of the Winlogon desktop), and
@@ -143,14 +320,72 @@
 +        //
 +
 +        SetMsvProcessOptions();
-=1 2492 351
+=1 2492 47
++        // Session 0 without a monitor or a client has nobody to log on
++        //
++
++        TsWaitBeforeLogon(pTerm);
+=1 2537 24
++            if (!g_fPreReconnectAtLogon)
++            {
+=1 2561 1 4
++            }
+=1 2562 114
++        if (g_IsTerminalServer) {
++
++            if (WlxResult == WLX_SAS_ACTION_RECONNECTED) {
++
++                //
++                // The user is at their other session by now. This one ends, or, if it
++                // is session 0, goes back to its logon screen.
++                //
++
++                if (!g_Console) {
+=1 1944 3 4
+=1 2869 1
++                ShellStatusHostEnd(pTerm, HOST_END_HIDE);
++
++            } else if (WlxResult == WLX_SAS_ACTION_LOGOFF) {
++
++                //
++                // Cancel, or a logon that was refused: the client is let go
++                //
++
++                if (!g_Console && !IsActiveConsole()) {
+=1 1944 3 4
++            } else if (WlxResult == WLX_SAS_ACTION_NONE &&
++                       pTerm->SasType == WLX_SAS_TYPE_CTRL_ALT_DEL &&
++                       !IsActiveConsole() &&
++                       GetProfileInt(APPLICATION_NAME, TEXT("DisableIdleLogonTimeout"), 0) != 1) {
++
++                //
++                // Nobody logged on for LOGON_TIMEOUT seconds: the client is let go
++                //
++
++                TsTrace("nobody logged on in time");
++                if (!g_Console) {
+=1 1944 3 4
++                if (!pTerm->fDisconnected) {
++                    WinStationDisconnect(SERVERNAME_CURRENT, LOGONID_CURRENT, TRUE);
+=1 761 4 4
+=1 2700 39
++            if (pTerm->SasType == WLX_SAS_TYPE_SCRNSVR_TIMEOUT && !pTerm->fDisconnected)
+=1 2740 103
 +            //
 +            // The theme of the user (the XP winlogon tells msgina, which tells
 +            // the theme service).
 +            //
 +
 +            ShellNotifyThemeUserChange( pTerm, SHELL_ULT_LOGON, pTerm->pWinStaWinlogon->hToken );
-=1 2842 35
++
++            if (g_IsTerminalServer && !pTerm->fSingleSession) {
++                TsHangUp(pTerm, FALSE);
++            }
+=1 2842 33
++        if (pTerm->Gina.pShellSwitchWhenReady != NULL) {
++            pTerm->Gina.pShellSwitchWhenReady(SHELL_SWITCH_CANCEL, NULL);
++        }
+=1 2874 3
 +        //
 +        // Back on the Winlogon desktop to log off or shut down: the host of
 +        // the Welcome screen again, for the status of the logoff and for the
@@ -159,13 +394,22 @@
 +
 +        ShellStatusHostBegin(pTerm,
 +                             IsShutdown(WlxResult) ? HOST_START_SHUTDOWN : HOST_START_NORMAL);
-=1 2876 21
-+        // XP: and Terminal Services
+=1 2876 35
++        // XP: and then Terminal Services
 +        //
 +
 +        if (g_IsTerminalServer) {
 +            NotifyLogoffToTermSrv();
-=1 2894 235
+=1 336 3
+=1 2911 9
++        //
++        // Session 0 goes on. If a client is at it, the client is let go: the
++        // next logon there is that of another connection.
++        //
++
++        if (g_IsTerminalServer && !IsActiveConsole()) {
++            WinStationDisconnect(SERVERNAME_CURRENT, LOGONID_CURRENT, TRUE);
+=1 2918 211
 +//
 +// The logon at the console and Terminal Services, as winlogon.exe of the XP CD
 +// has it (the W2K source this file comes from tells the service at once, and
@@ -245,6 +489,8 @@
 +
 +    LeaveCriticalSection( &g_ConsoleNotifyLock );
 +
++    TsLogonKnown();
++
 +    if (g_ConsoleNotifyThread != NULL) {
 +        WaitForSingleObject( g_ConsoleNotifyThread, INFINITE );
 +        CloseHandle( g_ConsoleNotifyThread );
@@ -291,11 +537,25 @@
 +            KdPrint(( "ConsoleNotifyLogonThread: _WinStationNotifyLogon, Error=%lx\n", Error ));
 +
 +        } else {
++            TsLogonKnown();
 +            g_ConsoleNotified = TRUE;
 =1 235 3
 +    LeaveCriticalSection( &g_ConsoleNotifyLock );
 +
 +    return Error;
++}
++
++VOID
++ConsoleLogonTold(
++    VOID
++    )
++{
++    if (!g_ConsoleNotifyLockReady) {
++        InitializeCriticalSection( &g_ConsoleNotifyLock );
++        g_ConsoleNotifyLockReady = TRUE;
++    }
++
++    g_ConsoleNotified = TRUE;
 +}
 +
 +VOID
@@ -319,6 +579,13 @@
 +    //
 +
 +    NotifyLogoffToTermSrv();
++
++    //
++    // From here until the thread has told it, Terminal Services does not
++    // know whose session this is, and is not to connect it to anyone
++    //
++
++    TsLogonBegins();
 +
 +    EnterCriticalSection( &g_ConsoleNotifyLock );
 +
@@ -351,12 +618,4 @@
 +            g_ConsoleNotifyCancel = NULL;
 +            ConsoleNotifyFree();
 +            LeaveCriticalSection( &g_ConsoleNotifyLock );
-=1 761 4 -4
-=1 3129 49
-+    // XP: a thread tells Terminal Services of the logon at the console, when
-+    // the service is ready
-+    //
-+    if (g_Console) {
-+        ConsoleNotifyLogon(pTerm, pMprInfo->pszUserName, pMprInfo->pszDomain, hToken);
-+        return WLX_SAS_ACTION_LOGON;
-=1 3175 203
+=1 761 3 -4

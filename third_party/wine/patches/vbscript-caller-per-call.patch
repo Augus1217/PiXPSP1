@@ -1,0 +1,141 @@
+Every call into a script has a caller object of its own, so that the chain SID_GetCaller gives ends (MSHTML follows it to the end).
+
+--- a/dlls/vbscript/vbdisp.c
++++ b/dlls/vbscript/vbdisp.c
+@@ -413,7 +413,8 @@
+         VARIANT *pvarRes, EXCEPINFO *pei, IServiceProvider *pspCaller)
+ {
+     vbdisp_t *This = impl_from_IDispatchEx(iface);
+-    IServiceProvider *prev_caller;
++    struct vbcaller *prev_caller;
++    script_ctx_t *ctx;
+     HRESULT hres;
+ 
+     TRACE("(%p)->(%lx %lx %x %p %p %p %p)\n", This, id, lcid, wFlags, pdp, pvarRes, pei, pspCaller);
+@@ -424,16 +425,14 @@
+     if(pvarRes)
+         V_VT(pvarRes) = VT_EMPTY;
+ 
+-    prev_caller = This->desc->ctx->vbcaller->caller;
+-    This->desc->ctx->vbcaller->caller = pspCaller;
+-    if(pspCaller)
+-        IServiceProvider_AddRef(pspCaller);
++    ctx = This->desc->ctx;
++    hres = push_vbcaller(ctx, pspCaller, &prev_caller);
++    if(FAILED(hres))
++        return hres;
+ 
+     hres = invoke_vbdisp(This, id, wFlags, TRUE, pdp, pvarRes);
+ 
+-    This->desc->ctx->vbcaller->caller = prev_caller;
+-    if(pspCaller)
+-        IServiceProvider_Release(pspCaller);
++    pop_vbcaller(ctx, prev_caller);
+     return hres;
+ }
+ 
+@@ -1461,7 +1460,8 @@
+         VARIANT *pvarRes, EXCEPINFO *pei, IServiceProvider *pspCaller)
+ {
+     ScriptDisp *This = ScriptDisp_from_IDispatchEx(iface);
+-    IServiceProvider *prev_caller;
++    struct vbcaller *prev_caller;
++    script_ctx_t *ctx;
+     HRESULT hres;
+ 
+     TRACE("(%p)->(%lx %lx %x %p %p %p %p)\n", This, id, lcid, wFlags, pdp, pvarRes, pei, pspCaller);
+@@ -1469,10 +1469,10 @@
+     if (!This->ctx)
+         return E_UNEXPECTED;
+ 
+-    prev_caller = This->ctx->vbcaller->caller;
+-    This->ctx->vbcaller->caller = pspCaller;
+-    if(pspCaller)
+-        IServiceProvider_AddRef(pspCaller);
++    ctx = This->ctx;
++    hres = push_vbcaller(ctx, pspCaller, &prev_caller);
++    if(FAILED(hres))
++        return hres;
+ 
+     if (id & DISPID_FUNCTION_MASK)
+     {
+@@ -1511,9 +1511,7 @@
+     hres = invoke_variant_prop(This->ctx, &This->global_vars[id - 1]->v, wFlags, pdp, pvarRes);
+ 
+ done:
+-    This->ctx->vbcaller->caller = prev_caller;
+-    if(pspCaller)
+-        IServiceProvider_Release(pspCaller);
++    pop_vbcaller(ctx, prev_caller);
+     return hres;
+ }
+ 
+--- a/dlls/vbscript/vbscript.c
++++ b/dlls/vbscript/vbscript.c
+@@ -423,7 +423,7 @@
+ 
+     if(IsEqualGUID(guidService, &IID_IActiveScriptSite)) {
+         TRACE("(%p)->(IID_IActiveScriptSite)\n", This);
+-        if(This->ctx->site)
++        if(This->ctx && This->ctx->site)
+             return IActiveScriptSite_QueryInterface(This->ctx->site, riid, ppv);
+         *ppv = NULL;
+         return E_NOINTERFACE;
+@@ -441,7 +441,7 @@
+      * itself goes to the host, through the IServiceProvider of the script site: MSHTML answers SID_SContainerDispatch
+      * there with the calling document, which the Help Center needs to trust a page's calls; WMI's scripting asks
+      * for an IWbemContext (seen from prnmngr.vbs). WINE-PARITY.md, step 3. */
+-    if(This->ctx->site) {
++    if(This->ctx && This->ctx->site) {
+         IServiceProvider *sp;
+         HRESULT hres;
+ 
+@@ -478,6 +478,36 @@
+     return ret;
+ }
+ 
++/* PiXP: a caller object for every call into the script, not one for the engine: see push_jscaller in jscript/jsutils.c */
++HRESULT push_vbcaller(script_ctx_t *ctx, IServiceProvider *caller, struct vbcaller **prev)
++{
++    struct vbcaller *vbcaller = create_vbcaller();
++
++    if(!vbcaller)
++        return E_OUTOFMEMORY;
++
++    if(caller)
++        IServiceProvider_AddRef(caller);
++    vbcaller->ctx = ctx;
++    vbcaller->caller = caller;
++    *prev = ctx->vbcaller;
++    ctx->vbcaller = vbcaller;
++    return S_OK;
++}
++
++void pop_vbcaller(script_ctx_t *ctx, struct vbcaller *prev)
++{
++    struct vbcaller *vbcaller = ctx->vbcaller;
++    IServiceProvider *caller = vbcaller->caller;
++
++    ctx->vbcaller = prev;
++    vbcaller->ctx = NULL;
++    vbcaller->caller = SP_CALLER_UNINITIALIZED;
++    IServiceProvider_Release(&vbcaller->IServiceProvider_iface);
++    if(caller)
++        IServiceProvider_Release(caller);
++}
++
+ static inline VBScriptError *impl_from_IActiveScriptError(IActiveScriptError *iface)
+ {
+     return CONTAINING_RECORD(iface, VBScriptError, IActiveScriptError_iface);
+--- a/dlls/vbscript/vbscript.h
++++ b/dlls/vbscript/vbscript.h
+@@ -214,6 +214,9 @@
+     struct list named_items;
+ };
+ 
++HRESULT push_vbcaller(script_ctx_t*,IServiceProvider*,struct vbcaller**);
++void pop_vbcaller(script_ctx_t*,struct vbcaller*);
++
+ HRESULT init_global(script_ctx_t*);
+ HRESULT init_err(script_ctx_t*);
+ 

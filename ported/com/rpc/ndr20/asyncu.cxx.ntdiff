@@ -5,6 +5,8 @@
 +#if defined(_IA64_) || defined(_ARM64_)
 =1 177 948
 +#if defined(_IA64_) || defined(_ARM64_)
-=1 1126 324
++                                  NewOiFlags.HasExtensions ? NDRP_FLOAT_ARG_MASK( pHeaderExts )
+=1 1127 323
 +#if defined(_IA64_) || defined(_ARM64_)
-=1 1451 801
++                                  NewOiFlags.HasExtensions ? NDRP_FLOAT_ARG_MASK( pHeaderExts )
+=1 1452 800

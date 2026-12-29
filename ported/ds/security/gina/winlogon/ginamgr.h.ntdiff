@@ -1,16 +1,38 @@
 #ntdiff w2k/private/windows/gina/winlogon/ginamgr.h
 #sha256 2d2b2a89f4ca54afa7432e150f647414454dc1b2559129fd1a9a844da67d93ce
 #crlf
-=1 1 114
+=1 1 93
++typedef
++VOID (WINAPI * PWLX_SESSIONNOTIFY)(
++    PVOID);
++
++typedef
++BOOL (WINAPI * PWLX_GETCONSOLESWITCHCREDENTIALS)(
++    PVOID, PVOID);
+=1 93 20
++#define WLX_RECONNECTNOTIFY_NAME         "WlxReconnectNotify"
++#define WLX_DISCONNECTNOTIFY_NAME        "WlxDisconnectNotify"
++#define WLX_GETCONSOLESWITCHCREDENTIALS_NAME "WlxGetConsoleSwitchCredentials"
++
++
 +//
 +// Exports of the XP msgina by ordinal (public\internal\ds\inc\msginaexports.h)
 +//
 +
++#define SHELL_ORDINAL_GETUSERLIST               1
 +#define SHELL_ORDINAL_ISFRIENDLYUIACTIVE        2
++#define SHELL_ORDINAL_SWITCHUSER                4
 +#define SHELL_ORDINAL_NOTIFYTHEMEUSERCHANGE     10
 +#define SHELL_ORDINAL_STATUSHOSTBEGIN           11
 +#define SHELL_ORDINAL_STATUSHOSTEND             12
++#define SHELL_ORDINAL_SWITCHWHENREADY           15
 +#define SHELL_ORDINAL_STATUSHOSTSHUTTINGDOWN    18
++#define SHELL_ORDINAL_ISMULTIPLEUSERSENABLED    20
++#define SHELL_ORDINAL_RETURNTOWELCOME           21
++#define SHELL_ORDINAL_ACQUIRELOGONMUTEX         24
++#define SHELL_ORDINAL_RELEASELOGONMUTEX         25
++#define SHELL_ORDINAL_STATUSHOSTPOWEREVENT  22
++#define SHELL_ORDINAL_SIGNALSHUTDOWN            26
 +#define SHELL_ORDINAL_STATUSHOSTHIDE            27
 +#define SHELL_ORDINAL_STATUSHOSTSHOW            28
 +
@@ -41,7 +63,25 @@
 +#define SHELL_ULT_STARTSHELL    3
 +
 +typedef VOID (WINAPI * PSHELL_NOTIFYTHEMEUSERCHANGE)(UINT eUserLogType, HANDLE hToken);
++
++//
++// Switch User, and the desktop that is switched when the shell is ready
++// (SWITCHTYPE of msginaexports.h)
++//
++
++#define SHELL_SWITCH_CREATE     0
++#define SHELL_SWITCH_REGISTER   1
++#define SHELL_SWITCH_CANCEL     2
++
++typedef DWORD (WINAPI * PSHELL_GETUSERLIST)(BOOL fRemoveGuest, DWORD * pdwReturnEntryCount, PVOID * pvData);
++typedef DWORD (WINAPI * PSHELL_SWITCHUSER)(BOOL fWait);
++typedef BOOL (WINAPI * PSHELL_SWITCHWHENREADY)(UINT eSwitchType, PVOID pWlxContext);
++typedef DWORD (WINAPI * PSHELL_RETURNTOWELCOME)(BOOL fUnlock);
++typedef VOID (WINAPI * PSHELL_RELEASELOGONMUTEX)(BOOL fSignalEvent);
 =1 114 24
++    PWLX_SESSIONNOTIFY        pWlxReconnectNotify;              // (may be NULL)
++    PWLX_SESSIONNOTIFY        pWlxDisconnectNotify;             // (may be NULL)
++    PWLX_GETCONSOLESWITCHCREDENTIALS pWlxGetConsoleSwitchCredentials;   // (may be NULL)
 +
 +    //
 +    // The Welcome screen of Windows XP. The XP winlogon calls these exports of
@@ -57,4 +97,13 @@
 +    PSHELL_STATUSHOSTNOTIFY   pShellStatusHostHide;             // ordinal 27
 +    PSHELL_STATUSHOSTNOTIFY   pShellStatusHostShow;             // ordinal 28
 +    PSHELL_NOTIFYTHEMEUSERCHANGE pShellNotifyThemeUserChange;   // ordinal 10
++    PSHELL_GETUSERLIST        pShellGetUserList;                // ordinal 1
++    PSHELL_SWITCHUSER         pShellSwitchUser;                 // ordinal 4
++    PSHELL_SWITCHWHENREADY    pShellSwitchWhenReady;            // ordinal 15
++    PSHELL_ISFRIENDLYUIACTIVE pShellIsMultipleUsersEnabled;     // ordinal 20
++    PSHELL_RETURNTOWELCOME    pShellReturnToWelcome;            // ordinal 21
++    PSHELL_STATUSHOSTNOTIFY   pShellAcquireLogonMutex;          // ordinal 24
++    PSHELL_RELEASELOGONMUTEX  pShellReleaseLogonMutex;          // ordinal 25
++    PSHELL_STATUSHOSTNOTIFY   pShellSignalShutdown;             // ordinal 26
++    PSHELL_STATUSHOSTNOTIFY   pShellStatusHostPowerEvent;       // ordinal 22
 =1 138 40

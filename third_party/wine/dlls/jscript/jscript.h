@@ -485,6 +485,8 @@ HRESULT create_vbarray_constr(script_ctx_t*,jsdisp_t*,jsdisp_t**);
 
 IUnknown *create_ax_site(script_ctx_t*);
 HRESULT create_jscaller(script_ctx_t*);
+HRESULT push_jscaller(script_ctx_t*,IServiceProvider*,JSCaller**);
+void pop_jscaller(script_ctx_t*,JSCaller*);
 void release_event_sinks(script_ctx_t*); /* PiXP */
 
 #define REM_CHECK_GLOBAL   0x0001

@@ -113,6 +113,14 @@
 +    ULONG CurrentMode;
 +    ULONG ModeCount;
 +    ULONG BootStride;
++
++    //
++    // What the VideoCore answered to the last request for a mode (0: whether it answered,
++    // then width, height, bits, length, scan line), and how many modes it refused.
++    //
++
++    ULONG ModeAnswer[6];
++    ULONG ModeRefusals;
 +    BOOLEAN SetDefaultMode;
 +    BCM_MODE Modes[BCM_MAXIMUM_MODES];
 =1 113 2
@@ -439,9 +447,17 @@
 +    Message[28] = 0;
 +    Message[29] = 0;
 +
++    VideoPortZeroMemory(hwDeviceExtension->ModeAnswer, sizeof(hwDeviceExtension->ModeAnswer));
 +    if (!BcmMailboxProperty(hwDeviceExtension->Mailbox, Message, 30)) {
 +        return FALSE;
 +    }
++
++    hwDeviceExtension->ModeAnswer[0] = 1;
++    hwDeviceExtension->ModeAnswer[1] = Message[5];
++    hwDeviceExtension->ModeAnswer[2] = Message[6];
++    hwDeviceExtension->ModeAnswer[3] = Message[15];
++    hwDeviceExtension->ModeAnswer[4] = Message[24];
++    hwDeviceExtension->ModeAnswer[5] = Message[28];
 +
 +    if (Message[5] != Mode->Width || Message[6] != Mode->Height ||
 +        Message[15] != Mode->BitsPerPixel || Message[23] == 0 || Message[24] == 0) {
@@ -455,6 +471,37 @@
 +    *Length = Message[24];
 +    *Stride = Message[28];
 +    return TRUE;
++}
++
++static
++VOID
++BcmRecordRefusal(
++    PHW_DEVICE_EXTENSION hwDeviceExtension,
++    ULONG Index,
++    ULONG Expected
+=1 204 6
++    Leaves a record of a mode the VideoCore did not give in the device's key of the
++    registry (Control\Video\{...}\0000, LastRefusedMode): win32k answers a refusal with
++    640 by 480 and writes nothing down, so on a board nobody could say why the screen
++    came back small after a Remote Desktop session. Twelve numbers of 32 bits:
++
++        0      how many refusals since the start
++        1 - 4  asked for: width, height, bits per pixel, scan line
++        5      1 if the VideoCore answered the request at all
++        6 - 10 answered: width, height, bits per pixel, length of the buffer, scan line
++        11     the mode (number in the list) that was set before
+=1 224 4
++    ULONG Record[12];
++
++    hwDeviceExtension->ModeRefusals += 1;
++    Record[0] = hwDeviceExtension->ModeRefusals;
++    Record[1] = hwDeviceExtension->Modes[Index].Width;
++    Record[2] = hwDeviceExtension->Modes[Index].Height;
++    Record[3] = hwDeviceExtension->Modes[Index].BitsPerPixel;
++    Record[4] = Expected;
++    VideoPortMoveMemory(&Record[5], hwDeviceExtension->ModeAnswer, sizeof(hwDeviceExtension->ModeAnswer));
++    Record[11] = hwDeviceExtension->CurrentMode;
++    VideoPortSetRegistryParameters(hwDeviceExtension, L"LastRefusedMode", Record, sizeof(Record));
 +}
 +
 +static
@@ -483,6 +530,7 @@
 +    Given = BcmRequestMode(hwDeviceExtension, Index, &Base, &Length, &Stride);
 +    if (!Given || Stride != Expected) {
 +        VideoDebugPrint((1, "BcmVideo: mode %d not given (scan line %d for %d)\n", Index, Given ? Stride : 0, Expected));
++        BcmRecordRefusal(hwDeviceExtension, Index, Expected);
 +        if (Index == Previous ||
 +            !BcmRequestMode(hwDeviceExtension, Previous, &Base, &Length, &Stride)) {
 =1 684 3 4

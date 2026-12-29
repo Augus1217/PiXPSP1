@@ -5697,8 +5697,8 @@ static const MIDL_TYPE_FORMAT_STRING __MIDL_TypeFormatString =
         0x0,
         NdrFcShort(0xffe2),	/* Offset= -30 (1322) */
         0x08,	/* FC_LONG */
-        0xb8,	/* FC_INT3264 */
-        0xb8,	/* FC_INT3264 */
+        0x08,	/* FC_LONG */
+        0x08,	/* FC_LONG */
         0x08,	/* FC_LONG */
         0x5c,	/* FC_PAD */
         0x5b,	/* FC_END */
@@ -6134,7 +6134,7 @@ static const MIDL_TYPE_FORMAT_STRING __MIDL_TypeFormatString =
         NdrFcShort(0x8),	/* 8 */
         NdrFcShort(0x0),
         NdrFcShort(0x0),	/* Offset= 0 (1914) */
-        0xb8,	/* FC_INT3264 */
+        0x08,	/* FC_LONG */
         0x06,	/* FC_SHORT */
         0x3e,	/* FC_STRUCTPAD2 */
         0x5b,	/* FC_END */

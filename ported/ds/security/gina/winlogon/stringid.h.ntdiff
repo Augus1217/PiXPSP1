@@ -1,4 +1,18 @@
 #ntdiff w2k/private/windows/gina/winlogon/stringid.h
 #sha256 937be465ea2a0eecc8f09aabf724982b6311e478fc673157ce0b14cd9df5e30a
 #crlf
-=1 1 122
+=1 1 22
++#define IDS_RAS_CLOSE_ONE               1533
++#define IDS_RAS_CLOSE_SEVERAL           1534
+=1 23 94
++// (the numbers and texts of XP's winlogon.exe)
++#define IDS_SINGLE_LOGOFF_USER_FOR_ADMIN              2015
++#define IDS_SINGLE_USER_OR_ADMIN_ONLY                 2016
++#define IDS_SINGLE_CONNECTION_BUSY                    2017
++#define IDS_MULTIUSER_LOOPBACK                        2018
++#define IDS_MULTIUSER_TOO_MANY_CONNECTIONS            2019
++#define IDS_MULTIUSER_OTHER_USER_ACTIVE               2020
++#define IDS_MULTIUSER_OTHER_USER_REFUSED              2021
++#define IDS_MULTIUSER_CONNECT_FAILED_NO_SESSION       2022
++#define IDS_MULTIUSER_ACCOUNT_RESTRICTION             2023
+=1 116 7

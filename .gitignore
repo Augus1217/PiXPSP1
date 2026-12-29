@@ -200,6 +200,7 @@ ported/ds/security/gina/winlogon/*
 !ported/ds/security/gina/winlogon/makefile*
 !ported/ds/security/gina/winlogon/shutinit.*
 !ported/ds/security/gina/winlogon/noenroll.c
+!ported/ds/security/gina/winlogon/tsession.*
 ported/base/wmi/dll/tracelib.h
 ported/public/sdk/inc/winbase.h
 ported/com/rpc/runtime/mtrt/rpctrans.hxx

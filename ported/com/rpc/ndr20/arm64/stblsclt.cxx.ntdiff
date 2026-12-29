@@ -48,7 +48,10 @@
 +                             GeneralRegisters,
 +                             FloatRegisters,
 +                             StackArguments );
-=1 2156 57
+=1 2156 54
++                FloatArgMask = NDRP_FLOAT_ARG_MASK( pExts );
++                }
++
 +            cArguments = ((PNDR_DCOM_OI2_PROC_HEADER) ProcFormat)->StackSize / sizeof(REGISTER_TYPE);
 +            if ( cArguments > ARM64_MAXIMUM_ARGUMENTS )
 +                RpcRaiseException( RPC_X_BAD_STUB_DATA );

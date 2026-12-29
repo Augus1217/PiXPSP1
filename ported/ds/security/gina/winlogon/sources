@@ -1,7 +1,7 @@
 # winlogon.exe of the port. The XP tree has no winlogon (ds\security\gina holds only a test stub,
 # sunlogon); this is that of Windows 2000 (private\windows\gina\winlogon, the *.ntdiff here are edit
 # scripts over it), brought to the headers and the GINA interface of XP, with the port's own shutinit.c
-# (the tree of Windows 2000 lacks it).
+# (the tree of Windows 2000 lacks it) and tsession.c (the sessions of Terminal Services as XP has them).
 
 TARGETNAME=winlogon
 TARGETPATH=obj
@@ -33,6 +33,7 @@ SOURCES= \
          shutinit.idl   \
          access.c       \
          noenroll.c     \
+         tsession.c     \
          nddeagnt.c     \
          debug.c        \
          callback.c     \
@@ -94,11 +95,14 @@ LINKLIBS= \
          $(SDK_LIB_PATH)\setupapi.lib \
          $(SDK_LIB_PATH)\ole32.lib \
          $(SDK_LIB_PATH)\secur32.lib \
+         $(SDK_LIB_PATH)\winsta.lib \
+         $(TERMSRV_LIB_PATH)\rdfilter.lib \
+         $(SDK_LIB_PATH)\uuid.lib \
          $(DS_LIB_PATH)\profmap.lib \
          $(SDK_LIB_PATH)\nddeapi.lib \
          $(DS_LIB_PATH)\netapi32p.lib \
          $(DS_LIB_PATH)\rsa32.lib \
          $(DS_LIB_PATH)\wxapisrv.lib
 
-DELAYLOAD=winmm.dll;netapi32.dll;ole32.dll;crypt32.dll
+DELAYLOAD=winmm.dll;netapi32.dll;ole32.dll;crypt32.dll;winsta.dll
 DLOAD_ERROR_HANDLER=kernel32

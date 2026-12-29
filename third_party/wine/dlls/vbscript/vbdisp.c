@@ -413,7 +413,8 @@ static HRESULT WINAPI DispatchEx_InvokeEx(IDispatchEx *iface, DISPID id, LCID lc
         VARIANT *pvarRes, EXCEPINFO *pei, IServiceProvider *pspCaller)
 {
     vbdisp_t *This = impl_from_IDispatchEx(iface);
-    IServiceProvider *prev_caller;
+    struct vbcaller *prev_caller;
+    script_ctx_t *ctx;
     HRESULT hres;
 
     TRACE("(%p)->(%lx %lx %x %p %p %p %p)\n", This, id, lcid, wFlags, pdp, pvarRes, pei, pspCaller);
@@ -424,16 +425,14 @@ static HRESULT WINAPI DispatchEx_InvokeEx(IDispatchEx *iface, DISPID id, LCID lc
     if(pvarRes)
         V_VT(pvarRes) = VT_EMPTY;
 
-    prev_caller = This->desc->ctx->vbcaller->caller;
-    This->desc->ctx->vbcaller->caller = pspCaller;
-    if(pspCaller)
-        IServiceProvider_AddRef(pspCaller);
+    ctx = This->desc->ctx;
+    hres = push_vbcaller(ctx, pspCaller, &prev_caller);
+    if(FAILED(hres))
+        return hres;
 
     hres = invoke_vbdisp(This, id, wFlags, TRUE, pdp, pvarRes);
 
-    This->desc->ctx->vbcaller->caller = prev_caller;
-    if(pspCaller)
-        IServiceProvider_Release(pspCaller);
+    pop_vbcaller(ctx, prev_caller);
     return hres;
 }
 
@@ -1461,7 +1460,8 @@ static HRESULT WINAPI ScriptDisp_InvokeEx(IDispatchEx *iface, DISPID id, LCID lc
         VARIANT *pvarRes, EXCEPINFO *pei, IServiceProvider *pspCaller)
 {
     ScriptDisp *This = ScriptDisp_from_IDispatchEx(iface);
-    IServiceProvider *prev_caller;
+    struct vbcaller *prev_caller;
+    script_ctx_t *ctx;
     HRESULT hres;
 
     TRACE("(%p)->(%lx %lx %x %p %p %p %p)\n", This, id, lcid, wFlags, pdp, pvarRes, pei, pspCaller);
@@ -1469,10 +1469,10 @@ static HRESULT WINAPI ScriptDisp_InvokeEx(IDispatchEx *iface, DISPID id, LCID lc
     if (!This->ctx)
         return E_UNEXPECTED;
 
-    prev_caller = This->ctx->vbcaller->caller;
-    This->ctx->vbcaller->caller = pspCaller;
-    if(pspCaller)
-        IServiceProvider_AddRef(pspCaller);
+    ctx = This->ctx;
+    hres = push_vbcaller(ctx, pspCaller, &prev_caller);
+    if(FAILED(hres))
+        return hres;
 
     if (id & DISPID_FUNCTION_MASK)
     {
@@ -1511,9 +1511,7 @@ static HRESULT WINAPI ScriptDisp_InvokeEx(IDispatchEx *iface, DISPID id, LCID lc
     hres = invoke_variant_prop(This->ctx, &This->global_vars[id - 1]->v, wFlags, pdp, pvarRes);
 
 done:
-    This->ctx->vbcaller->caller = prev_caller;
-    if(pspCaller)
-        IServiceProvider_Release(pspCaller);
+    pop_vbcaller(ctx, prev_caller);
     return hres;
 }
 
@@ -1770,6 +1768,23 @@ HRESULT disp_propput(script_ctx_t *ctx, IDispatch *disp, DISPID id, WORD flags, 
 
         TRACE("using IDispatch\n");
         hres = IDispatch_Invoke(disp, id, &IID_NULL, ctx->lcid, flags, dp, NULL, &ei, &err);
+    }
+
+    /* PiXP: "object.property(index) = value" of a property that takes no index and returns an object: the
+     * object refuses the assignment, and Microsoft's engine then assigns to the default member of what the
+     * property returns (recordset.Fields("name") = value). */
+    if((hres == DISP_E_BADPARAMCOUNT || hres == DISP_E_MEMBERNOTFOUND) && id != DISPID_VALUE
+       && dp->cArgs > dp->cNamedArgs) {
+        DISPPARAMS no_args = {0};
+        VARIANT v;
+
+        V_VT(&v) = VT_EMPTY;
+        if(SUCCEEDED(disp_call(ctx, disp, id, &no_args, &v))) {
+            if(V_VT(&v) == VT_DISPATCH && V_DISPATCH(&v))
+                hres = disp_propput(ctx, V_DISPATCH(&v), DISPID_VALUE, flags, dp);
+            VariantClear(&v);
+            return hres;
+        }
     }
 
     if(hres == DISP_E_EXCEPTION) {

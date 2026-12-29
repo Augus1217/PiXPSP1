@@ -53,6 +53,7 @@
 +            returnValue = Invoke( pFunc,
 =1 1375 1
 +                          #if defined(_IA64_) || defined(_ARM64_)
-=1 1377 4
++                                  pHeaderExts != NULL ? NDRP_FLOAT_ARG_MASK( pHeaderExts )
+=1 1378 3
 +#endif
 =1 1381 236

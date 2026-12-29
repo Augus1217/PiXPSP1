@@ -214,6 +214,9 @@ struct _script_ctx_t {
     struct list named_items;
 };
 
+HRESULT push_vbcaller(script_ctx_t*,IServiceProvider*,struct vbcaller**);
+void pop_vbcaller(script_ctx_t*,struct vbcaller*);
+
 HRESULT init_global(script_ctx_t*);
 HRESULT init_err(script_ctx_t*);
 

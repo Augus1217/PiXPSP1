@@ -8,4 +8,18 @@
 +#define WL_NOTIFY_DISCONNECT         10
 +#define WL_NOTIFY_RECONNECT          11
 +#define WL_NOTIFY_MAX                12
-=1 166 502
+=1 166 402
++    //
++    // The session (tsession.c)
++    //
++
++    BOOL            fSingleSession;          // the design with one session, as of the last logon
++    BOOL            fDisconnected;           // neither at the monitor nor at a client
++    LONG            SavedScreenSaverTimeout; // of before the disconnection, or -1
++    BOOL            fScreenSaverOff;         // while the session is watched or helped
++    BOOL            fForcedLogoff;           // the next logon screen does not log on by itself
++    BOOL            fSwitchFailed;           // the Welcome screen could not switch to a session
++    BOOL            fLockAfterScreenSaver;   // LockWorkStation while the screen saver ran
+=1 567 64
++#include "tsession.h"
+=1 631 37

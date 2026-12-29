@@ -1,17 +1,38 @@
 #ntdiff w2k/private/windows/gina/winlogon/sas.c
 #sha256 30f0bb02083303ad5bda03fc322d6dd3b018e3263d925a99a2c3c6005c698a7c
 #crlf
-=1 1 670
+=1 1 653
++            //
++            // What concerns the session (tsession.c)
++            //
++
++            if (g_IsTerminalServer && TsSessionNotify(pTerm, wParam, lParam)) {
+=1 605 3
+=1 654 17
 +// (not a notification of the USER of XP)
 +#ifdef LOGON_PLAYPOWERSOUND
 =1 671 4
 +#endif
-=1 675 192
+=1 675 17
+=1 706 40
++                    SetActiveDesktop( pTerm, pTerm->pWinStaWinlogon->PreviousDesktop );
+=1 746 6
+=1 774 38
++                    //
++                    // The monitor has been switched off: no screen saver, but the
++                    // lock that a secure one would have brought
++                    //
 +
-+                    // PiXP: as the winlogon of XP, the notify packages told of both.
-+                    WlWalkNotifyList( pTerm, WL_NOTIFY_RECONNECT );
-+                    break;
++                    if (lParam == 2) {
++                        if (bSecure) {
++                            SendMessage(hwnd, WM_LOGONNOTIFY, LOGON_LOCKWORKSTATION, 0);
++                        }
+=1 813 3
+=1 812 43
+=1 870 1
 +
-+                case SESSION_DISCONNECTED:
-+                    WlWalkNotifyList( pTerm, WL_NOTIFY_DISCONNECT );
-=1 867 399
++                    //
++                    // (without Terminal Services: TsSessionNotify has it otherwise)
++                    //
++
+=1 871 395

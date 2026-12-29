@@ -21,6 +21,16 @@ Abstract:
 
     NdrpArm64ClientArgs   the registers and the stack of a caller, as a block of the format
     Invoke                a block of the format, as the registers and the stack of the routine called
+    NdrpArm64FloatArgMask the mask, of either layout of the procedure's extensions
+
+    There are two layouts. The MIDL of XP knows no ARM64 and writes IA64's:
+    ten bytes of extensions, the last two of them the mask. An IDL compiler
+    that knows ARM64 (Wine's, whose stubs oleaut32.dll has for IDispatch and
+    the other interfaces of Automation, and MIDL since) writes the place of
+    each argument instead: after the eight bytes both have, the number of
+    quadwords (two bytes), the number of places (one byte) and the places, a
+    byte each: 0x80 - 0x87 for x0 - x7, 0x88 - 0x8f for d0 - d7, others for
+    the stack.
 
     Not done (GAPS.md): a structure of more than sixteen bytes passed by
     value, which ARM64 passes by a pointer and the format has in place; a
@@ -45,6 +55,53 @@ NdrpArm64Call(
     REGISTER_TYPE *  StackArguments,
     ulong            cStackArguments
     );
+
+ulong
+NdrpArm64FloatArgMask(
+    void * pHeaderExts
+    )
+/*++
+
+Routine Description:
+
+    The mask of the floating arguments among the first eight, two bits an
+    argument, of the extensions of a procedure's header.
+
+Arguments:
+
+    pHeaderExts - Supplies the extensions, in either layout (see above).
+
+Return Value:
+
+    The mask.
+
+--*/
+{
+    PNDR_PROC_HEADER_EXTS64 pExts = (PNDR_PROC_HEADER_EXTS64) pHeaderExts;
+    uchar *                 pPlaces;
+    ulong                   cPlaces;
+    ulong                   Mask = 0;
+    ulong                   i;
+
+    if ( pExts->Size < sizeof(NDR_PROC_HEADER_EXTS64) )
+        return 0;
+
+    if ( pExts->Size == sizeof(NDR_PROC_HEADER_EXTS64) )
+        return pExts->FloatArgMask;
+
+    pPlaces = (uchar *) pHeaderExts + sizeof(NDR_PROC_HEADER_EXTS64);
+    cPlaces = *pPlaces++;
+    if ( cPlaces > (ulong) pExts->Size - sizeof(NDR_PROC_HEADER_EXTS64) - 1 )
+        cPlaces = (ulong) pExts->Size - sizeof(NDR_PROC_HEADER_EXTS64) - 1;
+
+    for ( i = 0; i < cPlaces && i < ARM64_MASK_ARGUMENTS; i++ )
+        {
+        if ( pPlaces[i] >= 0x88 && pPlaces[i] <= 0x8f )
+            Mask |= 2 << (2 * i);
+        }
+
+    return Mask;
+}
 
 extern "C"
 void

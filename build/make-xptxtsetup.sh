@@ -233,6 +233,11 @@ for g in $(grep -i "InprocServer32.*\"ads\(nw\|nds\)\.dll\"" $O/hivecls.inf | gr
 sed -i -e "/^\(NWCOMPAT\|NDS\)_\(NAMESPACE\|PROVIDER\)_OBJECT=/d" $O/hivecls.inf
 sed -i -e "/SOFTWARE.Microsoft.ADs.Providers.\(NWCOMPAT\|NDS\)\"/d" $O/hivesft.inf
 if [ "${PIXP_ARCH:-arm}" = arm64 ]; then
+    # (the file type of the invitations of Remote Assistance, .MsRcIncident: hivecls.inx has it for the 32-bit
+    # platforms only, #ifndef _WIN64, as XP has no Remote Assistance on Itanium. It is there on ARM64)
+    grep "^\(@@:@3:\)\?HKCR,\"\.\?MsRcIncident" $S/hivecls.inx | sed "s/^@@:@3://" > $T/ra.txt
+    sed -i "/^HKCR,\"Msi.Patch.shell.Open.command\"/r $T/ra.txt" $O/hivecls.inf
+    [ "$(grep -c "^HKCR,\"\.\?MsRcIncident" $O/hivecls.inf)" = 7 ] || { echo "hivecls.inf: the file type of Remote Assistance invitations is not there"; exit 1; }
     # (the registry of the x86 programs, as makefile.inc makes it on a 64-bit platform: hivcls32.inf and
     # hivsft32.inf, the class and software hives by product and then the x86 platform, their keys moved
     # under Wow6432Node by hive32.pl of setupinfs; text setup adds them after the others ([HiveInfs.Fresh],

@@ -1,0 +1,67 @@
+"object.property(index) = value" of a property that takes no index and returns an object goes to the default member of that object, as in the engine of Microsoft (the Remote Assistance pages: incident.Misc("Status") = ...); "variable(index) = value" goes to the default member of the object in the variable (it was an assertion).
+
+--- a/dlls/jscript/engine.c
++++ b/dlls/jscript/engine.c
+@@ -354,6 +354,15 @@
+     }
+ }
+ 
++/* PiXP: a value called, or assigned to with an index: "dictionary(key) = value" of a variable is an assignment to
++ * the default member of the object in it (disp_call_value takes calls alone, and its assertion ended the program). */
++static HRESULT call_value(script_ctx_t *ctx, IDispatch *obj, WORD flags, unsigned argc, jsval_t *argv, jsval_t *r)
++{
++    if(flags & DISPATCH_PROPERTYPUT)
++        return disp_call(ctx, obj, DISPID_VALUE, flags, argc, argv, r);
++    return disp_call_value(ctx, obj, jsval_undefined(), flags, argc, argv, r);
++}
++
+ static HRESULT exprval_call(script_ctx_t *ctx, exprval_t *ref, WORD flags, unsigned argc, jsval_t *argv, jsval_t *r)
+ {
+     jsdisp_t *jsdisp;
+@@ -369,7 +378,7 @@
+             return E_FAIL;
+         }
+ 
+-        return disp_call_value(ctx, get_object(v), jsval_undefined(), flags, argc, argv, r);
++        return call_value(ctx, get_object(v), flags, argc, argv, r);
+     }
+     case EXPRVAL_IDREF:
+         /* ECMA-262 3rd Edition 11.2.3.7 / ECMA-262 5.1 Edition 11.2.3.6 *
+@@ -382,7 +391,7 @@
+                 FIXME("invoke %s\n", debugstr_jsval(v));
+                 hres = E_FAIL;
+             }else {
+-                hres = disp_call_value(ctx, get_object(v), jsval_undefined(), flags, argc, argv, r);
++                hres = call_value(ctx, get_object(v), flags, argc, argv, r);
+             }
+             jsval_release(v);
+             return hres;
+@@ -393,7 +402,7 @@
+ 
+         hres = to_object(ctx, ref->u.val, &obj);
+         if(SUCCEEDED(hres)) {
+-            hres = disp_call_value(ctx, obj, jsval_undefined(), flags, argc, argv, r);
++            hres = call_value(ctx, obj, flags, argc, argv, r);
+             IDispatch_Release(obj);
+         }
+         return hres;
+@@ -2999,6 +3008,19 @@
+         return JS_E_ILLEGAL_ASSIGN;
+ 
+     hres = exprval_call(ctx, &ref, DISPATCH_PROPERTYPUT, argc+1, stack_args(ctx, argc+1), NULL);
++    /* PiXP: "object.property(index) = value" of a property that takes no index and returns an object: the
++     * object refuses the assignment, and Microsoft's engine then assigns to the default member of what the
++     * property returns (incident.Misc("Status") = ... of the Remote Assistance pages, a dictionary). */
++    if((hres == DISP_E_BADPARAMCOUNT || hres == DISP_E_MEMBERNOTFOUND) && argc && ref.type == EXPRVAL_IDREF) {
++        HRESULT get_hres;
++
++        get_hres = disp_propget(ctx, ref.u.idref.disp, ref.u.idref.id, &v);
++        if(SUCCEEDED(get_hres)) {
++            if(is_object_instance(v))
++                hres = disp_call(ctx, get_object(v), DISPID_VALUE, DISPATCH_PROPERTYPUT, argc+1, stack_args(ctx, argc+1), NULL);
++            jsval_release(v);
++        }
++    }
+     if(FAILED(hres))
+         return hres;
+ 

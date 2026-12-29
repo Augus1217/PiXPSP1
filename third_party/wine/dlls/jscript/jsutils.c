@@ -1120,3 +1120,36 @@ HRESULT create_jscaller(script_ctx_t *ctx)
     ctx->jscaller = ret;
     return S_OK;
 }
+
+/* PiXP: every call into the script has a caller object of its own, as in Microsoft's JScript. With one for the
+ * whole engine the chain that SID_GetCaller gives is a ring as soon as a page calls another and that one calls
+ * back, and MSHTML's GetCallerCommandTarget, which follows it to the end, never returns (the helper's window
+ * of Remote Assistance). */
+HRESULT push_jscaller(script_ctx_t *ctx, IServiceProvider *caller, JSCaller **prev)
+{
+    JSCaller *outer = ctx->jscaller;
+    HRESULT hres;
+
+    hres = create_jscaller(ctx);
+    if(FAILED(hres))
+        return hres;
+
+    if(caller)
+        IServiceProvider_AddRef(caller);
+    ctx->jscaller->caller = caller;
+    *prev = outer;
+    return S_OK;
+}
+
+void pop_jscaller(script_ctx_t *ctx, JSCaller *prev)
+{
+    JSCaller *jscaller = ctx->jscaller;
+    IServiceProvider *caller = jscaller->caller;
+
+    ctx->jscaller = prev;
+    jscaller->ctx = NULL;
+    jscaller->caller = SP_CALLER_UNINITIALIZED;
+    IServiceProvider_Release(&jscaller->IServiceProvider_iface);
+    if(caller)
+        IServiceProvider_Release(caller);
+}

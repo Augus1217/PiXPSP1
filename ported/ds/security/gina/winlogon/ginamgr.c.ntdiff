@@ -3,6 +3,17 @@
 #crlf
 =1 1 291
 +    //
++    // What XP added for the sessions of Terminal Services
++    //
++
++    pTerm->Gina.pWlxReconnectNotify = (PWLX_SESSIONNOTIFY)
++        GetProcAddress( pTerm->Gina.hInstance, WLX_RECONNECTNOTIFY_NAME );
++    pTerm->Gina.pWlxDisconnectNotify = (PWLX_SESSIONNOTIFY)
++        GetProcAddress( pTerm->Gina.hInstance, WLX_DISCONNECTNOTIFY_NAME );
++    pTerm->Gina.pWlxGetConsoleSwitchCredentials = (PWLX_GETCONSOLESWITCHCREDENTIALS)
++        GetProcAddress( pTerm->Gina.hInstance, WLX_GETCONSOLESWITCHCREDENTIALS_NAME );
++
++    //
 +    // The Welcome screen: the exports of the XP msgina that start and end the
 +    // host of the friendly logon (logonui.exe), by ordinal, as the XP winlogon
 +    // imports them. Another GINA has none (its ordinals are its own).
@@ -24,6 +35,24 @@
 +            GetProcAddress( pTerm->Gina.hInstance, (LPCSTR) SHELL_ORDINAL_STATUSHOSTSHOW );
 +        pTerm->Gina.pShellNotifyThemeUserChange = (PSHELL_NOTIFYTHEMEUSERCHANGE)
 +            GetProcAddress( pTerm->Gina.hInstance, (LPCSTR) SHELL_ORDINAL_NOTIFYTHEMEUSERCHANGE );
++        pTerm->Gina.pShellGetUserList = (PSHELL_GETUSERLIST)
++            GetProcAddress( pTerm->Gina.hInstance, (LPCSTR) SHELL_ORDINAL_GETUSERLIST );
++        pTerm->Gina.pShellSwitchUser = (PSHELL_SWITCHUSER)
++            GetProcAddress( pTerm->Gina.hInstance, (LPCSTR) SHELL_ORDINAL_SWITCHUSER );
++        pTerm->Gina.pShellSwitchWhenReady = (PSHELL_SWITCHWHENREADY)
++            GetProcAddress( pTerm->Gina.hInstance, (LPCSTR) SHELL_ORDINAL_SWITCHWHENREADY );
++        pTerm->Gina.pShellIsMultipleUsersEnabled = (PSHELL_ISFRIENDLYUIACTIVE)
++            GetProcAddress( pTerm->Gina.hInstance, (LPCSTR) SHELL_ORDINAL_ISMULTIPLEUSERSENABLED );
++        pTerm->Gina.pShellReturnToWelcome = (PSHELL_RETURNTOWELCOME)
++            GetProcAddress( pTerm->Gina.hInstance, (LPCSTR) SHELL_ORDINAL_RETURNTOWELCOME );
++        pTerm->Gina.pShellAcquireLogonMutex = (PSHELL_STATUSHOSTNOTIFY)
++            GetProcAddress( pTerm->Gina.hInstance, (LPCSTR) SHELL_ORDINAL_ACQUIRELOGONMUTEX );
++        pTerm->Gina.pShellReleaseLogonMutex = (PSHELL_RELEASELOGONMUTEX)
++            GetProcAddress( pTerm->Gina.hInstance, (LPCSTR) SHELL_ORDINAL_RELEASELOGONMUTEX );
++        pTerm->Gina.pShellSignalShutdown = (PSHELL_STATUSHOSTNOTIFY)
++            GetProcAddress( pTerm->Gina.hInstance, (LPCSTR) SHELL_ORDINAL_SIGNALSHUTDOWN );
++        pTerm->Gina.pShellStatusHostPowerEvent = (PSHELL_STATUSHOSTNOTIFY)
++            GetProcAddress( pTerm->Gina.hInstance, (LPCSTR) SHELL_ORDINAL_STATUSHOSTPOWEREVENT );
 +
 +        if ( !pTerm->Gina.pShellIsFriendlyUIActive ||
 +             !pTerm->Gina.pShellStatusHostBegin ||

@@ -5810,17 +5810,17 @@ static const MIDL_PROC_FORMAT_STRING __MIDL_ProcFormatString =
 /* 4088 (parameter wp) */
         NdrFcShort(0x48),	/* flags: in, base type */
         NdrFcShort(0xc),	/* stack offset = 12 */
-        0xb8,	/* FC_INT3264 */
+        0x08,	/* FC_LONG */
         0x0,
 /* 4094 (parameter lp) */
         NdrFcShort(0x48),	/* flags: in, base type */
         NdrFcShort(0x10),	/* stack offset = 16 */
-        0xb8,	/* FC_INT3264 */
+        0x08,	/* FC_LONG */
         0x0,
 /* 4100 (parameter plResult) */
         NdrFcShort(0x2150),	/* flags: out, base type, simple ref, srv size=8 */
         NdrFcShort(0x14),	/* stack offset = 20 */
-        0xb8,	/* FC_INT3264 */
+        0x08,	/* FC_LONG */
         0x0,
 /* 4106 (parameter pdwCookie) */
         NdrFcShort(0x2150),	/* flags: out, base type, simple ref, srv size=8 */
@@ -5868,17 +5868,17 @@ static const MIDL_PROC_FORMAT_STRING __MIDL_ProcFormatString =
 /* 4164 (parameter wp) */
         NdrFcShort(0x48),	/* flags: in, base type */
         NdrFcShort(0xc),	/* stack offset = 12 */
-        0xb8,	/* FC_INT3264 */
+        0x08,	/* FC_LONG */
         0x0,
 /* 4170 (parameter lp) */
         NdrFcShort(0x48),	/* flags: in, base type */
         NdrFcShort(0x10),	/* stack offset = 16 */
-        0xb8,	/* FC_INT3264 */
+        0x08,	/* FC_LONG */
         0x0,
 /* 4176 (parameter plResult) */
         NdrFcShort(0x2150),	/* flags: out, base type, simple ref, srv size=8 */
         NdrFcShort(0x14),	/* stack offset = 20 */
-        0xb8,	/* FC_INT3264 */
+        0x08,	/* FC_LONG */
         0x0,
 /* 4182 (parameter dwCookie) */
         NdrFcShort(0x48),	/* flags: in, base type */
@@ -8180,8 +8180,8 @@ static const MIDL_TYPE_FORMAT_STRING __MIDL_TypeFormatString =
         0x0,
         NdrFcShort(0xffe4),	/* Offset= -28 (378) */
         0x08,	/* FC_LONG */
-        0xb8,	/* FC_INT3264 */
-        0xb8,	/* FC_INT3264 */
+        0x08,	/* FC_LONG */
+        0x08,	/* FC_LONG */
         0x08,	/* FC_LONG */
         0x4c,	/* FC_EMBEDDED_COMPLEX */
         0x0,
@@ -8758,7 +8758,7 @@ static const MIDL_TYPE_FORMAT_STRING __MIDL_TypeFormatString =
         NdrFcShort(0xfd32),	/* Offset= -718 (374) */
 /* 1094 (LRESULT *) */
         0x11, 0x8,	/* FC_RP [simple_pointer] */
-        0xb8,	/* FC_INT3264 */
+        0x08,	/* FC_LONG */
         0x5c,	/* FC_PAD */
 /* 1098 (DWORD *) */
         0x11, 0x8,	/* FC_RP [simple_pointer] */
@@ -8773,7 +8773,7 @@ static const MIDL_TYPE_FORMAT_STRING __MIDL_TypeFormatString =
         NdrFcShort(0xfd20),	/* Offset= -736 (374) */
 /* 1112 (LRESULT *) */
         0x11, 0x8,	/* FC_RP [simple_pointer] */
-        0xb8,	/* FC_INT3264 */
+        0x08,	/* FC_LONG */
         0x5c,	/* FC_PAD */
 /* 1116 (ULARGE_INTEGER) */
         0x15,	/* FC_STRUCT */

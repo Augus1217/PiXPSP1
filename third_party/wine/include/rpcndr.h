@@ -691,6 +691,21 @@ CLIENT_CALL_RETURN RPC_VAR_ENTRY
   NdrClientCall( PMIDL_STUB_DESC pStubDescriptor, PFORMAT_STRING pFormat, ... );
 CLIENT_CALL_RETURN RPC_VAR_ENTRY
   NdrClientCall2( PMIDL_STUB_DESC pStubDescriptor, PFORMAT_STRING pFormat, ... );
+#if defined(_ARM_) || defined(__arm__) || defined(_M_ARM)
+#include <stdarg.h>
+/* PiXP: the 32-bit rpcrt4 of XP takes, as on x86, the address of the arguments in NdrClientCall2, while the proxies
+ * widl makes for ARM pass the arguments themselves. Those are together in memory here (r2, r3 and the stack). */
+static __inline CLIENT_CALL_RETURN __cdecl pixp_NdrClientCall2( PMIDL_STUB_DESC desc, PFORMAT_STRING format, ... )
+{
+    CLIENT_CALL_RETURN ret;
+    va_list args;
+    va_start( args, format );
+    ret = NdrClientCall2( desc, format, (unsigned char *)args );
+    va_end( args );
+    return ret;
+}
+#define NdrClientCall2 pixp_NdrClientCall2
+#endif
 CLIENT_CALL_RETURN RPC_VAR_ENTRY
   NdrClientCall3( MIDL_STUBLESS_PROXY_INFO *info, ULONG proc, void *retval, ... );
 CLIENT_CALL_RETURN RPC_VAR_ENTRY

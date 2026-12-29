@@ -1,6 +1,5 @@
 #ntdiff w2k/private/windows/gina/winlogon/wlxutil.c
 #sha256 2b50a1f07339ba6691e8bf961e1a4d05d7cf81e9302675338e520fe13d4da121
-#crlf
 =1 1 35
 +//
 +// The dispatch table of version 1.4, which the msgina of Windows XP takes
@@ -14,7 +13,10 @@
 +    WlxQueryTerminalServicesData,
 +    WlxQueryConsoleSwitchCredentials,
 +    WlxQueryTsLogonCredentials
-=1 62 1661
+=1 62 1625
++    // The session at the monitor does not have a client
++    if( IsActiveConsole() ) {
+=1 1689 34
 + *  WlxQueryTsLogonCredentials
 + *
 + *   The logon information of the client of a Terminal Services session, with
@@ -36,7 +38,7 @@
 +    // log you on").
 +    //
 +
-+    if( !g_Console ) {
++    if( !IsActiveConsole() ) {
 +        typedef BOOLEAN (WINAPI *PWINSTATION_QUERY_LOGON_CREDENTIALS)(PWLX_CLIENT_CREDENTIALS_INFO_V2_0);
 +        PWINSTATION_QUERY_LOGON_CREDENTIALS pfnQueryLogonCredentials;
 +        HMODULE hWinsta = GetModuleHandleW( L"winsta.dll" );
@@ -57,18 +59,17 @@
 =1 1660 2
 + *  WlxQueryConsoleSwitchCredentials
 + *
-+ *   The credentials of a user whose session is being connected to the
-+ *   console (Fast User Switching, a remote session taken over at the
-+ *   console), which Terminal Services hands the winlogon of the console
-+ *   session for the GINA to log on with. This winlogon is never handed any:
-+ *   it does not take part in the switching of sessions (GAPS.md), so the
-+ *   answer is that there are none, and the GINA shows its logon.
++ *   The logon of a user in another session that is handed to this one
++ *   (session 0, where Terminal Services has one session: tsession.c), for
++ *   the GINA to go on with as its own.
 =1 1675 3
 +DWORD
 +WlxQueryConsoleSwitchCredentials(
 +    PWLX_CONSOLESWITCH_CREDENTIALS_INFO_V1_0 pCred
 +    )
 +{
-+    UNREFERENCED_PARAMETER( pCred );
-=1 1456 4
-=1 1721 1049
++    return( TsReceiveCredentials(pCred) );
+=1 1719 29
++    // The session at the monitor does not have a client
++    if( IsActiveConsole() ) {
+=1 1750 1020

@@ -2113,7 +2113,7 @@ static HRESULT WINAPI DispatchEx_InvokeEx(IWineJSDispatch *iface, DISPID id, LCI
         VARIANT *pvarRes, EXCEPINFO *pei, IServiceProvider *pspCaller)
 {
     jsdisp_t *This = impl_from_IWineJSDispatch(iface);
-    IServiceProvider *prev_caller;
+    JSCaller *prev_caller;
     dispex_prop_t *prop;
     jsexcept_t ei;
     HRESULT hres;
@@ -2131,10 +2131,9 @@ static HRESULT WINAPI DispatchEx_InvokeEx(IWineJSDispatch *iface, DISPID id, LCI
 
     enter_script(This->ctx, &ei);
 
-    prev_caller = This->ctx->jscaller->caller;
-    This->ctx->jscaller->caller = pspCaller;
-    if(pspCaller)
-        IServiceProvider_AddRef(pspCaller);
+    hres = push_jscaller(This->ctx, pspCaller, &prev_caller);
+    if(FAILED(hres))
+        return leave_script(This->ctx, hres);
 
     switch(wFlags) {
     case DISPATCH_METHOD|DISPATCH_PROPERTYGET:
@@ -2219,9 +2218,7 @@ static HRESULT WINAPI DispatchEx_InvokeEx(IWineJSDispatch *iface, DISPID id, LCI
         break;
     }
 
-    This->ctx->jscaller->caller = prev_caller;
-    if(pspCaller)
-        IServiceProvider_Release(pspCaller);
+    pop_jscaller(This->ctx, prev_caller);
     return leave_script(This->ctx, hres);
 }
 

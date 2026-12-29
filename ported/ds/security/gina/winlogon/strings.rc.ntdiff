@@ -1,4 +1,17 @@
 #ntdiff w2k/private/windows/gina/winlogon/strings.rc
 #sha256 e2fe834b986aa8d9f469c6a278e0408ac4f338fc136b15e77accd912e3caaa32
 #crlf
-=1 1 132
+=1 1 62
++IDS_RAS_CLOSE_ONE             "The dial-up networking connection '%s' is currently active. Would you like to close this connection?"
++IDS_RAS_CLOSE_SEVERAL         "Multiple dial-up networking connections are currently active. Would you like to close these connections?"
+=1 63 22
++IDS_SINGLE_LOGOFF_USER_FOR_ADMIN            "The user %s\\%s is currently logged on to this computer. If you continue this user's Windows Session will end and any un-saved data will be lost. Do you want to continue?"
++IDS_SINGLE_USER_OR_ADMIN_ONLY               "The user %s\\%s is currently logged on to this computer. Only the current user or an administrator can log on to this computer."
++IDS_SINGLE_CONNECTION_BUSY                  "The requested operation cannot be completed because the Terminal Connection is currently busy processing a connect operation."
++IDS_MULTIUSER_LOOPBACK                      "You are attempting to connect back to your own computer. The requested operation is not allowed"
++IDS_MULTIUSER_TOO_MANY_CONNECTIONS          "The terminal server has exceeded the maximum number of allowed connections."
++IDS_MULTIUSER_OTHER_USER_ACTIVE             "The user %s\\%s is currently logged on to this computer. If you continue, %s has to disconnect from this computer. Do you want to continue?"
++IDS_MULTIUSER_OTHER_USER_REFUSED            "%s\\%s is currently logged on this computer, and did not allow you to connect."
++IDS_MULTIUSER_CONNECT_FAILED_NO_SESSION     "Error connecting to existing session for %s (Id %lu).\n\n%s"
++IDS_MULTIUSER_ACCOUNT_RESTRICTION           "Unable to log you on because of an account restriction."
+=1 84 49

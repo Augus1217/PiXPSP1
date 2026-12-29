@@ -423,7 +423,7 @@ static HRESULT WINAPI vbcaller_QueryService(IServiceProvider *iface, REFGUID gui
 
     if(IsEqualGUID(guidService, &IID_IActiveScriptSite)) {
         TRACE("(%p)->(IID_IActiveScriptSite)\n", This);
-        if(This->ctx->site)
+        if(This->ctx && This->ctx->site)
             return IActiveScriptSite_QueryInterface(This->ctx->site, riid, ppv);
         *ppv = NULL;
         return E_NOINTERFACE;
@@ -441,7 +441,7 @@ static HRESULT WINAPI vbcaller_QueryService(IServiceProvider *iface, REFGUID gui
      * itself goes to the host, through the IServiceProvider of the script site: MSHTML answers SID_SContainerDispatch
      * there with the calling document, which the Help Center needs to trust a page's calls; WMI's scripting asks
      * for an IWbemContext (seen from prnmngr.vbs). WINE-PARITY.md, step 3. */
-    if(This->ctx->site) {
+    if(This->ctx && This->ctx->site) {
         IServiceProvider *sp;
         HRESULT hres;
 
@@ -476,6 +476,36 @@ static struct vbcaller *create_vbcaller(void)
         ret->caller = SP_CALLER_UNINITIALIZED;
     }
     return ret;
+}
+
+/* PiXP: a caller object for every call into the script, not one for the engine: see push_jscaller in jscript/jsutils.c */
+HRESULT push_vbcaller(script_ctx_t *ctx, IServiceProvider *caller, struct vbcaller **prev)
+{
+    struct vbcaller *vbcaller = create_vbcaller();
+
+    if(!vbcaller)
+        return E_OUTOFMEMORY;
+
+    if(caller)
+        IServiceProvider_AddRef(caller);
+    vbcaller->ctx = ctx;
+    vbcaller->caller = caller;
+    *prev = ctx->vbcaller;
+    ctx->vbcaller = vbcaller;
+    return S_OK;
+}
+
+void pop_vbcaller(script_ctx_t *ctx, struct vbcaller *prev)
+{
+    struct vbcaller *vbcaller = ctx->vbcaller;
+    IServiceProvider *caller = vbcaller->caller;
+
+    ctx->vbcaller = prev;
+    vbcaller->ctx = NULL;
+    vbcaller->caller = SP_CALLER_UNINITIALIZED;
+    IServiceProvider_Release(&vbcaller->IServiceProvider_iface);
+    if(caller)
+        IServiceProvider_Release(caller);
 }
 
 static inline VBScriptError *impl_from_IActiveScriptError(IActiveScriptError *iface)

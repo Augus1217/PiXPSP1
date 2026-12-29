@@ -5,4 +5,11 @@
 +    NOTIFY_POSTSHELL,
 +    NOTIFY_DISCONNECT,
 +    NOTIFY_RECONNECT
-=1 61 902
+=1 61 593
++        //
++        // (the session of a helper of Remote Assistance: only that of Terminal Services)
++        //
++
++        if ( g_fHelpAssistantSession ? _wcsicmp( szDllName, TEXT("termsrv") ) == 0 :
++                                       _wcsicmp( szDllName, TEXT("sfc.dll") ) != 0 )
+=1 655 308

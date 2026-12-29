@@ -3,4 +3,5 @@
 #crlf
 =1 1 639
 +                            #if defined(_IA64_) || defined(_ARM64_)
-=1 641 860
++                                      NewOiFlags.HasExtensions ? NDRP_FLOAT_ARG_MASK( &pContext->NdrInfo.pProcDesc->NdrExts )
+=1 642 859

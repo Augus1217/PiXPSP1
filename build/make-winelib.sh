@@ -65,7 +65,11 @@ for s in $SRCS; do
         for k in $(sed -n 's/^#pragma makedep //p' "$MSRC/$s"); do
             case $k in register) o=_r.res ;; regtypelib) o=_t.res ;; typelib) o=_l.res ;; ident) o=_i.c ;; proxy) o=_p.c ;; client) o=_c.c ;; server) o=_s.c ;; *) continue ;; esac
             widl -o "$GENM/$b$o" "$MSRC/$s" 2> "$GENM/widl.err" || echo "   no $b$o: $(head -1 "$GENM/widl.err")"
-        done ;;
+        done
+        # (32-bit: an integer the size of a pointer is a long in the format strings. widl names it FC_INT3264, which XP's
+        # 32-bit rpcrt4 does not know, as MIDL never writes it there: a returned EXCEPINFO or DISPPARAMS ended with
+        # RPC_S_INTERNAL_ERROR, 2026-12-28)
+        [ -n "$GSUF" ] || for f in "$GENM/$b"_[pcs].c; do [ ! -f "$f" ] || sed -i 's|0xb8,\([ \t]*\)/\* FC_INT3264 \*/|0x08,\1/* FC_LONG */|; s|0xb9,\([ \t]*\)/\* FC_UINT3264 \*/|0x09,\1/* FC_ULONG */|' "$f"; done ;;
     *.y) bison -o "$GENM/$b.tab.c" --defines="$GENM/$b.tab.h" "$MSRC/$s" 2> "$GENM/bison.err" || echo "   no parser of $s: $(grep -m1 error "$GENM/bison.err")" ;;
     # (of a .l its scanner, by flex, as tools/makedep.c names it: xslpattern.yy.c of msxml3)
     *.l) flex -o "$GENM/$b.yy.c" "$MSRC/$s" 2> "$GENM/flex.err" || echo "   no scanner of $s: $(head -1 "$GENM/flex.err")" ;;
