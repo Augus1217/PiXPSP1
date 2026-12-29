@@ -1,0 +1,6 @@
+#ntdiff nt/ds/security/base/lsa/server/lsasrv.def
+#sha256 da20b930223fe225381fbc815cba49aa21671513745cd99263d1ef02efab453b
+#crlf
+=1 1 94
++    LsaIAuditAccountLogonEx
+=1 95 133

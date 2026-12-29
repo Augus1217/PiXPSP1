@@ -1,0 +1,7 @@
+#ntdiff nt/termsrv/regapi/regapi.def
+#sha256 00daa4e08de5d2b0ea3c4555bb38daa638e7ee2dd69b29d9977cff56f39f42d9
+#crlf
+=1 1 70
++
++; since Service Pack 2 (the port)
++    RegIsMachineInHelpMode

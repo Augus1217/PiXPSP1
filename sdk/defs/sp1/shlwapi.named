@@ -1,0 +1,11 @@
+SHAllocShared
+SHLockShared
+SHUnlockShared
+SHFreeShared
+GetAcceptLanguagesA
+GetAcceptLanguagesW
+IsCharSpaceW
+StrCmpCA
+StrCmpCW
+StrCmpICA
+StrCmpICW

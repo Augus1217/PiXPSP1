@@ -1,0 +1,5 @@
+#ntdiff nt/base/win32/client/wow6432/services.tab
+#sha256 5040bda24dad6b8e7cc20f2aa08a8f1a2ea94df572a4e9cdc27802a0cb46aee5
+#crlf
+=1 1 18
++NtWow64CsrBasepQueryModuleData,5

@@ -1,0 +1,27 @@
+#ntdiff nt/net/tcpip/driver/tcp/addr.c
+#sha256 984df6209d9ff8e8d9cd8577634502da418d3090a0ae1396d39c2da0932015f8
+#crlf
+=1 1 110
++    if (UContext->uc_infosize == sizeof(UDP_MODULE_RECORD)) {
++        UDP_MODULE_RECORD *Record = (UDP_MODULE_RECORD *) Buffer;
++
++        RtlZeroMemory(Record, sizeof(UDP_MODULE_RECORD));
++        Record->Size = sizeof(UDP_MODULE_RECORD);
++        Record->CreateTime = CurrentAO->ao_createtime;
++        Record->SpecificPortBind = CurrentAO->ao_specificport;
++        TcpipCopyOwner(Record->OwnerFrames, CurrentAO->ao_ownerframes);
++        UEntry = &Record->Entry.uee_basic;
++    }
+=1 110 1343
++    PVOID OwnerFrames[TCPIP_OWNER_FRAMES];
++    BOOLEAN SpecificPort = FALSE;
+=1 1453 11
++    // Take the caller's return addresses while no lock is held.
++    TcpipCaptureOwner(OwnerFrames);
+=1 1463 104
++            SpecificPort = TRUE;
+=1 1566 139
++    KeQuerySystemTime(&NewAO->ao_createtime);
++    RtlCopyMemory(NewAO->ao_ownerframes, OwnerFrames, sizeof(OwnerFrames));
++    NewAO->ao_specificport = SpecificPort;
+=1 1705 3100

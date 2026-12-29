@@ -1,0 +1,17 @@
+#ntdiff nt/net/tcpip/apis/iphlpapi/dll/iphlpapi.def
+#sha256 6a8ea9d94df12ed1bb90bb16f7b06d4df341ba959e208c51ad77bfe5fa5da690
+#crlf
+=1 1 159
++
++; those Service Pack 2 and 3 added
++    AllocateAndGetTcpExTable2FromStack
++    AllocateAndGetUdpExTable2FromStack
++    CancelIPChangeNotify
++    GetExtendedTcpTable
++    GetExtendedUdpTable
++    GetOwnerModuleFromTcp6Entry
++    GetOwnerModuleFromTcpEntry
++    GetOwnerModuleFromUdp6Entry
++    GetOwnerModuleFromUdpEntry
++    GetTcpExTable2FromStack
++    GetUdpExTable2FromStack

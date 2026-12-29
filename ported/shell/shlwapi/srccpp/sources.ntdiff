@@ -1,0 +1,6 @@
+#ntdiff nt/shell/shlwapi/srccpp/sources
+#sha256 6c633e7de78d13811caa7e6414dadb661470dba69db02dc103fa66846bcb3165
+#crlf
+=1 1 63
++                  ..\sp3.cpp        \
+=1 64 10

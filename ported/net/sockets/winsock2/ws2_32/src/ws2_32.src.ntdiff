@@ -1,0 +1,10 @@
+#ntdiff nt/net/sockets/winsock2/ws2_32/src/ws2_32.src
+#sha256 9a4145ab38b01b15b8a91ded4a9aed9421bc51511b2c70810dbd3489aee909b0
+#crlf
+=1 1 183
++
++; (the port) Of Service Pack 2. The two frees are one function.
++        GetAddrInfoW
++        GetNameInfoW
++        FreeAddrInfoW = freeaddrinfo
+=1 184 17

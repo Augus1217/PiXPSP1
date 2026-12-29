@@ -1,0 +1,33 @@
+#ntdiff nt/ds/security/base/lsa/server/cfiles/adtgenp.c
+#sha256 9a5250b81d9c11c238e330e26951840076d9ca0c8bf99c0592c03f5d50dfda5d
+#crlf
+=1 1 1026
++            case APT_Guid:
++                if ( !pInParam->Data0 )
+=1 1060 4
++
++                pOutParam->Type    = SeAdtParmTypeGuid;
+=1 1023 1
++                pOutParam->Length  = sizeof(GUID);
++                break;
++
++            case APT_Luid:
++                pOutParam->Type    = SeAdtParmTypeLuid;
+=1 1029 5
++
++            case APT_Time:
++                pOutParam->Type    = SeAdtParmTypeTime;
++                ((FILETIME*) pOutParam->Data)->dwLowDateTime  = (DWORD) pInParam->Data0;
++                ((FILETIME*) pOutParam->Data)->dwHighDateTime = (DWORD) pInParam->Data1;
++                pOutParam->Length  = sizeof(FILETIME);
+=1 1025 215
++        NTSTATUS RevertStatus = I_RpcMapWin32Status(RpcRevertToSelf());
++
++        //
++        // The result of the check stays: overwritten, every caller passed.
++        //
++
+=1 1196 2 4
++            Status = RevertStatus;
+=1 443 3
+=1 151 3

@@ -1,0 +1,45 @@
+#ntdiff nt/base/win32/fusion/sxs/sxsoleaut.cpp
+#sha256 89abcd8f0948e1ac040dce029f131fb1acc8f96e1980ab2b59a28eff68bb9e10
+#crlf
+=1 1 526
++//
++// (the port) Two of Service Pack 3, from what its x86 code does.
++//
+=1 168 4
++SxsOleAut32MapConfiguredClsidToReferenceClsid(
+=1 173 8
++    if (pclsidOut == NULL)
++    {
++        hr = E_INVALIDARG;
+=1 200 3
+=1 181 22
++    *pclsidOut = Data->ReferenceClsid;
++
+=1 391 7
++SxsOleAut32MapIIDOrCLSIDToTypeLibrary(
++    const GUID *pguidIn,
++    GUID *pguidTypeLibrary
+=1 175 4
++
++    if (pguidTypeLibrary != NULL)
++        *pguidTypeLibrary = GUID_NULL;
++
++    if ((pguidIn == NULL) || (pguidTypeLibrary == NULL))
++    {
++        hr = E_INVALIDARG;
+=1 200 3
++    // an interface first, then a class
+=1 181 2
++    if (::FindActCtxSectionGuid(
+=1 379 3
++            pguidIn,
++            &askd))
++    {
++        *pguidTypeLibrary = ((PCACTIVATION_CONTEXT_DATA_COM_INTERFACE_REDIRECTION) askd.lpData)->TypeLibraryId;
+=1 200 3
+=1 181 6
++            pguidIn,
+=1 188 5
++    *pguidTypeLibrary = ((PCACTIVATION_CONTEXT_DATA_COM_SERVER_REDIRECTION) askd.lpData)->TypeLibraryId;
++
+=1 81 3

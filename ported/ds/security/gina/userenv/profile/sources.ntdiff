@@ -1,0 +1,6 @@
+#ntdiff nt/ds/security/gina/userenv/profile/sources
+#sha256 cbf8e38214c240db6f1b40cf3348f9ad426c6579c482a7197f1c234abcb95b56
+#crlf
+=1 1 43
++         sp3.c       \
+=1 44 3

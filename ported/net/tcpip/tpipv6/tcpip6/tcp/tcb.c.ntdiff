@@ -1,0 +1,23 @@
+#ntdiff nt/net/tcpip/tpipv6/tcpip6/tcp/tcb.c
+#sha256 9035f7455c7b546d06207c897c7bb9aeb48b9c7c088f128fb6b70fd684589e13
+#crlf
+=1 1 30
++#include "addr.h"         // (the port) TCP6_MODULE_RECORD
+=1 31 72
++    TCP6_MODULE_RECORD *Record = NULL;
++
++    if (TCContext->tcc_infosize == sizeof(TCP6_MODULE_RECORD)) {
++        Record = (TCP6_MODULE_RECORD *)Buffer;
++        RtlZeroMemory(Record, sizeof(TCP6_MODULE_RECORD));
++        Record->Size = sizeof(TCP6_MODULE_RECORD);
++        TCEntry = &Record->Entry;
++    }
+=1 103 17
++
++    // The owner of a connection is that of its address.
++    if (Record != NULL && CurrentTCB->tcb_conn != NULL &&
++        CurrentTCB->tcb_conn->tc_ao != NULL) {
++        TcpipCopyOwner(Record->OwnerFrames,
++                       CurrentTCB->tcb_conn->tc_ao->ao_ownerframes);
++    }
+=1 120 1482

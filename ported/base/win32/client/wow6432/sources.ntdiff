@@ -1,0 +1,6 @@
+#ntdiff nt/base/win32/client/wow6432/sources
+#sha256 34ba165f67778533b3180ade865bf26867408fb26fe0b550c832e9c6c4cd508a
+#crlf
+=1 1 28
++         ..\csrmodq.c  \
+=1 29 11

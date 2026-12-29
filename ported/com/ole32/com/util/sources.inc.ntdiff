@@ -1,0 +1,6 @@
+#ntdiff nt/com/ole32/com/util/sources.inc
+#sha256 c892144054e6a6b670678ca6080d80465b9509aaf998b50ddba9a39fbb71e316
+#crlf
+=1 1 36
++              ..\syssd.cxx    \
+=1 37 8

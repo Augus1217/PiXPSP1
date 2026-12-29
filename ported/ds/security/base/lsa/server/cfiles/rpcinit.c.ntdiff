@@ -1,0 +1,15 @@
+#ntdiff nt/ds/security/base/lsa/server/cfiles/rpcinit.c
+#sha256 ba862a2d345b44dfb62fc410dd4765b8fc1d14a2d4c47715ff8393e22aa0cf3f
+#crlf
+=1 1 248
++
++        //
++        // (the port) And 'securityevent', where authz.dll of Service Pack 2
++        // and later registers and reports the events of a program's own source.
+=1 234 4
++                        RPC_C_PROTSEQ_MAX_REQS_DEFAULT,
++                        L"securityevent",
++                        NULL
+=1 241 4
++            DebugLog((DEB_ERROR, "RpcServerUseProtseqEp of securityevent failed: %d\n",
+=1 246 105

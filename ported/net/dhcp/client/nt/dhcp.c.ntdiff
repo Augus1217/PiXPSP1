@@ -1,0 +1,19 @@
+#ntdiff nt/net/dhcp/client/nt/dhcp.c
+#sha256 34a61ac6937e1c2db8e6bdbf205405924942abc8668f8ddfd49f5d1209e8f3ac
+#crlf
+=1 1 41
++#include "sp3.h"
+=1 42 1335
++    Error = DhcpSp3Initialize();
+=1 1372 125
++        DhcpSp3Stop();
+=1 1518 3
+=1 1497 217
++    DhcpSp3Cleanup();
+=1 1714 1349
++            Error = DhcpSp3NotifyState(DHCP_STATE_ADAPTER_ADDED, adapterName);
+=1 3051 2
+=1 3069 5
+=1 3064 133
++        DhcpSp3NotifyState(DHCP_STATE_ADAPTER_REMOVED, adapterName);
+=1 3197 197

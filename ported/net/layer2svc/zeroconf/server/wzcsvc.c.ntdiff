@@ -1,0 +1,17 @@
+#ntdiff nt/net/layer2svc/zeroconf/server/wzcsvc.c
+#sha256 b10cb035acb28cf2ccc6138ab6b9f2676f24f626d0f2a4d1eaba8e9c264f960e
+#crlf
+=1 1 1137
++
++//
++// (the port) Since Service Pack 2: svchost hands over what it shares between its services
++//
++PVOID g_pSvchostSharedGlobals;
++
++VOID WINAPI
++SvchostPushServiceGlobals(
++    PVOID pGlobals
++    )
++{
++    g_pSvchostSharedGlobals = pGlobals;
++}

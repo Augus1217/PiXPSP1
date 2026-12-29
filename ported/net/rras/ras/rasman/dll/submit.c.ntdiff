@@ -1,0 +1,41 @@
+#ntdiff nt/net/rras/ras/rasman/dll/submit.c
+#sha256 64997ca8039c812f379913f46170632e7e301ddd037b078f43be98566e547682
+#crlf
+=1 1 2589
++    case REQTYPE_REFRESHKERBCREDS:
+=1 2822 3
++        ((REQTYPECAST *)
++        pbTemp->RB_Buffer)->RefreshKerbCreds.conn = va_arg(ap, HCONN);
+=1 2154 4
++    case REQTYPE_STARTPPPRENEGOTIATION:
+=1 2822 3
++        ((REQTYPECAST *)
++        pbTemp->RB_Buffer)->PppEMsg.dwMsgId = 21;   // a new negotiation
++
++        ((REQTYPECAST *)
++        pbTemp->RB_Buffer)->PppEMsg.hConnection = va_arg(ap, HCONN);
+=1 2154 4
++    case REQTYPE_NAPSTATE:
+=1 2822 3
++        ((REQTYPECAST *)
++        pbTemp->RB_Buffer)->NapState.fSet = va_arg(ap, BOOL);
++
++        ((REQTYPECAST *)
++        pbTemp->RB_Buffer)->NapState.conn = va_arg(ap, HCONN);
+=1 2586 1794
++    case REQTYPE_NAPSTATE:
++    {
++        //
++        // (the port) dwSize is the caller's
++        //
++        LPRASNAPSTATE pState = va_arg(ap, LPRASNAPSTATE);
+=1 3222 2
++                  pbTemp->RB_Buffer)->NapState.retcode;
+=1 4218 3
++            pState->dwFlags = ((REQTYPECAST *)
++                    pbTemp->RB_Buffer)->NapState.dwFlags;
++            pState->isolationState = ((REQTYPECAST *)
++                    pbTemp->RB_Buffer)->NapState.isolationState;
++            pState->probationTime = ((REQTYPECAST *)
++                    pbTemp->RB_Buffer)->NapState.probationTime;
+=1 4375 370

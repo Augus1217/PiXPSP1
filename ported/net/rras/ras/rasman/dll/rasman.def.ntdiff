@@ -1,0 +1,7 @@
+#ntdiff nt/net/rras/ras/rasman/dll/rasman.def
+#sha256 165f131d33b615d0cdf40be82d1bd972b2055e1a15104f826d282ed80d31ef45
+#crlf
+=1 1 164
++        RasRefreshKerbCreds
++        RasStartPPPRenegotiation
++        RasGetNapState

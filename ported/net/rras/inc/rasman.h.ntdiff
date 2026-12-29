@@ -1,0 +1,25 @@
+#ntdiff nt/net/rras/inc/rasman.h
+#sha256 e5039289f72d1eec59c5b9cce4e57aa916357729569e3ab334d4a74bb1dec373
+#crlf
+=1 1 865
++//
++// (the port) What RasGetNapState of Service Pack 3 tells about a connection
++// that a quarantine server watches; RASNAPSTATE of ras.h.
++//
++
++#ifndef _RASNAPSTATE_DEFINED
++#define _RASNAPSTATE_DEFINED
++typedef struct _RASNAPSTATE {
++    DWORD dwSize;
++    DWORD dwFlags;
++    DWORD isolationState;
++    FILETIME probationTime;
++} RASNAPSTATE, *LPRASNAPSTATE;
++#endif
++
++DWORD APIENTRY RasRefreshKerbCreds(HCONN);
++
++DWORD APIENTRY RasStartPPPRenegotiation(HCONN);
++
++DWORD APIENTRY RasGetNapState(HCONN, LPRASNAPSTATE);
+=1 865 1142

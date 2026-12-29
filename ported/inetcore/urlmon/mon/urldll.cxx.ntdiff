@@ -1,0 +1,13 @@
+#ntdiff nt/inetcore/urlmon/mon/urldll.cxx
+#sha256 b7828861e91b31cdeb6e81e88ad7b685e1c47585540e5b806ebe7b66d55e2349
+#crlf
+=1 1 98
++VOID FeaturesDllMain(DWORD dwReason);   // (the port) zones\feature.cxx
+=1 99 554
++        FeaturesDllMain(dwReason);
+=1 653 70
++        if (fResult)
++        {
++            FeaturesDllMain(dwReason);
++        }
+=1 723 484

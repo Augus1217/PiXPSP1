@@ -1,0 +1,6 @@
+#ntdiff nt/base/ntos/rtl/wow6432/sources
+#sha256 3a459dbd8faf31289d35684489aeedf8f703e02fb1d87c845111e9226ffe60e8
+#crlf
+=1 1 70
++        ..\sysvol.c    \
+=1 71 13

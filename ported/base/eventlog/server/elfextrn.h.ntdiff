@@ -1,0 +1,6 @@
+#ntdiff nt/base/eventlog/server/elfextrn.h
+#sha256 a6d53bb17eee3ccc368634d8efd54aba837513fa8f79c4f05011dc1e9986b33e
+#crlf
+=1 1 105
++
++extern      IELF_HANDLE             gElfSecurityHandle;

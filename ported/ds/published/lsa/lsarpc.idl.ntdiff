@@ -1,0 +1,6 @@
+#ntdiff nt/ds/published/lsa/lsarpc.idl ws03/ds/published/lsa/lsarpc.idl
+#sha256 d016b221fccde57b68d821083057d5648ba61559b844873afb495eb5301e3062
+#sha256 75c204a5cae9c46aa7350c4287568a3d9f3e4f91000cd39aa7ff9cd687767241
+#crlf
+=1 1 1775
+=2 1861 37

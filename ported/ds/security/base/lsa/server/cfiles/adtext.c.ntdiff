@@ -1,0 +1,53 @@
+#ntdiff ws03/ds/security/base/lsa/server/cfiles/adtext.c ws03/ds/security/base/lsa/server/cfiles/rpcinit.c
+#sha256 4baf65877bc29c559cf8282724800dce34b3f48a015b3417a8cd345c1f485ee1
+#sha256 39e8bbd851a374d32e20f4cfa304c58e95bd2f4ff582347bcc541619503e9bf4
+=1 1 6
++#include "adtext.h"
+=1 7 24
++// The audit of a program with a source and a number of its own: these are its
++// first two strings. (Service Pack 2 has no message for it either; the event
++// viewer takes that of the source.)
++//
++
++#ifndef SE_AUDITID_GENERIC_AUDIT_EVENT
++#define SE_AUDITID_GENERIC_AUDIT_EVENT ((ULONG)0x0000023DL)
++#endif
++#ifndef SE_AUDITID_SECURITY_EVENT_SOURCE_REGISTERED
++#define SE_AUDITID_SECURITY_EVENT_SOURCE_REGISTERED ((ULONG)0x00000328L)
++#define SE_AUDITID_SECURITY_EVENT_SOURCE_UNREGISTERED ((ULONG)0x00000329L)
++#endif
++
+=1 29 190
++LsapAdtAuditingEnabledForCategory(
++    IN POLICY_AUDIT_EVENT_TYPE Category,
++    IN UINT AuditEventType,
++    OUT PBOOLEAN bAudit
+=1 104 6
++    Says whether audits of this category are to be written. (Server 2003 asks
++    for the policy of the user too, which this LSA does not have.)
+=1 574 4
++    ULONG Options = LsapAdtEventsInformation.EventAuditingOptions[Category];
++
++    *bAudit = (BOOLEAN)(LsapAdtEventsInformation.AuditingMode &&
++                        (Options & (AuditEventType == EVENTLOG_AUDIT_SUCCESS ?
++                                        POLICY_AUDIT_EVENT_SUCCESS : POLICY_AUDIT_EVENT_FAILURE)));
+=1 1338 3
++
+=1 218 373
++    if (pParams->Count > (SE_MAX_AUDIT_PARAMETERS - EXTENSIBLE_AUDIT_PREPEND_COUNT - 2))
+=1 592 61
++    Status = LsapAdtAuditingEnabledForCategory(
+=1 654 1
+=1 656 50
++        Status = LsapAdtWriteLog(&SeAuditParameters, 0);
+=1 707 618
++    if ((pNewParams->Count + pOldParams->Count) > SE_MAX_AUDIT_PARAMETERS)
+=1 1326 261
++    Status = LsapAdtAuditingEnabledForCategory(
+=1 1588 1
+=1 1590 9
++    LsapAdtInitParametersArray(
+=1 1600 47
++    (VOID) LsapAdtWriteLog(&AuditParameters, 0);
+=1 1648 16
+=2 372 34

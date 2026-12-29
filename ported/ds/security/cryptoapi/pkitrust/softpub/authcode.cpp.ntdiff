@@ -1,0 +1,43 @@
+#ntdiff nt/ds/security/cryptoapi/pkitrust/softpub/authcode.cpp
+#sha256 8cff725c792f68bfd0322e7e7e8334defdeb0d366a21bda386931da0569e7bf4
+#crlf
+=1 1 64
++//
++// The verdict on a signature, without the user interface. *pfFinal: there is
++// nothing to ask the user, the provider's final error is *pdwFinalError.
++//
++static DWORD CheckSignature(CRYPT_PROVIDER_DATA *pProvData, BOOL *pfFinal, DWORD *pdwFinalError)
+=1 66 40
++            *pfFinal = TRUE;
++            *pdwFinalError = dwError;
+=1 107 5
++        *pfFinal = TRUE;
++        *pdwFinalError = 0;
+=1 113 134
++    return dwError;
++}
++
+=1 65 2
++    BOOL fFinal = FALSE;
++    DWORD dwFinalError = 0;
++    DWORD dwError = CheckSignature(pProvData, &fFinal, &dwFinalError);
++
++    if (fFinal)
++    {
++        pProvData->dwFinalError = dwFinalError;
++        return dwError;
++    }
++
+=1 247 1
+=1 249 3
++//
++// Since Service Pack 2: the same verdict for a program that has the state of
++// a check, and nothing is noted there or shown.
++//
++extern "C" HRESULT WINAPI WTHelperCertCheckValidSignature(CRYPT_PROVIDER_DATA *pProvData)
++{
++    BOOL fFinal = FALSE;
++    DWORD dwFinalError = 0;
++
++    return HRESULT_FROM_WIN32(CheckSignature(pProvData, &fFinal, &dwFinalError));
++}

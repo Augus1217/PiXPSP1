@@ -1,0 +1,41 @@
+#ntdiff nt/windows/appcompat/apphelp/check.c
+#sha256 9da09d42d6ebe43bd840bc1e23b74d9c4830ce6774e088dc5d8a9177b56d645c
+#crlf
+=1 1 1022
++//
++// (the port) Since Service Pack 2, for csrss (BaseQueryModuleData): what the database has
++// under a name for a program. The cache is brought up to date with whether there was any.
++//
++BOOL
++ApphelpQueryModuleData(
++    IN     LPCWSTR pwszPath,             // Unicode path to the executable (DOS_PATH)
++    IN     LPCWSTR pwszDataName,
++    OUT    LPDWORD lpdwDataType,
++    OUT    LPVOID  lpBuffer,
++    IN OUT LPDWORD lpdwBufferSize
++    )
++{
++    BOOL            bFound = FALSE;
+=1 991 2
++    TAGREF          trExe;
+=1 997 5
++        DBGPRINT((sdlError, "ApphelpQueryModuleData", "Failed to initialize database.\n"));
+=1 114 3
++    if (SdbGetMatchingExe(hSDB, pwszPath, NULL, NULL, SDBGMEF_IGNORE_ENVIRONMENT, &QueryResult) &&
++        QueryResult.dwExeCount != 0) {
++
++        trExe = QueryResult.atrExes[QueryResult.dwExeCount - 1];
++
++        bFound = trExe != TAGREF_NULL &&
++                 SdbQueryData(hSDB,
++                              trExe,
++                              pwszDataName,
++                              lpdwDataType,
++                              lpBuffer,
++                              lpdwBufferSize) == ERROR_SUCCESS;
++    }
++
++    BaseUpdateAppcompatCache(pwszPath, INVALID_HANDLE_VALUE, bFound);
+=1 1015 3
++    return bFound;
+=1 1021 1081

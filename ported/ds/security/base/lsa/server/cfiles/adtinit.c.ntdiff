@@ -1,0 +1,9 @@
+#ntdiff nt/ds/security/base/lsa/server/cfiles/adtinit.c
+#sha256 8431477545a62cf1944878bbf0025d53a56a4c8856121ba52fda07333bc05178
+#crlf
+=1 1 24
++#include "adtgen.h"
++#include "adtext.h"
+=1 25 108
++    Status = LsapAdtInitializeExtensibleAuditing();
+=1 127 627

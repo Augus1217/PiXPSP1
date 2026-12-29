@@ -1,0 +1,13 @@
+#ntdiff nt/ds/security/protocols/msv_sspi/ntlm.cxx
+#sha256 458abd74b33854b6c7a07b08b997299da68bfa1b6762a41e0d2f6f4c20f2ee68
+#crlf
+=1 1 1462
++extern "C" VOID MsvInitializeLocalhostAliases(VOID);        // sp3.cxx, the port
++extern "C" VOID MsvQueryLocalhostAliases(IN HKEY Key);
+=1 1462 329
++    MsvQueryLocalhostAliases( NtLmGlobalLsaMsv1_0Key );
+=1 1790 18
+=1 1809 10
+=1 1820 36
++    MsvInitializeLocalhostAliases();
+=1 1856 234

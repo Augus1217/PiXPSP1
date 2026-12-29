@@ -1,0 +1,17 @@
+#ntdiff nt/base/ntsetup/syssetup/syspnp.c
+#sha256 4dd313d7f4c544e183c3f493b69d8eeb8b0fdb62d814973d83b02072b5ef2002
+#crlf
+=1 1 7024
++
++//
++// (the port) Since Service Pack 2 Setup brings the drivers of devices that are there up to date
++// when it runs over an installed system, and remembers if one of them needs a restart. This
++// Setup, as Service Pack 1's, has no such pass.
++//
++BOOL
++SetupIsPnpRebootRequired(
++    VOID
++    )
++{
++    return FALSE;
++}

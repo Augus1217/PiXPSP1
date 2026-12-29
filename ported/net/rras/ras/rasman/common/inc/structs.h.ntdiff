@@ -1,7 +1,30 @@
 #ntdiff nt/net/rras/ras/rasman/common/inc/structs.h
 #sha256 9d7646603649c545454c82f6fec750e67b33fb00480a69e37c821e2f1874457c
 #crlf
-=1 1 162
+=1 1 152
++    REQTYPE_REFRESHKERBCREDS           = 128,   // (the port) these three since Service Pack 2 and 3
++    REQTYPE_STARTPPPRENEGOTIATION      = 129,
++    REQTYPE_NAPSTATE                   = 130,
+=1 153 2
++#define MAX_REQTYPES            128     // (the port) of the service, which has none of the three
+=1 156 7
 +typedef VOID (* REQFUNC) (struct PortControlBlock *, PBYTE) ;    // (pPCB is declared further down: the compiler of XP took the two names for an old-style list)
 +typedef VOID (* REQFUNCTHUNK) (struct PortControlBlock *, PBYTE, DWORD);
-=1 165 1578
+=1 165 1500
++
++    struct RefreshKerbCreds     // (the port) and the two after it, as Service Pack 3 passes them
++    {
++        DWORD            retcode;
++        HCONN            conn;
++    } RefreshKerbCreds;
++
++    struct NapState
++    {
++        BOOL             fSet;          // the service answers FALSE alone
++        HCONN            conn;
++        DWORD            retcode;
++        DWORD            dwFlags;       // of RASNAPSTATE, without its dwSize
++        DWORD            isolationState;
++        FILETIME         probationTime;
++    } NapState;
+=1 1665 78

@@ -1,0 +1,8 @@
+#ntdiff nt/public/sdk/inc/ntlsa.h
+#sha256 5d610d81a83b0efa9c045588ba3606adde11dbd2645f57e49340d4e1f99e2b4b
+#crlf
+=1 1 401
++    SeAdtParmTypeGuid,              //Produces 1 parameter
+=1 403 9
++    SeAdtParmTypeLuid               // Since XP SP2: a LUID that is no logon id; one parameter, (0xhigh,0xlow)
+=1 413 2609

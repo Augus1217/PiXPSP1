@@ -1,0 +1,19 @@
+#ntdiff nt/base/ntos/ex/sysinfo.c
+#sha256 d1ee7b48953b6fcac08078d559ba39f1402c6329b24760d0f368cc6622147dc2
+#crlf
+=1 1 2763
++        //
++        // (the port) Of Service Pack 3 (ke\procinfo.c).
++        //
++
++        case SystemLogicalProcessorInformation: {
++            ULONG LengthNeeded = 0;
++
++            Status = KeQueryLogicalProcessorInformation (SystemInformation,
+=1 1676 1 31
++                                                         &LengthNeeded);
+=1 1680 1
++                *ReturnLength = LengthNeeded;
++            }
+=1 3631 3
+=1 2764 2866

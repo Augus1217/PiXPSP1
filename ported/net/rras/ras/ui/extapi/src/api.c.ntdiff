@@ -1,0 +1,26 @@
+#ntdiff nt/net/rras/ras/ui/extapi/src/api.c
+#sha256 cf2591e2d61c8239bd0ba20a5500ff3ecfdc0e7ca8057f0a004b691dd71d6da2
+#crlf
+=1 1 13022
++
++//
++// (the port) The two functions rasapi32.dll has since Service Packs 2 and 3
++//
++
++DWORD APIENTRY
++DwRasRefreshKerbScCreds(
++    IN HRASCONN hrasconn)
++{
++    return RasRefreshKerbCreds((HCONN)hrasconn);
+=1 11474 3
++RasGetNapStatus(
++    IN HRASCONN hrasconn,
++    IN OUT LPRASNAPSTATE pState)
+=1 10869 3
++    if (NULL == pState)
+=1 295 4
++    if ((NULL == hrasconn) || (INVALID_HANDLE_VALUE == (HANDLE)hrasconn))
+=1 1629 4
+=1 9224 6
++    return RasGetNapState((HCONN)hrasconn, pState);
++}

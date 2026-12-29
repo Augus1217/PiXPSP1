@@ -1,0 +1,16 @@
+#ntdiff ws03/net/sockets/winsock2/ws2_32/src/addrinfo.cpp
+#sha256 68be015bbf4a723e3e86f50917a2a38a90a7b9d276e8fba3c5fb17f1cb83f819
+#crlf
+=1 1 29
++#include "sp3.h"      // (the port) ADDRINFOW
+=1 30 2910
++        SOCKADDR_STORAGE    nameAddr;
++
++        //  the name of the address alone: with its port it would be printed too
++
++        RtlZeroMemory( &nameAddr, sizeof(nameAddr) );
++        RtlCopyMemory( &nameAddr, (*ppResult)->ai_addr, (*ppResult)->ai_addrlen );
++        ((PSOCKADDR_IN6)&nameAddr)->sin6_port = 0;      // where that of IPv4 is
+=1 2940 2
++                    (PSOCKADDR) &nameAddr,
+=1 2943 862

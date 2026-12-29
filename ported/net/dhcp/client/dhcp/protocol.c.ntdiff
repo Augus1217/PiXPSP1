@@ -1,0 +1,132 @@
+#ntdiff nt/net/dhcp/client/dhcp/protocol.c
+#sha256 66b10dda75d58f902c6e69c03d9d86b1d6e43d6f6b14b50a182ff3fdb27239a6
+#crlf
+=1 1 37
++#include "sp3.h"
+=1 38 1490
++DWORD
++DhcpMeasureRequest(
+=1 144 1
++    OUT PDWORD Size
++    )
++
+=1 1676 4
++    Says how long the request is that this adapter would send now, with
++    everything in it (SendDhcpRequest above): for
++    DhcpSetMSFTVendorSpecificOptions, which tells how much room is left.
+=1 24 3
++{
++    LPBYTE Message, OptionEnd;
++    LPOPTION option;
++    BYTE SentOpt[OPTION_END+1];
++    BYTE SentVOpt[OPTION_END+1];
++    BYTE VendorOpt[OPTION_END+1];
++    BYTE Buffer[256];
++    BYTE *DomOpt;
++    BYTE Value;
++    DWORD VendorOptSize, HostNameSize;
++    ULONG BufSize, DomOptSize;
++
++    Message = DhcpAllocateMemory(DHCP_SEND_MESSAGE_SIZE);
++    if( NULL == Message ) return ERROR_NOT_ENOUGH_MEMORY;
++
++    RtlZeroMemory(Message, DHCP_SEND_MESSAGE_SIZE);
++    RtlZeroMemory(SentOpt, sizeof(SentOpt));
++    RtlZeroMemory(SentVOpt, sizeof(SentVOpt));
++    VendorOptSize = 0;
++    OptionEnd = Message + DHCP_SEND_MESSAGE_SIZE;
++
++    option = &((PDHCP_MESSAGE)Message)->Option;
++    option = (LPOPTION)DhcpAppendMagicCookie((LPBYTE)option, OptionEnd);
++
++    Value = DHCP_REQUEST_MESSAGE;
++    option = DhcpAppendOption(option, OPTION_MESSAGE_TYPE, &Value, 1, OptionEnd);
++    option = DhcpAppendClassIdOption(DhcpContext, (LPBYTE)option, OptionEnd);
++
++    if( DhcpContext->ClientIdentifier.fSpecified ) {
++        option = DhcpAppendClientIDOption(
++            option, DhcpContext->ClientIdentifier.bType, DhcpContext->ClientIdentifier.pbID,
++            (BYTE)DhcpContext->ClientIdentifier.cbID, OptionEnd);
++    } else {
++        option = DhcpAppendClientIDOption(
++            option, DhcpContext->HardwareAddressType, DhcpContext->HardwareAddress,
++            (BYTE)DhcpContext->HardwareAddressLength, OptionEnd);
++    }
++
++    if( 0 != DhcpContext->DesiredIpAddress ) {
+=1 670 1
++            option, OPTION_REQUESTED_ADDRESS, (LPBYTE)&DhcpContext->DesiredIpAddress,
++            sizeof(DhcpContext->DesiredIpAddress), OptionEnd);
++    }
++
++    if( IS_MDHCP_CTX(DhcpContext) && 0 != DhcpContext->Lease ) {
+=1 670 1
++            option, OPTION_LEASE_TIME, (LPBYTE)&DhcpContext->Lease,
++            sizeof(DhcpContext->Lease), OptionEnd);
++    }
++
++    if( (DHCP_IP_ADDRESS)(-1) != DhcpContext->DhcpServerAddress ) {
+=1 670 1
++            option, OPTION_SERVER_IDENTIFIER, (LPBYTE)&DhcpContext->DhcpServerAddress,
++            sizeof(DhcpContext->DhcpServerAddress), OptionEnd);
++    }
++
++    if( NULL != DhcpGlobalHostName ) {
++        HostNameSize = strlen(DhcpGlobalHostName);
+=1 670 1
++            option, OPTION_HOST_NAME, (LPBYTE)DhcpGlobalHostName, (BYTE)HostNameSize, OptionEnd);
++    }
++
+=1 1439 1
++        BufSize = sizeof(Buffer) - 1;
+=1 1444 1
+=1 1446 1
++
++        if( NO_ERROR == DhcpDynDnsGetDynDNSOption(
++                Buffer, &BufSize, DhcpContext->AdapterInfoKey, DhcpAdapterName(DhcpContext),
++                UseMHAsyncDns, DomOpt, DomOptSize) ) {
++            option = DhcpAppendOption(option, OPTION_DYNDNS_BOTH, Buffer, (BYTE)BufSize, OptionEnd);
+=1 1473 3
++    if( NULL != DhcpGlobalClientClassInfo ) {
+=1 670 1
++            option, OPTION_CLIENT_CLASS_INFO, (LPBYTE)DhcpGlobalClientClassInfo,
++            strlen(DhcpGlobalClientClassInfo), OptionEnd);
++    }
++
++    SentOpt[OPTION_MESSAGE_TYPE] = TRUE;
+=1 1488 5
+=1 1494 2
++    option = DhcpAppendSendOptions(
++        DhcpContext, &DhcpContext->SendOptionsList, DhcpContext->ClassId,
++        DhcpContext->ClassIdLength, (LPBYTE)option, OptionEnd, SentOpt, SentVOpt,
++        VendorOpt, &VendorOptSize);
++
++    if( !SentOpt[OPTION_VENDOR_SPEC_INFO] && VendorOptSize && VendorOptSize <= OPTION_END ) {
+=1 670 1
++            option, OPTION_VENDOR_SPEC_INFO, VendorOpt, (BYTE)VendorOptSize, OptionEnd);
++    }
++
++    option = DhcpAppendOption(option, OPTION_END, NULL, 0, OptionEnd);
++
++    *Size = (DWORD)((LPBYTE)option - Message);
++    DhcpFreeMemory(Message);
+=1 2189 3 -12
+=1 1528 443
+=1 1439 1
++        Error = DhcpSp3NotifyState(DHCP_STATE_LEASE_OBTAINED, DhcpAdapterName(DhcpContext));
++        if( ERROR_SUCCESS != Error ) goto EndFunc;
++    }
+=1 1970 206
+=1 1439 1 12
++                    Error = DhcpSp3NotifyState(DHCP_STATE_LEASE_OBTAINED, DhcpAdapterName(DhcpContext));
++                    if( ERROR_SUCCESS != Error ) return Error;
++                }
+=1 2175 74
+=1 1439 1
++        DhcpSp3NotifyState(DHCP_STATE_LEASE_LOST, DhcpAdapterName(DhcpContext));
++    }
+=1 2248 238
++                DhcpSp3NotifyState(DHCP_STATE_LEASE_LOST, DhcpAdapterName(DhcpContext));
+=1 2486 323
++                DhcpSp3NotifyState(DHCP_STATE_LEASE_LOST, DhcpAdapterName(DhcpContext));
+=1 2809 328

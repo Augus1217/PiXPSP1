@@ -1,0 +1,6 @@
+#ntdiff nt/ds/security/cryptoapi/pki/cryptnet/common.src
+#sha256 69cad75ea6a50ec4f60beeb5fc9f55f0e00188e0aa423f610797786ebed325c3
+#crlf
+=1 1 31
++I_CryptNetEnumUrlCacheEntry CRYPTPRIVATE
+=1 32 2

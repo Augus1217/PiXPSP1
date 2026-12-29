@@ -1,0 +1,22 @@
+#ntdiff nt/net/tcpip/tpipv6/tcpip6/sys/addr.c
+#sha256 486038675b8bf653c39e6e4bad99246c1e64e4f3cd1e7dc794fc4bd504d2654a
+#crlf
+=1 1 98
++    if (UContext->uc_infosize == sizeof(UDP6_MODULE_RECORD)) {
++        UDP6_MODULE_RECORD *Record = (UDP6_MODULE_RECORD *)Buffer;
++
++        RtlZeroMemory(Record, sizeof(UDP6_MODULE_RECORD));
++        Record->Size = sizeof(UDP6_MODULE_RECORD);
++        Record->CreateTime = CurrentAO->ao_createtime;
++        Record->SpecificPortBind = CurrentAO->ao_specificport;
++        TcpipCopyOwner(Record->OwnerFrames, CurrentAO->ao_ownerframes);
++        UEntry = &Record->Entry;
++    }
+=1 98 780
++    // Take the caller's return addresses while no lock is held.
++    TcpipCaptureOwner(NewAO->ao_ownerframes);
+=1 877 110
++            NewAO->ao_specificport = TRUE;
+=1 987 107
++    KeQuerySystemTime(&NewAO->ao_createtime);
+=1 1094 1140

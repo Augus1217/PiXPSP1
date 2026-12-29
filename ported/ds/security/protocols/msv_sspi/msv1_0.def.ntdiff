@@ -1,0 +1,7 @@
+#ntdiff nt/ds/security/protocols/msv_sspi/msv1_0.def
+#sha256 6f98fd86d26e39d65501dfd3072d20abab9a2c981b23b02290daeaa830c02a69
+#crlf
+=1 1 11
++        MsvIsLocalhostAliases
++        MsvValidateTarget
+=1 12 11

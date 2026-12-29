@@ -1,0 +1,7 @@
+#ntdiff nt/ds/security/base/lsa/server/cfiles/adtgens.c ws03/ds/security/base/lsa/server/cfiles/adtgens.c
+#sha256 ced50f1e2063b7fae4cf6f58700daabad83d2e6af678bfc9dbef2e3429e8a9d2
+#sha256 38e76d443f9d8dcc1ff90895e191895eea76ad9f63de2844ca6618279ac142dd
+#crlf
+=1 1 25
++#include "adtext.h"
+=2 26 96

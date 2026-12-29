@@ -1496,6 +1496,19 @@ if [ "${PIXP_ARCH:-arm}" = arm64 ]; then
     [ -f /work/RASPI/obj/xp/lib/base/crts/crtw32/$l/nt/$l.lib ] && KCRT="$KCRT /work/RASPI/obj/xp/lib/base/crts/crtw32/$l/nt/$l.lib"
   done
 fi
+# (a DLL whose .def numbers not all of its names, ntdll, kernel32, shlwapi: they keep the numbers they have in the
+# DLL of the XP SP1 CD, whatever is added, tools/xpdeford.pl. Without it the linker numbers them by the alphabet.
+# In the image alone: what links the library of a .def with a number imports the number, and the DLLs of XP
+# import these names by name)
+ORDF=/work/RASPI/sdk/defs/sp1/$(echo $NAME | tr A-Z a-z).ord
+rm -f $DIR/$NAME.nonum.def
+if [ -n "${DEFA:-}" ] && [ -f $ORDF ]; then cp $DIR/$NAME.def $DIR/$NAME.nonum.def; perl /work/RASPI/tools/xpdeford.pl $ORDF $DIR/$NAME.def || echo ">> xpdeford FAILED"; fi
+# (exports SP1 has by number alone and SP3 by name too, at the same number, sdk/defs/sp1/NAME.named: SHGetImageList
+# of shell32. The image alone is given the names; what links it goes on importing the number, as the DLLs of SP3 do)
+NAMEDF=/work/RASPI/sdk/defs/sp1/$(echo $NAME | tr A-Z a-z).named
+if [ -n "${DEFA:-}" ] && [ -f $NAMEDF ]; then
+  awk "NR == FNR { sub(/\r/, \"\"); w[\$1] = 1; next } (\$1 in w) { sub(/[ \t]NONAME/, \"\") } { print }" $NAMEDF $DIR/$NAME.def > $DIR/$NAME.def3 && mv $DIR/$NAME.def3 $DIR/$NAME.def
+fi
 OWNF=; OWNX=
 for try in 1 2 3 4; do
   # (the debug file made anew: one a build that was stopped left half written is "corrupt" to every link
@@ -1535,6 +1548,8 @@ for try in 1 2 3 4; do
   echo "   exports without a definition yet, left out: $(tr "\n" " " < $DIR/noexport)"
 done
 [ -f $DIR/link1.err ] && cat $DIR/link1.err >> $DIR/link.err
+# (what links the DLL imports these by name all the same: tools/xpimpname.pl)
+[ ! -f $DIR/$NAME.nonum.def ] || [ ! -s $DIR/$NAME.implib.lib ] || perl /work/RASPI/tools/xpimpname.pl $DIR/$NAME.implib.lib $DIR/$NAME.nonum.def
 # (a DLL whose .def names no export: its exports are those its sources mark, __declspec(dllexport), the
 # C++ library msvcp60 of base\crts. The import library is then the one the linker made of the objects,
 # under its name and the names PASS1_PUBLISH publishes it by. The same for a DLL with no .def at all:

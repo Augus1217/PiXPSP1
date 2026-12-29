@@ -677,3 +677,17 @@ found on card 27:
   page table describes, so nothing was lost there.
 - The EMMC2 of a BCM2711 (both ports): its DMA reaches 1 GB on the B0 stepping (Pi 4B up to revision 1.2) and all memory
   below 0xFC000000 on the C0 (later 4B, 400, CM4). Buffers beyond go through a bounce buffer (`bcmemmc.c`).
+
+## The functions of Service Pack 3 (2026-12-29)
+
+- Exported C++ names carry the processor (`QAE` on x86, `QAA` on ARM, `QEAA` on 64 bits), so the ordinals of SP1's x86
+  files do not find them by name. `tools/xpdeford.pl` compares them without those letters.
+- A new information class of the kernel needs its thunk in `base\wow64\whnt32\whnt32.tpl`, or an x86 program gets the
+  64-bit structure. `SystemLogicalProcessorInformation` has 24 bytes a record on 32 bits and 32 on 64;
+  `ProcessCookie` and `ProcessExecuteFlags` are plain numbers.
+- `RtlGetUnloadEventTrace` gives an array programs walk with a record size of their own: 0x54 bytes on 32 bits, 0x60 on 64.
+- `EncodePointer` mixes in the process cookie, which is 32 bits wide on every processor: the high half of a 64-bit
+  pointer stays as it is.
+- The caller of `bind` (`GetOwnerModuleFromTcpEntry`) is found by a walk up the user stack from the kernel. x86 follows
+  EBP; the ARM ports unwind with the `.pdata` of the images (`kernel\rtl\arm\getcalr.c`, `arm64\stkwalk.c`).
+- `KiFastSystemCall`, `KiFastSystemCallRet` and `KiIntSystemCall` are x86 code and exported by the x86 `ntdll` alone.

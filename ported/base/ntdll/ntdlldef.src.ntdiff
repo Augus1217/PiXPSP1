@@ -1,0 +1,33 @@
+#ntdiff nt/base/ntdll/ntdlldef.src
+#sha256 98fff4bd78411a96f563cff658ce5098d73ad68adece2e4cd3570b3d5b525883
+#crlf
+=1 1 305
++
++; (the port) Of Service Pack 2 and 3.
++    RtlDecodePointer
++    RtlDecodeSystemPointer
++    RtlEncodePointer
++    RtlEncodeSystemPointer
++    RtlIpv4AddressToStringExA
++    RtlIpv4AddressToStringExW
++    RtlIpv4StringToAddressExA
++    RtlIpv4StringToAddressExW
++    RtlIpv6AddressToStringExA
++    RtlIpv6AddressToStringExW
++    RtlIpv6StringToAddressExA
++    RtlIpv6StringToAddressExW
++
+=1 306 216
++    RtlInitializeStackTraceDataBase         // (the port) everywhere, as Service Pack 3
++#if i386
+=1 526 2
++#if defined (BUILD_WOW6432)
++    KiFastSystemCall
++    KiFastSystemCallRet
++    KiIntSystemCall
++#endif
+=1 528 200
++; (the port: in the x86 ntdll too, which Service Pack 3 has them in)
+=1 729 24
++    RtlGetUnloadEventTrace
+=1 754 20

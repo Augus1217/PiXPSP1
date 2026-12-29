@@ -1,0 +1,12 @@
+#ntdiff nt/base/win32/server/srvinit.c
+#sha256 e44788fa985826a7bc33ea0499264ef8d1d941da90ebe190b04b14a368f53749
+#crlf
+=1 1 97
++    BaseSrvQueryModuleData,
+=1 98 35
++    TRUE,    // BaseSrvQueryModuleData
+=1 133 36
++    "BaseQueryModuleData",
+=1 169 494
++    Status = BaseSrvModuleDataInit();
+=1 659 2346

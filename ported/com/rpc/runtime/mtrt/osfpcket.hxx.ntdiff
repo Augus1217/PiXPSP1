@@ -1,0 +1,40 @@
+#ntdiff nt/com/rpc/runtime/mtrt/osfpcket.hxx
+#sha256 0224c1557bbbda3600a1ee570862be102e5387a8d865e740e5327104dfbd88b3
+#crlf
+=1 1 206
++// The bit of PFC_PENDING_CANCEL means this one in a bind packet
++#define PFC_SUPPORT_HEADER_SIGN     0x04
++
++// The verification trailer that clients since Server 2003 and XP SP2 put
++// behind the parameters of a signed call: the signature below at the next
++// multiple of 4 bytes, then commands, the last with SEC_VT_COMMAND_END
++const unsigned char SecVerificationTrailerSignature[8] =
++    {0x8a, 0xe3, 0x13, 0x71, 0x02, 0xf4, 0x36, 0x71};
++
++#define SEC_VT_MUST_PROCESS_COMMAND     0x8000
++#define SEC_VT_COMMAND_END              0x4000
++#define SEC_VT_COMMAND_CODE_MASK        0x3FFF
++
++#define SEC_VT_COMMAND_BITMASK_1        1
++#define SEC_VT_COMMAND_PCONTEXT         2
++#define SEC_VT_COMMAND_HEADER2          3
++
++#define CLIENT_SUPPORT_HEADER_SIGNING   0x1
+=1 57 3
++    USHORT Command;
++    USHORT Length;      // of the data after this structure
++} SEC_VT_COMMAND;
+=1 57 3
++    RPC_SYNTAX_IDENTIFIER InterfaceId;
++    RPC_SYNTAX_IDENTIFIER TransferSyntax;
++} SEC_VT_PCONTEXT;
+=1 57 3
++    unsigned char PacketType;
++    unsigned char Reserved1;
++    USHORT Reserved2;
++    ULONG DataRepresentation;
++    ULONG CallId;
++    USHORT PresentationContext;
++    USHORT ProcNum;
++} SEC_VT_HEADER2;
+=1 206 295

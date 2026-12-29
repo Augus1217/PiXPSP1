@@ -1,0 +1,101 @@
+#ntdiff nt/com/rpc/runtime/mtrt/hndlsvr.cxx
+#sha256 ef114dfdeb665c69f07f2378afc18c80018c6178fbcd334c773bfc106701b018
+#crlf
+=1 1 5404
++
++extern "C" BOOL RPC_ENTRY
++CheckVerificationTrailer (
++    IN void *BufferStart,
++    IN void *BufferEnd,
++    IN void *RpcMessage
+=1 204 5
++    Called by server stubs when they have all parameters of a call: looks
++    whether a verification trailer follows and whether it fits the call.
+=1 127 3
++    BufferStart - Where the parameters end.
++
++    BufferEnd - The end of the buffer; may be before BufferStart.
++
++    RpcMessage - The message of the call.
+=1 316 3
++    FALSE - there is one and it does not fit: the call has to be refused.
++    TRUE - otherwise.
+=1 78 3
++    SCALL *SCall;
++
++    if ((unsigned char *) BufferStart + sizeof(SecVerificationTrailerSignature)
++        >= (unsigned char *) BufferEnd)
++        {
++        return TRUE;
++        }
++
++    SCall = (SCALL *) RpcpGetThreadContext();
++
++    if ((SCall == 0) || SCall->InvalidHandle(OSF_SCALL_TYPE))
++        {
++        return TRUE;
++        }
++
++    return ((OSF_SCALL *) SCall)->CheckVerificationTrailer(
++        (unsigned char *) BufferStart,
++        (unsigned char *) BufferEnd,
++        (RPC_MESSAGE *) RpcMessage);
+=1 102 3
++extern "C" void RPC_ENTRY
++I_RpcSessionStrictContextHandle (
+=1 4721 3
+=1 115 3
++    Called by a server routine: the context handles it makes in this call
++    are good only for the process that called, if that is on this machine.
++    Another process in the same association gets an access denied error.
++
++    Only calls over a connection have associations that several processes
++    can share, so nothing happens for the others.
+=1 78 3
++    SCALL *SCall;
++
++    // A thread RPC does not know is in no call. (Asking for its context would
++    // make it known, from a heap that is not there before the first use of RPC.)
++    if (RpcpGetThreadPointer() == 0)
++        {
+=1 3896 3 -8
++    SCall = (SCALL *) RpcpGetThreadContext();
++
++    if ((SCall != 0) && !SCall->InvalidHandle(OSF_SCALL_TYPE))
++        {
++        SCall->StrictContextHandles = TRUE;
+=1 692 4
++extern "C" RPC_STATUS RPC_ENTRY
++I_RpcServerCheckClientRestriction (
++    IN RPC_BINDING_HANDLE ClientBinding
+=1 204 5
++    Applies the policy RestrictRemoteClients to one call: clients on other
++    machines have to say who they are.
+=1 127 3
++    ClientBinding - The call, as server routines get it.
+=1 316 3
++    RPC_S_OK - the policy is off, or the client may call.
++    RPC_S_ACCESS_DENIED - the client is refused.
+=1 78 3
++    SCALL *SCall = (SCALL *) ClientBinding;
++    RPC_CALL_ATTRIBUTES_V1_W Attributes;
++
++    if (RpcRestrictRemoteClients == 0)
+=1 1115 4
++    if (SCall == 0)
+=1 97 4
++    if (!SCall->InvalidHandle(LRPC_SCALL_TYPE))
+=1 1115 4
++    if (SCall->InvalidHandle(OSF_SCALL_TYPE))
+=1 97 4
++    // The server service has checked the clients of named pipes.
++    if (((OSF_SCALL *) SCall)->IsNamedPipe())
+=1 1115 4
++    RpcpMemorySet(&Attributes, 0, sizeof(Attributes));
++    Attributes.Version = 1;
++
++    if ((RpcServerInqCallAttributesW(ClientBinding, &Attributes) != RPC_S_OK)
++        || (Attributes.AuthenticationService == RPC_C_AUTHN_NONE)
++        || (Attributes.AuthenticationLevel == RPC_C_AUTHN_LEVEL_NONE)
++        || Attributes.NullSession)
+=1 97 6

@@ -1,0 +1,13 @@
+#ntdiff nt/net/config/shell/dll/netshell.def
+#sha256 fabebeb3d70b2b25270c7d93270b9e4559caa2e79933f584581f7dd7c1154981
+#crlf
+=1 1 45
++    ; (the port) of Service Packs 2 and 3
++    HrGetExtendedStatusFromNCS
++    HrGetNetConExtendedStatusFromGuid
++    HrGetNetConExtendedStatusFromINetConnection
++    HrGetStatusStringFromNetConExtendedStatus
++    HrIsIpStateCheckingEnabled
++    NormalizeExtendedStatus
++
++

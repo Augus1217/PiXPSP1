@@ -1,0 +1,17 @@
+#ntdiff nt/printscan/print/spooler/spoolss/dll/util.c
+#sha256 731b318ec8d8fbe751873cbd54b91c4379aa7939269cec9527997a32d3a27e59
+#crlf
+=1 1 851
++//
++// Since Service Pack 2: the same, of a version of the driver; one of another
++// version that is loaded goes first.
++//
++HANDLE
++LoadDriverWithVersion(
++    LPWSTR  pDriverFile,
++    DWORD   dwVersion)
+=1 828 6
+=1 468 3
+=1 838 6
++                                                  dwVersion, TRUE);
+=1 845 740

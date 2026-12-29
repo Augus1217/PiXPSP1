@@ -5,4 +5,55 @@
 +#elif (defined(_M_AMD64) || defined(_M_ARM64)) && !defined(RC_INVOKED)
 =1 1058 8816
 =1 9875 2
-=1 9878 355
+=1 9878 264
++//
++// (the port) Of Service Pack 2 and 3.
+=1 3398 3
++PVOID
++WINAPI
++EncodePointer(
++    IN PVOID Ptr
+=1 1124 3
++PVOID
++WINAPI
++DecodePointer(
++    IN PVOID Ptr
+=1 1124 3
++PVOID
++WINAPI
++EncodeSystemPointer(
++    IN PVOID Ptr
+=1 1124 3
++PVOID
++WINAPI
++DecodeSystemPointer(
++    IN PVOID Ptr
+=1 1264 5
++GetLogicalProcessorInformation(
++    OUT PSYSTEM_LOGICAL_PROCESSOR_INFORMATION Buffer,
++    IN OUT PDWORD ReturnedLength
++    );
++
++#define PROCESS_DEP_ENABLE                          0x00000001
++#define PROCESS_DEP_DISABLE_ATL_THUNK_EMULATION     0x00000002
++
++typedef enum _DEP_SYSTEM_POLICY_TYPE {
++    AlwaysOff = 0,
++    AlwaysOn = 1,
++    OptIn = 2,
++    OptOut = 3
++} DEP_SYSTEM_POLICY_TYPE;
++
++WINBASEAPI
++DEP_SYSTEM_POLICY_TYPE
++WINAPI
++GetSystemDEPPolicy(
+=1 2479 6
++SetProcessDEPPolicy(
+=1 3104 6
++GetProcessDEPPolicy(
++    IN HANDLE hProcess,
++    OUT LPDWORD lpFlags,
++    OUT PBOOL lpPermanent
+=1 1264 5
+=1 10145 88

@@ -1,0 +1,6 @@
+#ntdiff nt/printscan/print/spooler/localspl/sources.inc
+#sha256 77bf9cd4b8849b9f8053a64dc9b57236bb6d76ab09b5168eb4da41557f4a6478
+#crlf
+=1 1 71
++        ..\ssp.cxx ..\ppcache.c
+=1 73 21

@@ -1,0 +1,6 @@
+#ntdiff nt/net/tcpip/apis/iphlpapi/dll/sources
+#sha256 317cd3dcea05acdfb86d5734c4a4127b660c6d39682b11f141d1a7371fa9ac13
+#crlf
+=1 1 56
++    owner.c \
+=1 57 8

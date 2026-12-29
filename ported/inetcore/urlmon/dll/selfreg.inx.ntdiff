@@ -1,0 +1,54 @@
+#ntdiff nt/inetcore/urlmon/dll/selfreg.inx
+#sha256 81efd305e7b2f5daf8574ca4814677c7226d01e8c97c6ec2453e4d9163275ad0
+#crlf
+=1 1 222
++HKCU,"%PATH_ZONES_LOCAL%","2000",0x10003,0x0 ; binary behaviors
++HKCU,"%PATH_ZONES_LOCAL%","2100",0x10003,0x0 ; MIME sniffing
++HKCU,"%PATH_ZONES_LOCAL%","2101",0x10003,0x3 ; zone elevation
++HKCU,"%PATH_ZONES_LOCAL%","2102",0x10003,0x0 ; window restrictions
+=1 223 65
++HKCU,"%PATH_ZONES_INTRANET%","2000",0x10003,0x0 ; binary behaviors
++HKCU,"%PATH_ZONES_INTRANET%","2100",0x10003,0x0 ; MIME sniffing
++HKCU,"%PATH_ZONES_INTRANET%","2101",0x10003,0x0 ; zone elevation
++HKCU,"%PATH_ZONES_INTRANET%","2102",0x10003,0x0 ; window restrictions
+=1 288 69
++HKCU,"%PATH_ZONES_TRUSTED%","2000",0x10003,0x0 ; binary behaviors
++HKCU,"%PATH_ZONES_TRUSTED%","2100",0x10003,0x0 ; MIME sniffing
++HKCU,"%PATH_ZONES_TRUSTED%","2101",0x10003,0x1 ; zone elevation
++HKCU,"%PATH_ZONES_TRUSTED%","2102",0x10003,0x0 ; window restrictions
+=1 357 67
++HKCU,"%PATH_ZONES_INTERNET%","2000",0x10003,0x0 ; binary behaviors
++HKCU,"%PATH_ZONES_INTERNET%","2100",0x10003,0x0 ; MIME sniffing
++HKCU,"%PATH_ZONES_INTERNET%","2101",0x10003,0x0 ; zone elevation
++HKCU,"%PATH_ZONES_INTERNET%","2102",0x10003,0x3 ; window restrictions
+=1 424 65
++HKCU,"%PATH_ZONES_UNTRUSTED%","2000",0x10003,0x3 ; binary behaviors
++HKCU,"%PATH_ZONES_UNTRUSTED%","2100",0x10003,0x3 ; MIME sniffing
++HKCU,"%PATH_ZONES_UNTRUSTED%","2101",0x10003,0x3 ; zone elevation
++HKCU,"%PATH_ZONES_UNTRUSTED%","2102",0x10003,0x3 ; window restrictions
+=1 489 101
++HKLM,"%PATH_ZONES_LOCAL%","2000",0x10003,0x0 ; binary behaviors
++HKLM,"%PATH_ZONES_LOCAL%","2100",0x10003,0x0 ; MIME sniffing
++HKLM,"%PATH_ZONES_LOCAL%","2101",0x10003,0x3 ; zone elevation
++HKLM,"%PATH_ZONES_LOCAL%","2102",0x10003,0x0 ; window restrictions
+=1 590 65
++HKLM,"%PATH_ZONES_INTRANET%","2000",0x10003,0x0 ; binary behaviors
++HKLM,"%PATH_ZONES_INTRANET%","2100",0x10003,0x0 ; MIME sniffing
++HKLM,"%PATH_ZONES_INTRANET%","2101",0x10003,0x0 ; zone elevation
++HKLM,"%PATH_ZONES_INTRANET%","2102",0x10003,0x0 ; window restrictions
+=1 655 67
++HKLM,"%PATH_ZONES_TRUSTED%","2000",0x10003,0x0 ; binary behaviors
++HKLM,"%PATH_ZONES_TRUSTED%","2100",0x10003,0x0 ; MIME sniffing
++HKLM,"%PATH_ZONES_TRUSTED%","2101",0x10003,0x1 ; zone elevation
++HKLM,"%PATH_ZONES_TRUSTED%","2102",0x10003,0x0 ; window restrictions
+=1 722 67
++HKLM,"%PATH_ZONES_INTERNET%","2000",0x10003,0x0 ; binary behaviors
++HKLM,"%PATH_ZONES_INTERNET%","2100",0x10003,0x0 ; MIME sniffing
++HKLM,"%PATH_ZONES_INTERNET%","2101",0x10003,0x0 ; zone elevation
++HKLM,"%PATH_ZONES_INTERNET%","2102",0x10003,0x3 ; window restrictions
+=1 789 65
++HKLM,"%PATH_ZONES_UNTRUSTED%","2000",0x10003,0x3 ; binary behaviors
++HKLM,"%PATH_ZONES_UNTRUSTED%","2100",0x10003,0x3 ; MIME sniffing
++HKLM,"%PATH_ZONES_UNTRUSTED%","2101",0x10003,0x3 ; zone elevation
++HKLM,"%PATH_ZONES_UNTRUSTED%","2102",0x10003,0x3 ; window restrictions
+=1 854 346

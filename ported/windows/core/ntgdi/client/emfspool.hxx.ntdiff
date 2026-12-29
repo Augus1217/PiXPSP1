@@ -1,0 +1,6 @@
+#ntdiff nt/windows/core/ntgdi/client/emfspool.hxx
+#sha256 642b7aab332941f8b4d19faa99332eb2de1d7fcf8faaf94dfbe97eee063d52d7
+#crlf
+=1 1 124
++    UINT32 GetdwHdrSize() { return dwHdrSize; }
+=1 124 259

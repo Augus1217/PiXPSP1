@@ -5,7 +5,13 @@
 +#if !defined(_IA64_) && (!defined(_AMD64_) && !defined(_ARM64_))
 =1 152 159
 +#if !defined(_X86_) && !defined(_IA64_) && (!defined(_AMD64_) && !defined(_ARM64_)) && !defined(_ARM_)
-=1 312 463
+=1 312 157
++    ProcessIoPriority,                  // (from here on the later systems': the port has 0x22 and 0x24)
++    ProcessExecuteFlags,                // Service Pack 2
++    ProcessResourceManagement,
++    ProcessCookie,                      // Service Pack 2
++    ProcessImageInformation,
+=1 469 306
 +#if(defined(_AMD64_) || defined(_ARM64_)) || defined(_IA64_)
 =1 776 32
 +#if(defined(_AMD64_) || defined(_ARM64_)) || defined(_IA64_)

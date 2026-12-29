@@ -1,0 +1,29 @@
+#ntdiff nt/net/rras/ras/rasman/dll/apis.c
+#sha256 f863952e5b25b2dc30772e09a44b5567ad5633922cb956417b26abc399c35bd4
+#crlf
+=1 1 5545
++//
++// (the port) The three functions rasman.dll has since Service Packs 2 and 3
++//
++
++DWORD APIENTRY
++RasRefreshKerbCreds(HCONN hConn)
++{
++    if(NULL == hConn)
+=1 5013 5
++                         REQTYPE_REFRESHKERBCREDS,
++                         hConn);
+=1 918 3
++RasStartPPPRenegotiation(HCONN hConn)
+=1 4983 2
++                         REQTYPE_STARTPPPRENEGOTIATION,
++                         hConn);
+=1 918 3
++RasGetNapState(HCONN         hConn,
++               LPRASNAPSTATE pState)
+=1 4983 2
++                         REQTYPE_NAPSTATE,
++                         FALSE,
++                         hConn,
++                         pState);
++}

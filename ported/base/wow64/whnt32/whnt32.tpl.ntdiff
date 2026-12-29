@@ -1,9 +1,69 @@
 #ntdiff nt/base/wow64/whnt32/whnt32.tpl
 #sha256 cbbaf70091bf4e0c1059dc2a1016e8396a632ba832faeec9a0b5943771ba4690
-=1 1 1488
+=1 1 770
++Case=(ProcessExecuteFlags,PULONG)
++Case=(ProcessCookie,PULONG)
+=1 771 718
 +#elif defined(_ARM64_)
 +        if (pSecInfo32->Machine == IMAGE_FILE_MACHINE_ARM64)
-=1 1489 2241
+=1 1489 117
++Case=(SystemLogicalProcessorInformation)
+=1 1606 379
++case SystemLogicalProcessorInformation:
++    {
++        //
++        // (the port) The records are 24 bytes for a 32-bit program and 32 here. The length
++        // needed is returned whether the buffer held them or not, as the kernel does: a
++        // program asks for it first, with no buffer.
++        //
++
++        typedef struct _LOGICAL_PROCESSOR_INFORMATION32 {
++            ULONG ProcessorMask;
++            LOGICAL_PROCESSOR_RELATIONSHIP Relationship;
++            ULONGLONG Reserved[2];
++        } LOGICAL_PROCESSOR_INFORMATION32;
++
++        LOGICAL_PROCESSOR_INFORMATION32 *Info32 = (LOGICAL_PROCESSOR_INFORMATION32 *)SystemInformation;
++        PSYSTEM_LOGICAL_PROCESSOR_INFORMATION Info64;
++        ULONG Length64 = 0;
++        ULONG Count, i;
++        NTSTATUS NtStatus;
++
++        C_ASSERT(sizeof(LOGICAL_PROCESSOR_INFORMATION32) == 24);
++        C_ASSERT(sizeof(SYSTEM_LOGICAL_PROCESSOR_INFORMATION) == 32);
++
++        NtStatus = NtQuerySystemInformation(SystemInformationClass, NULL, 0, &Length64);
++        if (NtStatus != STATUS_INFO_LENGTH_MISMATCH) {
+=1 1805 3 8
++        Info64 = Wow64AllocateTemp(Length64);
++        if (Info64 == NULL) {
++            return STATUS_INSUFFICIENT_RESOURCES;
++        }
++
++        NtStatus = NtQuerySystemInformation(SystemInformationClass, Info64, Length64, &Length64);
++        if (!NT_SUCCESS(NtStatus)) {
+=1 1805 3 8
++        Count = Length64 / sizeof(SYSTEM_LOGICAL_PROCESSOR_INFORMATION);
++        try {
++            if (SystemInformationLength < Count * sizeof(LOGICAL_PROCESSOR_INFORMATION32)) {
++                NtStatus = STATUS_INFO_LENGTH_MISMATCH;
++
++            } else {
++                for (i = 0; i < Count; i += 1) {
++                    Info32[i].ProcessorMask = (ULONG)Info64[i].ProcessorMask;
++                    Info32[i].Relationship = Info64[i].Relationship;
++                    Info32[i].Reserved[0] = Info64[i].Reserved[0];
++                    Info32[i].Reserved[1] = Info64[i].Reserved[1];
+=1 1093 3
++            if (ARGUMENT_PRESENT(ReturnLength)) {
++                *ReturnLength = Count * sizeof(LOGICAL_PROCESSOR_INFORMATION32);
+=1 1798 3
++            NtStatus = GetExceptionCode();
+=1 1803 4 4
++    break;
+=1 1984 263
++Case=(ProcessExecuteFlags,PULONG)
+=1 2247 1483
 +#elif defined(_ARM64_)
 +#include <arm64.h>
 =1 3730 272

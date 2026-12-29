@@ -1,0 +1,51 @@
+#ntdiff nt/base/eventlog/server/elfapi.c
+#sha256 28482eebcf041a8cf135e0412376e3294407c175934272666a915a2fbda38cb4
+#crlf
+=1 1 1935
++    WCHAR   SourceName[256];                // of a program's audit event
++    WCHAR   SourceEvent[16];
+=1 1936 131
++    //
++    // (the port) Since Service Pack 2: LSASS writes the audit events of other
++    // programs (AuthzReportSecurityEvent) as event 573, the program's source
++    // and the number of its event as the first two strings. They need not end
++    // with a null as they come.
++    //
++    if (LogHandle == gElfSecurityHandle && EventID == 573)
++    {
++        if (NumStrings < 2 ||
++            Strings[0]->Length >= sizeof(SourceName) ||
++            Strings[1]->Length >= sizeof(SourceEvent))
++        {
+=1 185 3 4
++        RtlZeroMemory(SourceName, sizeof(SourceName));
++        RtlCopyMemory(SourceName, Strings[0]->Buffer, Strings[0]->Length);
++        RtlZeroMemory(SourceEvent, sizeof(SourceEvent));
++        RtlCopyMemory(SourceEvent, Strings[1]->Buffer, Strings[1]->Length);
++
++        UModuleName = SourceName;
++        EventID     = _wtoi(SourceEvent);
++        Strings    += 2;
++        NumStrings -= 2;
++    }
+=1 2066 2393
+=1 67 3
++// (the port) Since Service Pack 2: ElfFlushEventLog, for the handle LSASS has to
++// the security log. All log files are written.
++//
++NTSTATUS
++ElfrFlushEL (
++    IN IELF_HANDLE    LogHandle
+=1 311 3
++
++    if (LogHandle != gElfSecurityHandle)
++    {
+=1 173 3
+=1 1037 2
+=1 185 3
+=1 153 4
+=1 161 3
+=1 1961 2
+=1 173 3
++    ElfpFlushFiles();
+=1 1062 3

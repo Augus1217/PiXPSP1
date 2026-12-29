@@ -1,0 +1,10 @@
+#ntdiff nt/com/rpc/runtime/dll/rpcrt4.src
+#sha256 0f0a68a061bd2b1921d62e60ced01e5c6159437abb460133aa3b58d44f9f1f25
+#crlf
+=1 1 44
++    CheckVerificationTrailer
+=1 45 56
++    I_RpcServerCheckClientRestriction
+=1 101 8
++    I_RpcSessionStrictContextHandle
+=1 109 540

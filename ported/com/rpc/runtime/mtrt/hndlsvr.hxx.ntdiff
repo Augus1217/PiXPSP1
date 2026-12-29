@@ -1,0 +1,23 @@
+#ntdiff nt/com/rpc/runtime/mtrt/hndlsvr.hxx
+#sha256 d347facd9aee0234c2344a063a9f556274bb43b28f51bef5fe79987c5903d5c0
+#crlf
+=1 1 724
++    inline RPC_SYNTAX_IDENTIFIER *
++    InqInterfaceId (
+=1 737 3
++        return &RpcInterfaceInformation.InterfaceId;
+=1 723 1374
++        StrictContextHandles = FALSE;
++    }
++
++    // Set by I_RpcSessionStrictContextHandle for the rest of this call: a
++    // context handle made by a process of this machine is good only for that
++    // process. Written by the thread of the call alone.
++    BOOL StrictContextHandles;
++
++    // The process at the other end, where the transport knows it.
++    virtual RPC_STATUS
++    InqClientProcess (
++        OUT RPC_CLIENT_PROCESS_IDENTIFIER * ClientProcess
+=1 2199 5
+=1 2099 424

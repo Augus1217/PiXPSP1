@@ -1,0 +1,16 @@
+#ntdiff nt/base/published/ntmmapi.w
+#sha256 144fc6782efbe85a349bbdeeade39061cbde7b55b49ada7dc364746be5e9b0d8
+#crlf
+=1 1 287
++//
++// (the port) The bits of ProcessExecuteFlags, Service Pack 2 and 3.
++//
++
++#define MEM_EXECUTE_OPTION_DISABLE                  0x01
++#define MEM_EXECUTE_OPTION_ENABLE                   0x02
++#define MEM_EXECUTE_OPTION_DISABLE_THUNK_EMULATION  0x04
++#define MEM_EXECUTE_OPTION_PERMANENT                0x08
++#define MEM_EXECUTE_OPTION_EXECUTE_DISPATCH_ENABLE  0x10
++#define MEM_EXECUTE_OPTION_IMAGE_DISPATCH_ENABLE    0x20
++#define MEM_EXECUTE_OPTION_VALID_FLAGS              0x3f
+=1 287 275

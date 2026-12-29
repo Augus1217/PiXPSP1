@@ -1,0 +1,24 @@
+#ntdiff nt/inetcore/urlmon/zones/zones.rc
+#sha256 e074dd9b8176ba158aa7cfb8d99ea7e048838dc641e6af91762722c74c5bf4ce
+#crlf
+=1 1 72
++// (the port) feature.cxx, CoInternetIsFeatureZoneElevationEnabled
++IDD_ELEVATE DIALOG DISCARDABLE  0, 0, 240, 104
+=1 30 4
+=1 68 1
++    LTEXT           "",IDC_ZONEALERTTEXT,42,7,191,32
++    LTEXT           "From:",IDC_STATIC,42,44,24,8
++    CONTROL         "",IDC_ELEVATE_FROM,"Static",SS_LEFTNOWORDWRAP | SS_NOPREFIX | SS_ENDELLIPSIS,68,44,165,8
++    LTEXT           "To:",IDC_STATIC,42,57,24,8
++    CONTROL         "",IDC_ELEVATE_TO,"Static",SS_LEFTNOWORDWRAP | SS_NOPREFIX | SS_ENDELLIPSIS,68,57,165,8
++    PUSHBUTTON      "&Yes",IDOK,129,82,50,14
++    DEFPUSHBUTTON   "&No",IDCANCEL,183,82,50,14
+=1 71 154
++    // (the port) feature.cxx
++    IDS_ELEVATE_FIRST       "This page is asking to open something on your computer, where programs and scripts have more rights than on the Web. Do you want to allow it?"
++    2081                    "This page is asking to open a page of your local intranet, which has more rights than the page itself. Do you want to allow it?"
++    2082                    "This page is asking to open a page of one of your trusted sites, which has more rights than the page itself. Do you want to allow it?"
++    2083                    "This page is asking to open a page on the Internet, which has more rights than the page itself. Do you want to allow it?"
++    2084                    "This page is asking to open a page of one of your restricted sites. Do you want to allow it?"
++    IDS_ELEVATE_OTHER       "This page is asking to open a page that has more rights than the page itself. Do you want to allow it?"
+=1 225 17

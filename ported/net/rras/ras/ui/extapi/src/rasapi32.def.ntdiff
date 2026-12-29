@@ -1,0 +1,6 @@
+#ntdiff nt/net/rras/ras/ui/extapi/src/rasapi32.def
+#sha256 390589d020282a9e849c33c4ceba6b76fdc0a671161506ec9c0df4942d344fb5
+#crlf
+=1 1 143
++    DwRasRefreshKerbScCreds
++    RasGetNapStatus

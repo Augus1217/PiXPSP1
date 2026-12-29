@@ -1,0 +1,22 @@
+#ntdiff nt/com/ole32/dcomss/wrapper/start.cxx
+#sha256 625c4a14cb428abc1c9f67c30a535b7e5ec53677ad7ed9bea4eb33f27275ca0b
+#crlf
+=1 1 787
++
++//
++// (the port) Since Service Pack 2 rpcss.dll is two services, and a caller in the process asks
++// which one runs there: 1 is the RPC service, 2 the one that starts DCOM servers. As in Service
++// Pack 1 there is only the first here, which does the work of both.
++//
++extern "C"
++HRESULT WINAPI
++WhichService(
++    DWORD *pdwService
++    )
++{
++    if (pdwService == NULL)
++        return E_INVALIDARG;
++
++    *pdwService = 1;
++    return S_OK;
++}

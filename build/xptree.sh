@@ -62,6 +62,10 @@ inview() {
     done
     echo "$p"
 }
+# (where the last run put each file: one that is still there needs no look for its place, which takes several
+# processes a file, a minute and a half over the whole port)
+declare -A MAP
+[ -f $V/.port.map ] && while IFS='|' read -r f v; do MAP[$f]=$v; done < $V/.port.map
 # the port's files where they stand in the tree
 port() {
     local d=$1 t=$2 f r v
@@ -70,13 +74,19 @@ port() {
         # (the port's obj directories are none of the tree's; those the header pass made, its
         # $(O) of a directory, base\published\obj\arm, are; its own obj is its work)
         case $f in nt4/*|obj/*) continue ;; */obj/*) [ "$d" = $R/obj/xp/gen ] || continue ;; esac
+        v=${MAP[$d/$f]:-}
+        if [ -n "$v" ] && [ -L "$v" ] && [ "$v" -ef "$d/$f" ]; then
+            echo "$v" >> $V/.port.new; echo "$d/$f|$v" >> $V/.port.map.new; continue
+        fi
         v=$(inview "$t${t:+/}$f")
         mkdir -p "$(dirname "$v")"
         [ "$(readlink "$v")" = "$d/$f" ] || ln -sfn "$d/$f" "$v"
         echo "$v" >> $V/.port.new
+        echo "$d/$f|$v" >> $V/.port.map.new
     done
 }
 : > $V/.port.new
+: > $V/.port.map.new
 port $R/kernel base/ntos
 port $R/boot base/boot
 port $R/hal base/hals
@@ -94,5 +104,6 @@ sort $V/.port $V/.port.new $V/.port.new | uniq -u | while read -r v; do
     if [ -e "$t" ]; then ln -sfn "$t" "$v"; else rm -f "$v"; fi
 done
 mv $V/.port.new $V/.port
+mv $V/.port.map.new $V/.port.map
 echo $SIG > $V/.port.sig
 echo $V

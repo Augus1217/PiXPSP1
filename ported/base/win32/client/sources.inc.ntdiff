@@ -1,0 +1,8 @@
+#ntdiff nt/base/win32/client/sources.inc
+#sha256 b00004bc1b7f8d9610d0afe7b107305f19bf3835fc9908a40ace48a3f3160827
+#crlf
+=1 1 49
++    ..\sp3.c      \
+=1 50 55
++    ..\csrmodq.c  \
+=1 105 10

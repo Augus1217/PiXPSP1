@@ -1,7 +1,26 @@
 #ntdiff nt/base/win32/client/kernel32.src
 #sha256 9b85291b56faac2e46cc4a5e7ad78f48b6df83457b94d30ee4f6a769963d5147
 #crlf
-=1 1 918
+=1 1 19
++    BaseQueryModuleData                PRIVATE
++    BasepCheckWinSaferRestrictions     PRIVATE
+=1 20 71
++    CreateProcessInternalWSecure       PRIVATE
+=1 91 16
++    DecodePointer = NTDLL.RtlDecodePointer
++    DecodeSystemPointer = NTDLL.RtlDecodeSystemPointer
+=1 107 23
++    EncodePointer = NTDLL.RtlEncodePointer
++    EncodeSystemPointer = NTDLL.RtlEncodeSystemPointer
+=1 130 214
++    GetLogicalProcessorInformation
+=1 344 42
++    GetProcessDEPPolicy
+=1 386 28
++    GetSystemDEPPolicy
+=1 414 353
++    SetProcessDEPPolicy
+=1 767 152
 +#if defined(_AMD64_) || defined(_ARM64_)
 =1 920 27
 +#elif defined(_ARM_)

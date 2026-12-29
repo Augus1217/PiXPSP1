@@ -1,0 +1,6 @@
+#ntdiff nt/base/wow64/whbase/whbase.tpl
+#sha256 0a8e7cda045f50f94383c97795d22f9588ce0ff44f540851e8869d8b9ba44dfb
+#crlf
+=1 1 50
++Also=NtWow64CsrBasepQueryModuleData
+=1 51 147

@@ -1,0 +1,11 @@
+#ntdiff nt/inetcore/urlmon/zones/resource.h
+#sha256 6998ac6fd0f5c74f11d1074aa5cd924a948b1729ca428e4e84e137f4c3183da2
+#crlf
+=1 1 61
++// (the port) feature.cxx
++#define IDD_ELEVATE                     1180
++#define IDC_ELEVATE_FROM                1033
++#define IDC_ELEVATE_TO                  1034
++#define IDS_ELEVATE_FIRST               2080    // to 2084, by the zone
++#define IDS_ELEVATE_OTHER               2085
+=1 62 12

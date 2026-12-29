@@ -1,0 +1,24 @@
+#ntdiff ws03/ds/security/authz/authz.c ws03/ds/security/authz/authzp.c
+#sha256 ed6853cc61ed805c601322865474a7343055e70c24c89d2e2bf121de6b778aeb
+#sha256 fd1e2c89ff21e4bdcfe8f9b254027201651e90fa8fc288659aa90b287947764d
+=1 28 7
++#include "sp3.h"
+=1 38 7
++//
++// The audit of a program with a source and a number of its own: these are its
++// first two strings. (Service Pack 2 has no message for it either; the event
++// viewer takes that of the source.)
++//
++
++#ifndef SE_AUDITID_GENERIC_AUDIT_EVENT
++#define SE_AUDITID_GENERIC_AUDIT_EVENT ((ULONG)0x0000023DL)
++#endif
++
++
+=2 8541 62
++
+=2 8604 85
++
+=2 8690 429
++
+=1 4987 1950

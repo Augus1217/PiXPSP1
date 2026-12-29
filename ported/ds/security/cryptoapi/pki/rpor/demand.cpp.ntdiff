@@ -1,0 +1,25 @@
+#ntdiff nt/ds/security/cryptoapi/pki/rpor/demand.cpp
+#sha256 e14c1da8f79063edea384fbe97235dadf2841f223c292a1fa7cac09142fe3eba
+#crlf
+=1 1 921
+=1 22 3
++//  Function:   I_CryptNetEnumUrlCacheEntry
++//
++//  Synopsis:   (the port) since Service Pack 2: calls a function for every
++//              file of the user's CryptnetUrlCache folder. That cache came
++//              with Service Pack 2; here cryptnet keeps what it retrieves in
++//              the cache of WinINet, and there is no such folder: this is
++//              the answer of Service Pack 3 where the folder is not there.
+=1 11 2
++extern "C"
++BOOL WINAPI
++I_CryptNetEnumUrlCacheEntry (
++    IN DWORD dwFlags,
++    IN LPVOID pvReserved,
++    IN LPVOID pvArg,
++    IN PVOID pfnEnumCallback
++    )
++{
++    SetLastError( ERROR_FILE_NOT_FOUND );
++    return( FALSE );
++}

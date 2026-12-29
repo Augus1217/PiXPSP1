@@ -1,0 +1,6 @@
+#ntdiff nt/com/ole32/dll/ole32.def
+#sha256 9abde84f77959ffe19f38445e4693e55d192cb95481f8fd93f4e79682dae1cae
+#crlf
+=1 1 190
++        CoGetSystemSecurityPermissions
+=1 191 443

@@ -1,0 +1,11 @@
+#ntdiff nt/net/layer2svc/zeroconf/client/sources
+#sha256 5813151fe094acae22a82f72c40a21ef2602d3c4c6cf455942d7302d05e5262b
+#crlf
+=1 1 21
++    midluser.c      \
++    sp3.c
+=1 23 3
++           $(DS_LIB_PATH)\rsa32.lib                      \
++           $(BASEDIR)\public\sdk\lib\*\oleaut32.lib \
++           $(BASEDIR)\public\sdk\lib\*\ntdll.lib    \
+=1 26 5

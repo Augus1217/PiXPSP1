@@ -1,0 +1,7 @@
+#ntdiff nt/net/config/shell/dll/sources
+#sha256 91a3a04231e8db45adab7ee0350c970aa3adabb82dc332e59af77800cb36b931
+#crlf
+=1 1 111
++    netshell.rc \
++    sp3.cpp
+=1 113 8

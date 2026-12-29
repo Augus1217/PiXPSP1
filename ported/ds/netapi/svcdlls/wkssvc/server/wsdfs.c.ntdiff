@@ -1,0 +1,60 @@
+#ntdiff nt/ds/netapi/svcdlls/wkssvc/server/wsdfs.c
+#sha256 0a6de2e77e0c7ea120e4f6ad761e49115d60402fcd39eb2eefb13aa2ca9e0963
+#crlf
+=1 1 31
++#include <rpc.h>
++#include <rpcdcep.h>
+=1 32 424
++
++//
++// Since Service Pack 2: I_NetWkstaResetDfsCache, from this computer only. When
++// the Dfs client has no domains yet, a domain controller is looked for, and if
++// there is none, looked for again without what the locator remembers. A client
++// that has domains answers that the one character is too small a buffer for
++// them; the caller sees that as the error it is, as with Service Pack 3.
++//
++NET_API_STATUS
++I_NetrWkstaResetDfsCache(
++    LPWSTR ServerName)
++{
+=1 206 2
++    WCHAR Table = UNICODE_NULL;
++    unsigned int ClientIsLocal = 0;
++    BOOLEAN DcNameFailed;
++    RPC_STATUS RpcStatus;
++
++    if (ServerName != NULL) {
++        return ERROR_INVALID_PARAMETER;
++    }
++
++    RpcStatus = I_RpcBindingIsClientLocal(NULL, &ClientIsLocal);
++    if (RpcStatus != RPC_S_OK) {
++        return RpcStatus;
++    }
++    if (!ClientIsLocal) {
++        return ERROR_ACCESS_DENIED;
++    }
++
++    if (WsGlobalData.Status.dwCurrentState != SERVICE_RUNNING &&
++        WsGlobalData.Status.dwCurrentState != SERVICE_PAUSED) {
++        return ERROR_SERVICE_NOT_ACTIVE;
++    }
++
++    if (WsInAWorkgroup() == TRUE) {
++        return NERR_Success;
++    }
+=1 208 3
+=1 212 2
++                    FSCTL_DFS_GET_SPC_TABLE,
++                    &Table,
++                    sizeof(Table),
++                    &Table,
++                    sizeof(Table));
+=1 312 3 -7
++    if (Status == STATUS_SUCCESS) {
++        Status = DfsGetDCName(0, &DcNameFailed);
+=1 174 1 4
++            Status = DfsGetDCName(DS_FORCE_REDISCOVERY, &DcNameFailed);
+=1 122 3
++    return WsMapStatus(Status);
++}

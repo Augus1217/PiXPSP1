@@ -1,0 +1,13 @@
+#ntdiff nt/shell/shlwapi/shlwapi.src
+#sha256 37731fa96f534428c12c1c7ca0aa87b54682acfceccac94fb5cb41c2dbaa9080
+#crlf
+=1 1 233
++        IsCharSpaceA
+=1 234 19
++        SHRegGetValueA
++        SHRegGetValueW
+=1 253 8
++        AssocGetPerceivedType
+=1 261 110
++        SHCreateThreadRef
+=1 371 810

@@ -1,0 +1,19 @@
+#ntdiff nt/net/tcpip/driver/tcp/tcb.c
+#sha256 781ab551dc282f341d69850f65b92896c325070dd80333967d3713657ee46af5
+#crlf
+=1 1 293
++    TCP_MODULE_RECORD *Record = NULL;
++
++    if (TCContext->tcc_infosize == sizeof(TCP_MODULE_RECORD)) {
++        Record = (TCP_MODULE_RECORD *) Buffer;
++        RtlZeroMemory(Record, sizeof(TCP_MODULE_RECORD));
++        Record->Size = sizeof(TCP_MODULE_RECORD);
++        TCEntry = &Record->Entry.tcte_basic;
++    }
+=1 294 46
++        // The owner of a connection is that of its address.
++        if (Record != NULL && CurrentTCB->tcb_conn != NULL &&
++            CurrentTCB->tcb_conn->tc_ao != NULL) {
++            TcpipCopyOwner(Record->OwnerFrames,
++                           CurrentTCB->tcb_conn->tc_ao->ao_ownerframes);
+=1 338 3206

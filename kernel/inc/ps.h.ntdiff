@@ -1,6 +1,15 @@
 #ntdiff nt/base/ntos/inc/ps.h
 #sha256 234a6aeb39bcacfcc94dcc5392c69c17201eef41e152f4676913308529e9388d
 #crlf
-=1 1 959
+=1 1 439
++    //
++    // (the port) Of Service Pack 2 and 3: what RtlEncodePointer goes by, made when it is
++    // first asked for, and the no-execute choice of the process (MEM_EXECUTE_OPTION_...),
++    // which SP3 keeps in the KPROCESS.
++    //
++
++    volatile ULONG Cookie;
++    volatile LONG ExecuteOptions;
+=1 439 521
 +#if(defined(_AMD64_) || defined(_ARM64_)) || defined(_IA64_)
 =1 961 1135

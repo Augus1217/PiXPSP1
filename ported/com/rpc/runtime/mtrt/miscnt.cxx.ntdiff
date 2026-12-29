@@ -1,0 +1,15 @@
+#ntdiff nt/com/rpc/runtime/mtrt/miscnt.cxx
+#sha256 3b289723209aaa7dfd8f0389565aabbde6e1f884a605a48ded2fd466cc24378d
+#crlf
+=1 1 2095
++    // Whether servers here refuse clients on other machines that do not say
++    // who they are: 0 never, 1 as the interface says (default), 2 always.
++    if ((RegQueryValueExW(RegistryKey, L"RestrictRemoteClients", 0, &Type,
++                          (LPBYTE) &Result, &DwordSize) == ERROR_SUCCESS)
++        && (Type == REG_DWORD)
++        && (Result <= 2))
++        {
++        RpcRestrictRemoteClients = Result;
++        }
+=1 295 2
+=1 2096 353

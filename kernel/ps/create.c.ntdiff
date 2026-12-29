@@ -8,4 +8,18 @@
 +#elif defined(_ARM64_)
 +
 +            Thread->Win32StartAddress = (PVOID)ThreadContext->X0;
-=1 508 1932
+=1 508 1557
++    //
++    // (the port) Of Service Pack 2 and 3: the value of RtlEncodeSystemPointer, made by
++    // the first thread of user mode.
++    //
++
++    while (SharedUserData->Cookie == 0) {
++        LARGE_INTEGER Time;
++        ULONG NewCookie;
++
++        KeQuerySystemTime (&Time);
++        NewCookie = Time.LowPart ^ Time.HighPart ^ KeGetCurrentPrcb ()->KeSystemCalls ^
++                    KeGetCurrentPrcb ()->InterruptTime ^ (ULONG)(ULONG_PTR)&Time;
++        InterlockedCompareExchange ((PLONG)&SharedUserData->Cookie, (LONG)NewCookie, 0);
+=1 2063 377

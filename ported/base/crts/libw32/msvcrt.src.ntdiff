@@ -12,7 +12,9 @@
 =1 863 1
 =1 14 199
 +#if !defined(_M_IA64) && !defined(_M_AMD64) && !defined(_M_ARM) && !defined(_ARM_) && !defined(_M_ARM64)
-=1 214 455
+=1 214 110
++    _get_heap_handle
+=1 324 345
 +#if defined(_M_ARM) || defined(_ARM_) || defined(_M_ARM64)
 +; PiXP: a C++ name for the compiler of the port (eh.h declares it so), and the plain one
 +    ?__uncaught_exception@@YA_NXZ

@@ -1,6 +1,85 @@
 #ntdiff nt/base/published/ntexapi_h.w
 #sha256 0f3e8375cb583513af4e7efb20dc123064fabad6f7d44ff62e9cf78b4cdc7b09
 #crlf
-=1 1 1652
+=1 1 1034
++    SystemLostDelayedWriteInformation,
++    SystemBigPoolInformation,                   // (from here on the later systems': the port has the last alone)
++    SystemSessionPoolTagInformation,
++    SystemSessionMappedViewInformation,
++    SystemHotpatchInformation,
++    SystemObjectSecurityMode,
++    SystemWatchdogTimerHandler,
++    SystemWatchdogTimerInformation,
++    SystemLogicalProcessorInformation           // Service Pack 3
+=1 1036 114
++//
++// (the port) As Service Pack 3 has it, GetLogicalProcessorInformation.
++//
++
++typedef enum _LOGICAL_PROCESSOR_RELATIONSHIP {
++    RelationProcessorCore,
++    RelationNumaNode,
++    RelationCache,
++    RelationProcessorPackage
++} LOGICAL_PROCESSOR_RELATIONSHIP;
++
++#define LTP_PC_SMT 0x1
++
++typedef enum _PROCESSOR_CACHE_TYPE {
++    CacheUnified,
++    CacheInstruction,
++    CacheData,
++    CacheTrace
++} PROCESSOR_CACHE_TYPE;
++
++#define CACHE_FULLY_ASSOCIATIVE 0xFF
++
++typedef struct _CACHE_DESCRIPTOR {
++    UCHAR  Level;
++    UCHAR  Associativity;
++    USHORT LineSize;
++    ULONG  Size;
++    PROCESSOR_CACHE_TYPE Type;
++} CACHE_DESCRIPTOR, *PCACHE_DESCRIPTOR;
++
++typedef struct _SYSTEM_LOGICAL_PROCESSOR_INFORMATION {
++    ULONG_PTR ProcessorMask;
++    LOGICAL_PROCESSOR_RELATIONSHIP Relationship;
++    union {
++        struct {
++            UCHAR Flags;
++        } ProcessorCore;
++        struct {
++            ULONG NodeNumber;
++        } NumaNode;
++        CACHE_DESCRIPTOR Cache;
++        ULONGLONG Reserved[2];
++    };
++} SYSTEM_LOGICAL_PROCESSOR_INFORMATION, *PSYSTEM_LOGICAL_PROCESSOR_INFORMATION;
+=1 1149 504
 +#define PROCESSOR_ARCHITECTURE_ARM64            12
-=1 1653 710
+=1 1653 240
++#define NX_SUPPORT_POLICY_ALWAYSOFF 0
++#define NX_SUPPORT_POLICY_ALWAYSON  1
++#define NX_SUPPORT_POLICY_OPTIN     2
++#define NX_SUPPORT_POLICY_OPTOUT    3
+=1 1892 126
++    //
++    // (the port) Of Service Pack 2 and 3: the no-execute policy of the system, 0x2d5.
++    //
++
++    UCHAR NXSupportPolicy;
++
+=1 2017 69
++#else
++
++    ULONGLONG   Fill0[5];       // (the port) 0x2f8 to 0x320, as x86 programs find the page
+=1 1861 3
++    //
++    // (the port) Of Service Pack 2 and 3: a tick count the port does not keep here,
++    // and the value RtlEncodeSystemPointer goes by, made by the first user thread.
++    //
++
++    ULONGLONG   TickCountPad[2];                // 0x320
++    volatile ULONG Cookie;                      // 0x330
+=1 2087 276

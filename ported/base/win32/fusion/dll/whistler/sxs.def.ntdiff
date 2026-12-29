@@ -1,0 +1,8 @@
+#ntdiff nt/base/win32/fusion/dll/whistler/sxs.def
+#sha256 757f90ba7e7f67f0a1ade091ae657c1508674fed8d0d5dc262c5122edec4a1bc
+#crlf
+=1 1 16
++ SxsOleAut32MapConfiguredClsidToReferenceClsid  PRIVATE
++ SxsOleAut32MapIIDOrCLSIDToTypeLibrary          PRIVATE
+=1 17 15
+#noeol

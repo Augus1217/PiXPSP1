@@ -1,0 +1,10 @@
+#ntdiff nt/net/dhcp/client/dhcp/apiimpl.c
+#sha256 140980c5c6e69dce75bf4c601f66906735a09cc0192f04572962aac25e26a1c9
+#crlf
+=1 1 41
++#include "sp3.h"
+=1 42 803
++    Error = DhcpSp3NotifyState(DHCP_STATE_ADAPTER_ADDED, DhcpAdapterName(DhcpContext));
+=1 844 53
++    DhcpSp3NotifyState(DHCP_STATE_LEASE_LOST, DhcpAdapterName(DhcpContext));
+=1 897 1274

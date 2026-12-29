@@ -1,0 +1,11 @@
+#ntdiff nt/base/win32/client/basedll.h
+#sha256 3462d25f1efd41912fd7df41145f23ecc20a60cce2b22d3648a4ea1f421e988c
+#crlf
+=1 1 810
++CsrBasepQueryModuleData(
++    IN PUNICODE_STRING pModulePath,
++    IN PUNICODE_STRING pDataName,
++    OUT LPDWORD pDataType OPTIONAL,
++    OUT PVOID pBuffer,
++    IN OUT LPDWORD pBufferSize
+=1 808 364

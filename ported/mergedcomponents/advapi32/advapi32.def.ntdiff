@@ -1,0 +1,10 @@
+#ntdiff nt/mergedcomponents/advapi32/advapi32.def
+#sha256 66c6329ae15d0e6bce3ac6eedbced89693ec6f13ecca27a93439796c47a9f64a
+#crlf
+=1 1 206
++    CreateProcessAsUserSecure
+=1 207 8
++    ElfFlushEventLog
+=1 215 280
++    RegDisablePredefinedCacheEx
+=1 495 360

@@ -1,0 +1,48 @@
+#ntdiff nt/multimedia/directx/dxg/dd/ddraw/main/ddraw.c
+#sha256 2dd35cde39dff96046195a67a3f059782f2d91843d9dd19facbc80542d8c326d
+#crlf
+=1 1 717
++ * (the port) Since Service Pack 2: a program with the whole screen holds a semaphore other
++ * programs can ask for (CheckFullscreen).
++ */
++static HANDLE hFullscreenSemaphore;
++
++static void EnterFullscreen( void )
++{
++    if( hFullscreenSemaphore )
++        CloseHandle( hFullscreenSemaphore );
++    hFullscreenSemaphore = CreateSemaphoreA( NULL, 0, 1, "DDrawCheckFullscreenSemaphore" );
++}
++
++static void LeaveFullscreen( void )
++{
++    if( hFullscreenSemaphore )
++    {
++        ReleaseSemaphore( hFullscreenSemaphore, 1, NULL );
++        CloseHandle( hFullscreenSemaphore );
++        hFullscreenSemaphore = NULL;
+=1 233 4 -4
++ * CheckFullscreen: for the program that reports a crash. If one has the whole screen, the
++ * desktop comes back; TRUE then.
++ */
++BOOL WINAPI CheckFullscreen( void )
++{
++    HANDLE  h;
++    DWORD   rc;
++
++    h = CreateSemaphoreA( NULL, 1, 1, "DDrawCheckFullscreenSemaphore" );
++    rc = WaitForSingleObject( h, 0 );
++    ReleaseSemaphore( h, 1, NULL );
++    CloseHandle( h );
++
++    if( rc != WAIT_TIMEOUT )
++        return FALSE;
++
++    ChangeDisplaySettingsA( NULL, CDS_RESET );
++    return TRUE;
+=1 195 3 -4
+=1 718 17
++        LeaveFullscreen();
+=1 735 189
++        EnterFullscreen();
+=1 924 2173

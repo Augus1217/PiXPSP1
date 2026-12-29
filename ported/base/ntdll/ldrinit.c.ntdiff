@@ -97,7 +97,33 @@
 =1 1019 3
 =1 665 307
 +#if defined(_WIN64) || defined(_ARM_)
-=1 973 312
+=1 973 63
++#if !defined(_WIN64)
++
++    //
++    // (the port) What the process starts with for no-execute, as Service Pack 3's loader
++    // sets it: by the policy of the system, and under opt-in off for a Windows program
++    // that is not one of those kernel32 opted in.
+=1 2006 3
++        ULONG ExecuteOptions = 0;
++
++        if (USER_SHARED_DATA->NXSupportPolicy == NX_SUPPORT_POLICY_ALWAYSON) {
++            ExecuteOptions = MEM_EXECUTE_OPTION_DISABLE | MEM_EXECUTE_OPTION_DISABLE_THUNK_EMULATION | MEM_EXECUTE_OPTION_PERMANENT;
++
++        } else if (USER_SHARED_DATA->NXSupportPolicy == NX_SUPPORT_POLICY_ALWAYSOFF) {
++            ExecuteOptions = MEM_EXECUTE_OPTION_ENABLE | MEM_EXECUTE_OPTION_PERMANENT;
++
++        } else if (USER_SHARED_DATA->NXSupportPolicy == NX_SUPPORT_POLICY_OPTIN &&
++                   RtlImageNtHeader(Peb->ImageBaseAddress)->OptionalHeader.Subsystem != IMAGE_SUBSYSTEM_NATIVE &&
++                   (ProcessParameters == NULL || (ProcessParameters->Flags & RTL_USER_PROC_OPTIN_PROCESS) == 0)) {
++            ExecuteOptions = MEM_EXECUTE_OPTION_ENABLE;
++        }
++
++        if (ExecuteOptions != 0) {
++            NtSetInformationProcess(NtCurrentProcess(), ProcessExecuteFlags, &ExecuteOptions, sizeof(ExecuteOptions));
+=1 496 3
++#endif
+=1 1035 250
 +#if defined(_AMD64_) || defined(_IA64_) || defined(_ARM64_)
 =1 1286 17
 +#if defined(_ARM_)

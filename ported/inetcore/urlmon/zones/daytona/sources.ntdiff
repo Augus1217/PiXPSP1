@@ -1,0 +1,7 @@
+#ntdiff nt/inetcore/urlmon/zones/daytona/sources
+#sha256 16bbe5b6ebffd9a4236c4e5de33be7f37424c18101ca889c4cc9930ed0831bac
+#crlf
+=1 1 31
++              ..\feature.cxx   \
++              ..\compat.cxx    \
+=1 32 15

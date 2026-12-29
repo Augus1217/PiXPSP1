@@ -1,0 +1,7 @@
+#ntdiff nt/ds/security/cryptoapi/pkitrust/wintrust/wintrust.src
+#sha256 3004a48b31540c241956dd1d6c0bc206cc6323bee1748d473bc0e2ae4837c790
+#crlf
+=1 1 79
++; since Service Pack 2
++WTHelperCertCheckValidSignature
+=1 80 114

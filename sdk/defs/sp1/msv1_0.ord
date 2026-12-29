@@ -1,0 +1,15 @@
+1	SpInitialize
+2	SpLsaModeInitialize
+3	SpUserModeInitialize
+4	LsaApCallPackage
+5	LsaApCallPackagePassthrough
+6	LsaApCallPackageUntrusted
+7	LsaApInitializePackage
+8	LsaApLogonTerminated
+9	LsaApLogonUserEx2
+10	Msv1_0ExportSubAuthenticationRoutine
+11	Msv1_0SubAuthenticationPresent
+12	MsvGetLogonAttemptCount
+13	MsvSamLogoff
+14	MsvSamValidate
+32	SpInstanceInit

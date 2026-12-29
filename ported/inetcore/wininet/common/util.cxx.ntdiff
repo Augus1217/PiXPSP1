@@ -1,0 +1,53 @@
+#ntdiff nt/inetcore/wininet/common/util.cxx
+#sha256 93cc56b36c22ac964e30a43a40daa972042b71377dd6e2329cf1391be75515b7
+#crlf
+=1 1 2886
++extern "C"
++DWORD
++WINAPI
++_GetFileExtensionFromUrl(
++    IN LPSTR Url,
++    IN DWORD Flags,
++    OUT LPSTR Extension,
++    IN OUT LPDWORD Length
+=1 92 6
++    This function copies the file extension of a URL, without its period.
+=1 99 3
++    Url - Supplies the URL.
++
++    Flags - Not used.
++
++    Extension - Receives the extension, or what fits of it.
++
++    Length - Supplies the size of the buffer in characters. Receives the
++        size needed when that is too small, and is otherwise left alone.
+=1 103 3
++    ERROR_SUCCESS, ERROR_INVALID_PARAMETER, ERROR_FILE_NOT_FOUND for a URL
++    without an extension or ERROR_INSUFFICIENT_BUFFER.
+=1 109 4
++    DWORD Characters;
++    LPSTR Found;
++
++    UNREFERENCED_PARAMETER(Flags);
++
++    if ((Url == NULL) || (*Url == '\0') || (Extension == NULL) || (*Length == 0)) {
++        return ERROR_INVALID_PARAMETER;
++    }
++
++    *Extension = '\0';
++    Characters = MAX_PATH;
++    Found = GetFileExtensionFromUrl(Url, &Characters);
++    if (Found == NULL) {
++        return ERROR_FILE_NOT_FOUND;
++    }
++
++    if (Characters >= *Length) {
++        CopyMemory(Extension, Found, *Length - 1);
++        Extension[*Length - 1] = '\0';
++        *Length = Characters + 1;
++        return ERROR_INSUFFICIENT_BUFFER;
++    }
++
++    CopyMemory(Extension, Found, Characters);
++    Extension[Characters] = '\0';
+=1 1772 2

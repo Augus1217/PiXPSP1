@@ -1,0 +1,15 @@
+#ntdiff nt/ds/netapi/api/netapi32.def
+#sha256 3f707c361915ab41a1f99228ff5d78e44e8c1f24b7888684e2c0c654960e6b60
+#crlf
+=1 1 335
++
++;
++; Since Service Pack 2
++;
++    I_NetWkstaResetDfsCache                          PRIVATE
++    NetDfsGetFtContainerSecurity
++    NetDfsGetSecurity
++    NetDfsGetStdContainerSecurity
++    NetDfsSetFtContainerSecurity
++    NetDfsSetSecurity
++    NetDfsSetStdContainerSecurity

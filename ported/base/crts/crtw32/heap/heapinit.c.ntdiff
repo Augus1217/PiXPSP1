@@ -1,0 +1,11 @@
+#ntdiff nt/base/crts/crtw32/heap/heapinit.c ws03/base/crts/crtw32/heap/heapinit.c
+#sha256 c4d477d541833ebdd3ad0119dd961a14fd071abf11a716fbf0d94f522418649c
+#sha256 5a0d80bd2e6b4add76feb556b6b61ebb6e249a0515dbb4a995231d0a1d5f5c25
+#crlf
+=1 1 357
+=2 358 15
++/* (the port) of Service Pack 2; intptr_t is not known to the headers of this file */
++INT_PTR __cdecl _get_heap_handle(void)
++{
++    return (INT_PTR)_crtheap;
+=2 376 286

@@ -1,0 +1,12 @@
+#ntdiff nt/base/win32/server/basesrv.h
+#sha256 3d4ec6993859367274d677f0e3fbcf5c3f8391ea48f3d1a4c237c72bac621d51
+#crlf
+=1 1 170
++//
++// (the port) srvmodq.c
+=1 96 3
++BaseSrvModuleDataInit(
+=1 310 3
++ULONG
++BaseSrvQueryModuleData(
+=1 167 247

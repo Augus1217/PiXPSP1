@@ -1,0 +1,6 @@
+#ntdiff nt/windows/core/ntgdi/client/metafile.cxx ws03/windows/core/ntgdi/client/metafile.cxx
+#sha256 e2340a14c6feb68ea7212138d9ddcc51e63d44a707d3fe9d32fe20e2e3341b5c
+#sha256 6c40a9c7f3c5a84d42cd2887723d6e6b9fc90178225fc2387f3781112e3810d6
+#crlf
+=1 1 3243
+=2 3309 57

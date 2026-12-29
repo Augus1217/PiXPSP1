@@ -1,0 +1,7 @@
+#ntdiff nt/ds/security/gina/userenv/main/userenv.def
+#sha256 b4143442bcd7c132dd3da24d9e0ce31cefcf241db405de948e544a25dfac59eb
+#crlf
+=1 1 119
++
++        ; since Service Pack 2
++        CheckXForestLogon

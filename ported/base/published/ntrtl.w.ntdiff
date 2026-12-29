@@ -1,10 +1,92 @@
 #ntdiff nt/base/published/ntrtl.w
 #sha256 138e49e4a5618036116fdfff70ca245c512ef5b1a2c02d2223ae32e57c6a4e15
+#crlf
 =1 1 69
 +#if(defined(_AMD64_) || defined(_ARM64_)) || defined(_IA64_)
 =1 71 1632
 +#if ((defined(_M_AMD64) || defined(_M_ARM64)) || defined(_M_IA64)) && !defined(_REALLY_GET_CALLERS_CALLER_)
-=1 1704 2306
+=1 1704 621
++NTSTATUS
++NTAPI
++RtlIpv4AddressToStringExA(
++    IN const struct in_addr *Address,
++    IN USHORT Port,
++    OUT PSTR AddressString,
++    IN OUT PULONG AddressStringLength
+=1 1622 5
++RtlIpv6AddressToStringExA(
++    IN const struct in6_addr *Address,
++    IN ULONG ScopeId,
++    IN USHORT Port,
++    OUT PSTR AddressString,
++    IN OUT PULONG AddressStringLength
+=1 2322 21
++RtlIpv4AddressToStringExW(
++    IN const struct in_addr *Address,
++    IN USHORT Port,
++    OUT PWSTR AddressString,
++    IN OUT PULONG AddressStringLength
+=1 1622 5
++RtlIpv6AddressToStringExW(
++    IN const struct in6_addr *Address,
++    IN ULONG ScopeId,
++    IN USHORT Port,
++    OUT PWSTR AddressString,
++    IN OUT PULONG AddressStringLength
+=1 2338 24
++RtlIpv4StringToAddressExA (
++    IN PCSTR AddressString,
++    IN BOOLEAN Strict,
++    OUT struct in_addr *Address,
++    OUT PUSHORT Port
+=1 1622 5
++RtlIpv6StringToAddressExA (
++    IN PCSTR AddressString,
++    OUT struct in6_addr *Address,
++    OUT PULONG ScopeId,
++    OUT PUSHORT Port
+=1 2357 21
+=1 1498 3
++RtlIpv4StringToAddressExW (
++    IN PCWSTR AddressString,
++    IN BOOLEAN Strict,
++    OUT struct in_addr *Address,
++    OUT PUSHORT Port
+=1 1622 5
++RtlIpv6StringToAddressExW (
++    IN PCWSTR AddressString,
++    OUT struct in6_addr *Address,
++    OUT PULONG ScopeId,
++    OUT PUSHORT Port
+=1 2376 7
++#define RtlIpv6StringToAddressEx RtlIpv6StringToAddressExW
++#define RtlIpv4AddressToStringEx RtlIpv4AddressToStringExW
++#define RtlIpv6AddressToStringEx RtlIpv6AddressToStringExW
++#define RtlIpv4StringToAddressEx RtlIpv4StringToAddressExW
+=1 2383 5
++#define RtlIpv6StringToAddressEx RtlIpv6StringToAddressExA
++#define RtlIpv4AddressToStringEx RtlIpv4AddressToStringExA
++#define RtlIpv6AddressToStringEx RtlIpv6AddressToStringExA
++#define RtlIpv4StringToAddressEx RtlIpv4StringToAddressExA
+=1 2388 340
++//
++// (the port) Of Service Pack 2 (ntdll\sp3ptr.c).
+=1 621 5
++RtlEncodePointer (
++    IN PVOID Pointer
+=1 1593 5
++RtlDecodePointer (
++    IN PVOID Pointer
+=1 1593 5
++RtlEncodeSystemPointer (
++    IN PVOID Pointer
+=1 1593 5
++RtlDecodeSystemPointer (
++    IN PVOID Pointer
+=1 1622 5
+=1 2731 1036
++#define RTL_USER_PROC_OPTIN_PROCESS         0x00020000  // (the port) since SP2: no-execute, under opt-in
+=1 3767 243
 +#if(defined(_M_AMD64) || defined(_M_ARM64)) || defined(_M_IA64)
 =1 4011 177
 +#if(defined(_AMD64_) || defined(_ARM64_)) || defined(_IA64_)

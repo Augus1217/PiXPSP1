@@ -1,0 +1,21 @@
+#ntdiff nt/ds/security/base/lsa/server/cfiles/adtmarshal.c
+#sha256 48312957573092e10cf718ba9d6e0a965248d6df0d90b13a80549ff93774858e
+#crlf
+=1 1 325
++            case SeAdtParmTypeLuid:
++                {
++                    Status = LsapAdtBuildLuidString(
++                                 (PLUID)(&AuditParameters->Parameters[i].Data[0]),
++                                 &StringArray[ StringIndex ],
+=1 401 3
+=1 160 1 16
+=1 266 4
+=1 347 2 -8
+=1 324 433
++            case SeAdtParmTypeLuid:
+=1 757 147
+=1 441 1
++            case SeAdtParmTypeLuid:
+=1 904 268
++            case SeAdtParmTypeLuid:
+=1 1172 43

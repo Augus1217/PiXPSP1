@@ -1,0 +1,16 @@
+#ntdiff nt/ds/security/authz/authz.def
+#sha256 550ce697379b9db94e109c92bac0430566d4824764104015483d77766b3cbb1a
+#crlf
+=1 1 55
++
++; since Service Pack 2 and 3
++    AuthzEnumerateSecurityEventSources
++    AuthzInstallSecurityEventSource
++    AuthzRegisterSecurityEventSource
++    AuthzReportSecurityEvent
++    AuthzReportSecurityEventFromParams
++    AuthzUninstallSecurityEventSource
++    AuthzUnregisterSecurityEventSource
++    AuthziQueryAuditPolicy
++    AuthziSetAuditPolicy
++    AuthziSourceAudit

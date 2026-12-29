@@ -1,0 +1,8 @@
+#ntdiff nt/ds/security/base/lsa/server/cfiles/sources
+#sha256 d62561e7f116bce85e0b3914b4c4f8db5365d8e3e0bc7f38ce29c666f5a2bc9a
+#crlf
+=1 1 50
++         adtext.c    \
+=1 51 4
++         adtsp3.c    \
+=1 55 40

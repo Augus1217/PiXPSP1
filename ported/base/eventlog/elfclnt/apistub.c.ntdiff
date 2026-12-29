@@ -1,0 +1,19 @@
+#ntdiff nt/base/eventlog/elfclnt/apistub.c
+#sha256 97b04f79aba8a3dfdd619cc6f1f693392e4692f4e140ea67e0ee108e37d1a825
+#crlf
+=1 1 1949
++
++//
++// (the port) Since Service Pack 2: the event log files are to be on the disk. For
++// LSASS and its handle to the security log only.
++//
++NTSTATUS
++ElfFlushEventLog (
++    IN  HANDLE  LogHandle
+=1 189 4
++    RpcTryExcept {
++
++        status = ElfrFlushEL ((IELF_HANDLE) LogHandle);
+=1 469 7
++    return status;
++}

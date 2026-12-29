@@ -1,0 +1,11 @@
+#ntdiff nt/net/tcpip/driver/tcp/addr.h
+#sha256 c6f92d4d14582ae961283dc8a63774633e71d5d39cff2a806ad1bd386a349402
+#crlf
+=1 1 12
++#define TCPIP_OWNER_KERNEL
++#include    "tcpowner.h"
+=1 13 88
++    LARGE_INTEGER       ao_createtime;  // When the address was opened.
++    PVOID               ao_ownerframes[TCPIP_OWNER_FRAMES]; // Who opened it.
++    BOOLEAN             ao_specificport; // The caller chose the port.
+=1 101 180

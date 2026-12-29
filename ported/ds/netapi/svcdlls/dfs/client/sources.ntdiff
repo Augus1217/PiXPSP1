@@ -1,0 +1,6 @@
+#ntdiff nt/ds/netapi/svcdlls/dfs/client/sources
+#sha256 03392e49ba216ae615e778b0cc5e96c7c63d3b6e148b9899eb777dee17fe9b9e
+#crlf
+=1 1 36
++                dfsacl.c         \
++                sp3.c

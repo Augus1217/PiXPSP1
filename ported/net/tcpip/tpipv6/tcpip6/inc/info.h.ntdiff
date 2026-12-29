@@ -1,0 +1,8 @@
+#ntdiff nt/net/tcpip/tpipv6/tcpip6/inc/info.h
+#sha256 2402204d82a02c59d17af1d3075b3be08d622d8cb013aacbdec8019f1f71566e
+#crlf
+=1 1 24
++    uint tcc_infosize;  // Size of the entry to return.
+=1 25 9
++    uint uc_infosize;   // Size of the entry to return.
+=1 34 26

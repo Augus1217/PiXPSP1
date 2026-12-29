@@ -8,7 +8,14 @@
 +#elif(defined(_ARM_) || defined(_ARM64_))
 +
 +    __dmb(0xF);
-=1 3233 274
+=1 3233 79
++NTSTATUS
++KeQueryLogicalProcessorInformation (            // (the port) procinfo.c
++    OUT PVOID SystemInformation,
++    IN ULONG SystemInformationLength,
++    OUT PULONG ReturnedLength
++    );
+=1 3311 196
 +#if(defined(_AMD64_) || defined(_ARM64_)) || defined(_ALPHA_) || defined(_IA64_)
 =1 3508 13
 +#if defined(_ALPHA_) ||(defined(_ARM_) || defined(_ARM64_))

@@ -1,0 +1,20 @@
+#ntdiff nt/ds/netapi/svcdlls/wkssvc/client/wksstub.c
+#sha256 74a3c285beed50e359a49ad120f0225474e7c8eda080362a18cf6d7aa4706fc5
+#crlf
+=1 1 1341
++//
++// Since Service Pack 2: the Dfs client is to learn the domains and a domain
++// controller again, if it knows of no domain. Local only.
++//
+=1 87 1
++I_NetWkstaResetDfsCache(
++    VOID
+=1 92 4
++    NET_REMOTE_TRY_RPC
++
++        status = I_NetrWkstaResetDfsCache(NULL);
+=1 1266 2
++        "I_NetWkstaResetDfsCache",
+=1 1269 6
+=1 550 8
+=1 1342 1678

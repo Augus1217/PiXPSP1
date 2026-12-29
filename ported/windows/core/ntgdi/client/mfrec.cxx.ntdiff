@@ -1,0 +1,6 @@
+#ntdiff nt/windows/core/ntgdi/client/mfrec.cxx ws03/windows/core/ntgdi/client/mfrec.cxx
+#sha256 4fc9ff95106b7b02d3ed318519a29ccf345973d86d20a9c14c04bc9daad9b576
+#sha256 8c250636ed5c19fc0bdbe1d9338e1c4d91b2b9edd00c7d587e3a38a09f0c10c5
+#crlf
+=2 1 334
+=1 201 5251

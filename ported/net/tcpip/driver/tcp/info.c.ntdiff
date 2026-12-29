@@ -1,0 +1,72 @@
+#ntdiff nt/net/tcpip/driver/tcp/info.c
+#sha256 b0d297f59af28b8574a72f5a1ee1a9272ad85fd9acd357c6e24e9442ff28a633
+#crlf
+=1 1 366
++CopyAO_TCPConn(const AddrObj *AO, uint InfoSize, void *EntryBuffer)
++{
++    TCPConnTableEntryEx *Buffer = (TCPConnTableEntryEx *)EntryBuffer;
++
+=1 369 4
++           InfoSize == sizeof(TCPConnTableEntryEx) ||
++           InfoSize == sizeof(TCP_MODULE_RECORD));
++
++    if (InfoSize == sizeof(TCP_MODULE_RECORD)) {
++        TCP_MODULE_RECORD *Record = (TCP_MODULE_RECORD *)EntryBuffer;
++
++        RtlZeroMemory(Record, sizeof(TCP_MODULE_RECORD));
++        Record->Size = sizeof(TCP_MODULE_RECORD);
++        Record->CreateTime = AO->ao_createtime;
++        TcpipCopyOwner(Record->OwnerFrames, AO->ao_ownerframes);
++        Buffer = &Record->Entry;
++    }
+=1 374 49
++    ULONGLONG InfoStorage[(sizeof(TCP_MODULE_RECORD) + 7) / 8];
++    uchar *InfoBuffer = (uchar *)InfoStorage;
++    BOOLEAN WantConns = TRUE;   // false if only listeners are asked for.
+=1 424 13
++    TCP_MODULE_RECORD tcp_ce;   // an entry of any of the sizes.
+=1 438 190
++        case TCP_LISTENER_TABLE_ID:
++        case TCP_CONNECTIONS_TABLE_ID:
++        case TCP_PID_LISTENER_TABLE_ID:
++        case TCP_PID_CONNECTIONS_TABLE_ID:
++        case TCP_MODULE_LISTENER_TABLE_ID:
++        case TCP_MODULE_CONNECTIONS_TABLE_ID:
++        case TCP_MODULE_TABLE_ID:
+=1 628 2
++                if (UDP_MIB_TABLE_ID == ID->toi_id) {
++                    InfoSize = sizeof(UDPEntry);
++                } else if (UDP_EX_TABLE_ID == ID->toi_id) {
++                    InfoSize = sizeof(UDPEntryEx);
++                } else if (UDP_MODULE_TABLE_ID == ID->toi_id) {
++                    InfoSize = sizeof(UDP_MODULE_RECORD);
++                } else {
+=1 449 2 8
+=1 633 5
++                switch (ID->toi_id) {
+=1 622 1 8
++                case TCP_LISTENER_TABLE_ID:
++                case TCP_CONNECTIONS_TABLE_ID:
++                    InfoSize = sizeof(TCPConnTableEntry);
++                    break;
+=1 626 1 8
++                case TCP_PID_LISTENER_TABLE_ID:
++                case TCP_PID_CONNECTIONS_TABLE_ID:
++                    InfoSize = sizeof(TCPConnTableEntryEx);
++                    break;
++                default:
++                    InfoSize = sizeof(TCP_MODULE_RECORD);
+=1 211 3 8
++                // Listeners, connections, or, as the first tables, both.
++                InfoTcpConn = (ID->toi_id != TCP_CONNECTIONS_TABLE_ID &&
++                               ID->toi_id != TCP_PID_CONNECTIONS_TABLE_ID &&
++                               ID->toi_id != TCP_MODULE_CONNECTIONS_TABLE_ID);
++                WantConns = (ID->toi_id != TCP_LISTENER_TABLE_ID &&
++                             ID->toi_id != TCP_PID_LISTENER_TABLE_ID &&
++                             ID->toi_id != TCP_MODULE_LISTENER_TABLE_ID);
+=1 641 1
+=1 643 66
++            if (!WantConns)
++                ReadStatus = FALSE;
++
+=1 709 381

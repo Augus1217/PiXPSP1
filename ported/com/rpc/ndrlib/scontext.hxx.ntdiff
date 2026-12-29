@@ -1,0 +1,12 @@
+#ntdiff nt/com/rpc/ndrlib/scontext.hxx
+#sha256 9d5cbffdba2188a0c67c4e6fbdc7dd00dccb6e2b7a2443ba90f3c8fbafb79e74
+#crlf
+=1 1 44
++        BoundToClient = FALSE;
+=1 45 88
++
++    // I_RpcSessionStrictContextHandle: only ClientProcess may use the handle.
++    // Written before the handle is in the collection, constant after that.
++    BOOL BoundToClient;
++    RPC_CLIENT_PROCESS_IDENTIFIER ClientProcess;
+=1 133 4

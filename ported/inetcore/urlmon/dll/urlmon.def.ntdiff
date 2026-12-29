@@ -1,0 +1,15 @@
+#ntdiff nt/inetcore/urlmon/dll/urlmon.def
+#sha256 3a5133e206adcc47ae6613705b54d789c3af71e6b7d04e86a4753512f2521f6b
+#crlf
+=1 1 52
++
++        ; (the port) of Service Pack 2, zones\feature.cxx
++        CoInternetIsFeatureEnabled
++        CoInternetIsFeatureEnabledForUrl
++        CoInternetIsFeatureZoneElevationEnabled
++        CoInternetSetFeatureEnabled
++        CoInternetFeatureSettingsChanged
++        CompatFlagsFromClsid
++        InstallFlash
++
+=1 53 69

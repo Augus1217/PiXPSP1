@@ -1,0 +1,7 @@
+#ntdiff nt/base/ntdll/wow6432/sources
+#sha256 0addf7aa2dc0dd3a4e17238cb6dbdbafea30c303ec66f48b2cf3785e18db05fc
+#crlf
+=1 1 75
++        ..\sp3ptr.c \
++        sp3call.c \
+=1 76 16

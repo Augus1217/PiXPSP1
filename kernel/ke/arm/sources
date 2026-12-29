@@ -38,4 +38,5 @@ ARM_SOURCES=..\arm\alignem.c \
               ..\arm\trap.asm \
               ..\arm\trapc.c \
               ..\alpha\vdm.c \
+              ..\procinfo.c \
               ..\aligntrk.c

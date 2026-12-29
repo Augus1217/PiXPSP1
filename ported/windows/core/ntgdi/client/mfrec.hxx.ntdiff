@@ -1,0 +1,18 @@
+#ntdiff ws03/windows/core/ntgdi/client/mfrec.hxx nt/windows/core/ntgdi/client/mfrec.hxx
+#sha256 f712a3a76e7964097c8d3e85bfa70abe4c1a7da30eae958d21b34a076c6721c4
+#sha256 f3206c4b99502050bad14081bd2edb67011d6276375b1334fb3423c68999aba0
+#crlf
+=2 1 21
++#ifndef EMFVALFAIL
++#define EMFVALFAIL(x)
++#endif
+=1 23 3643
++// (the port) metarec.cxx uses XP's form, which takes cbProfData from where it is
++#define SIZEOF_MRSTRETCHDIBITS(cbBitsInfoDib,cbBitsDib)           \
++        SIZEOF_MRSTRETCHDIBITS3(cbBitsInfoDib,cbBitsDib,cbProfData)
++#define SIZEOF_MRSTRETCHDIBITS3(cbBitsInfoDib,cbBitsDib,cbProfData)\
+=1 3667 10
++    if (nSize == SIZEOF_MRSTRETCHDIBITS3(cbBitsInfoDib,cbBitsDib,0) && bValidSize(pht, nSize))
+=1 3678 1499
+=2 4236 28
+=1 5177 5

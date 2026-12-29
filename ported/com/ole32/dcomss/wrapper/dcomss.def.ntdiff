@@ -1,0 +1,7 @@
+#ntdiff nt/com/ole32/dcomss/wrapper/dcomss.def
+#sha256 1cc3933958a900c774739185667aef30d14ddc8d55f786e0e8ac900f490a7270
+#crlf
+=1 1 5
++  WhichService
+=1 6 1
+#noeol

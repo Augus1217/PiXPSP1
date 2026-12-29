@@ -1,0 +1,10 @@
+#ntdiff nt/printscan/print/spooler/localspl/localspl.def
+#sha256 d03efdadb7caf2eda262784287f6aac488a5c14de284aa07698da91d003e4e0c
+#crlf
+=1 1 74
++
++    ; since Service Pack 2
++    SplSetPrintProcCacheData
++    SplGetPrintProcCacheData
++    SplEnumPrintProcCacheData
++    SplDeletePrintProcCacheData

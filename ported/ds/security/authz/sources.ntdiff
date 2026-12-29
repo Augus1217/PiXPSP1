@@ -1,0 +1,8 @@
+#ntdiff nt/ds/security/authz/sources
+#sha256 46603ce8664c2181b78f21874e5e62c8d580964685242c8df478438a16bca29a
+#crlf
+=1 1 34
++SOURCES=        sp3.c \
++                authz.c                             \
+=1 36 50
+#noeol

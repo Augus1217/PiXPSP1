@@ -1,0 +1,43 @@
+#ntdiff nt/com/rpc/ndrlib/scontext.cxx
+#sha256 0e6e02c749d62236b7cb5f442ff88eac1fe30a583d8603a26dceaefb5366a692
+#crlf
+=1 1 923
++
++        if (ContextHandle->BoundToClient)
++            {
++            RPC_CLIENT_PROCESS_IDENTIFIER ClientProcess;
++
++            RpcStatus = SCall->InqClientProcess(&ClientProcess);
++            if ((RpcStatus == RPC_S_OK)
++                && (ClientProcess.Compare(&ContextHandle->ClientProcess) != 0))
++                {
++                RpcStatus = RPC_S_ACCESS_DENIED;
++                }
++
+=1 163 2 8
+=1 632 4 4
+=1 1123 3
++                    EEInfoDLNDRSContextUnmarshall2_60);
++
+=1 1127 2
++            }
++
+=1 924 180
++            RpcStatus = RPC_S_OK;
++            if (SCall->StrictContextHandles)
++                {
++                unsigned int ClientIsLocal = TRUE;
++
++                // Where this cannot be told, the next call fails as well and
++                // there is no handle.
++                (void) SCall->IsClientLocal(&ClientIsLocal);
++                if (ClientIsLocal)
++                    {
++                    RpcStatus = SCall->InqClientProcess(&ContextHandle->ClientProcess);
++                    ContextHandle->BoundToClient = (RpcStatus == RPC_S_OK);
+=1 397 3 8
++            // create the UUID
+=1 1109 2
+=1 1105 1 4
++                }
+=1 1106 287

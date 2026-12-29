@@ -1,0 +1,240 @@
+tier	dll	function	SP3 ordinal	ARM64	ARM	x86	note
+1	advapi32.dll	RegDisablePredefinedCacheEx	471	676	676	CD file	
+1	iphlpapi.dll	CancelIPChangeNotify	13	155	155	CD file	
+1	iphlpapi.dll	GetExtendedTcpTable	34	156	156	CD file	
+1	iphlpapi.dll	GetExtendedUdpTable	35	157	157	CD file	
+1	iphlpapi.dll	GetOwnerModuleFromTcp6Entry	60	158	158	CD file	
+1	iphlpapi.dll	GetOwnerModuleFromTcpEntry	61	159	159	CD file	
+1	iphlpapi.dll	GetOwnerModuleFromUdp6Entry	62	160	160	CD file	
+1	iphlpapi.dll	GetOwnerModuleFromUdpEntry	63	161	161	CD file	
+1	kernel32.dll	DecodePointer	122	950	948	950	
+1	kernel32.dll	DecodeSystemPointer	123	951	949	951	
+1	kernel32.dll	EncodePointer	147	952	950	952	
+1	kernel32.dll	EncodeSystemPointer	148	953	951	953	
+1	kernel32.dll	GetLogicalProcessorInformation	369	954	952	954	
+1	kernel32.dll	GetProcessDEPPolicy	411	955	953	955	kept and told; Box64 runs data pages all the same
+1	kernel32.dll	GetSystemDEPPolicy	438	956	954	956	kept and told; Box64 runs data pages all the same
+1	kernel32.dll	SetProcessDEPPolicy	802	965	959	957	kept and told; Box64 runs data pages all the same
+1	msvcrt.dll	_get_heap_handle	286	839	839	CD file	
+1	ntdll.dll	RtlDecodePointer	488	1413	1411	1414	
+1	ntdll.dll	RtlDecodeSystemPointer	489	1414	1412	1415	
+1	ntdll.dll	RtlEncodePointer	530	1416	1413	1416	
+1	ntdll.dll	RtlEncodeSystemPointer	531	1417	1414	1417	
+1	ntdll.dll	RtlIpv4AddressToStringExA	661	1422	1417	1420	
+1	ntdll.dll	RtlIpv4AddressToStringExW	662	1423	1418	1421	
+1	ntdll.dll	RtlIpv4StringToAddressExA	665	1424	1419	1422	
+1	ntdll.dll	RtlIpv4StringToAddressExW	666	1425	1420	1423	
+1	ntdll.dll	RtlIpv6AddressToStringExA	669	1426	1421	1424	
+1	ntdll.dll	RtlIpv6AddressToStringExW	670	1427	1422	1425	
+1	ntdll.dll	RtlIpv6StringToAddressExA	673	1428	1423	1426	
+1	ntdll.dll	RtlIpv6StringToAddressExW	674	1429	1424	1427	
+1	oleaut32.dll	RegisterTypeLibForUser	442	442	442	CD file	
+1	oleaut32.dll	UnRegisterTypeLibForUser	443	443	443	CD file	
+1	shell32.dll	SHGetImageList	727	727	727	CD file	
+1	shlwapi.dll	SHAllocShared	7	7	7	CD file	
+1	shlwapi.dll	SHLockShared	8	8	8	CD file	
+1	shlwapi.dll	SHUnlockShared	9	9	9	CD file	
+1	shlwapi.dll	SHFreeShared	10	10	10	CD file	
+1	shlwapi.dll	GetAcceptLanguagesA	14	14	14	CD file	
+1	shlwapi.dll	GetAcceptLanguagesW	15	15	15	CD file	
+1	shlwapi.dll	IsCharSpaceW	29	29	29	CD file	
+1	shlwapi.dll	StrCmpCA	155	155	155	CD file	
+1	shlwapi.dll	StrCmpCW	156	156	156	CD file	
+1	shlwapi.dll	StrCmpICA	157	157	157	CD file	
+1	shlwapi.dll	StrCmpICW	158	158	158	CD file	
+1	shlwapi.dll	AssocGetPerceivedType	500	841	841	CD file	
+1	shlwapi.dll	IsCharSpaceA	579	842	842	CD file	
+1	shlwapi.dll	SHCreateThreadRef	698	843	843	CD file	
+1	shlwapi.dll	SHRegGetValueA	742	844	844	CD file	
+1	shlwapi.dll	SHRegGetValueW	743	845	845	CD file	
+1	urlmon.dll	CoInternetIsFeatureEnabled	116	81	81	CD file	
+1	urlmon.dll	CoInternetIsFeatureEnabledForUrl	117	82	82	CD file	
+1	urlmon.dll	CoInternetIsFeatureZoneElevationEnabled	118	83	83	CD file	
+1	urlmon.dll	CoInternetSetFeatureEnabled	121	84	84	CD file	
+1	ws2_32.dll	GetAddrInfoW	24	502	502	CD file	
+1	ws2_32.dll	GetNameInfoW	25	503	503	CD file	
+1	ws2_32.dll	FreeAddrInfoW	27	501	501	CD file	
+2	authz.dll	AuthzEnumerateSecurityEventSources	4	29	29	CD file	
+2	authz.dll	AuthzInstallSecurityEventSource	15	30	30	CD file	
+2	authz.dll	AuthzRegisterSecurityEventSource	17	31	31	CD file	
+2	authz.dll	AuthzReportSecurityEvent	18	32	32	CD file	
+2	authz.dll	AuthzReportSecurityEventFromParams	19	33	33	CD file	
+2	authz.dll	AuthzUninstallSecurityEventSource	20	34	34	CD file	
+2	authz.dll	AuthzUnregisterSecurityEventSource	21	35	35	CD file	
+2	authz.dll	AuthziQueryAuditPolicy	36	36	36	CD file	stored; audits do not follow the policy of a single user
+2	authz.dll	AuthziSetAuditPolicy	37	37	37	CD file	stored; audits do not follow the policy of a single user
+2	authz.dll	AuthziSourceAudit	38	38	38	CD file	
+2	dhcpcsvc.dll	DhcpDeRegisterConnectionStateNotification	5	38	38	CD file	
+2	dhcpcsvc.dll	DhcpFreeMem	11	39	39	CD file	
+2	dhcpcsvc.dll	DhcpGetDhcpServicedConnections	12	40	40	CD file	
+2	dhcpcsvc.dll	DhcpGetNotificationStatus	13	41	41	CD file	
+2	dhcpcsvc.dll	DhcpNotifyMediaReconnected	19	42	42	CD file	
+2	dhcpcsvc.dll	DhcpRegisterConnectionStateNotification	23	43	43	CD file	
+2	dhcpcsvc.dll	DhcpRequestCachedParams	32	44	44	CD file	
+2	dhcpcsvc.dll	DhcpSetMSFTVendorSpecificOptions	35	45	45	CD file	
+2	msi.dll	MsiRemovePatchesA	237	no	no	CD file	open: Windows Installer 3; the port has 2.0, as XP SP1
+2	msi.dll	MsiRemovePatchesW	238	no	no	CD file	open: Windows Installer 3; the port has 2.0, as XP SP1
+2	msi.dll	MsiApplyMultiplePatchesA	239	no	no	CD file	open: Windows Installer 3; the port has 2.0, as XP SP1
+2	msi.dll	MsiApplyMultiplePatchesW	240	no	no	CD file	open: Windows Installer 3; the port has 2.0, as XP SP1
+2	msi.dll	MsiExtractPatchXMLDataA	241	no	no	CD file	open: Windows Installer 3; the port has 2.0, as XP SP1
+2	msi.dll	MsiExtractPatchXMLDataW	242	no	no	CD file	open: Windows Installer 3; the port has 2.0, as XP SP1
+2	msi.dll	MsiGetPatchInfoExA	243	no	no	CD file	open: Windows Installer 3; the port has 2.0, as XP SP1
+2	msi.dll	MsiGetPatchInfoExW	244	no	no	CD file	open: Windows Installer 3; the port has 2.0, as XP SP1
+2	msi.dll	MsiEnumProductsExA	245	no	no	CD file	open: Windows Installer 3; the port has 2.0, as XP SP1
+2	msi.dll	MsiEnumProductsExW	246	no	no	CD file	open: Windows Installer 3; the port has 2.0, as XP SP1
+2	msi.dll	MsiGetProductInfoExA	247	no	no	CD file	open: Windows Installer 3; the port has 2.0, as XP SP1
+2	msi.dll	MsiGetProductInfoExW	248	no	no	CD file	open: Windows Installer 3; the port has 2.0, as XP SP1
+2	msi.dll	MsiQueryComponentStateA	249	no	no	CD file	open: Windows Installer 3; the port has 2.0, as XP SP1
+2	msi.dll	MsiQueryComponentStateW	250	no	no	CD file	open: Windows Installer 3; the port has 2.0, as XP SP1
+2	msi.dll	MsiQueryFeatureStateExA	251	no	no	CD file	open: Windows Installer 3; the port has 2.0, as XP SP1
+2	msi.dll	MsiQueryFeatureStateExW	252	no	no	CD file	open: Windows Installer 3; the port has 2.0, as XP SP1
+2	msi.dll	MsiDeterminePatchSequenceA	253	no	no	CD file	open: Windows Installer 3; the port has 2.0, as XP SP1
+2	msi.dll	MsiDeterminePatchSequenceW	254	no	no	CD file	open: Windows Installer 3; the port has 2.0, as XP SP1
+2	msi.dll	MsiSourceListAddSourceExA	255	no	no	CD file	open: Windows Installer 3; the port has 2.0, as XP SP1
+2	msi.dll	MsiSourceListAddSourceExW	256	no	no	CD file	open: Windows Installer 3; the port has 2.0, as XP SP1
+2	msi.dll	MsiSourceListClearSourceA	257	no	no	CD file	open: Windows Installer 3; the port has 2.0, as XP SP1
+2	msi.dll	MsiSourceListClearSourceW	258	no	no	CD file	open: Windows Installer 3; the port has 2.0, as XP SP1
+2	msi.dll	MsiSourceListClearAllExA	259	no	no	CD file	open: Windows Installer 3; the port has 2.0, as XP SP1
+2	msi.dll	MsiSourceListClearAllExW	260	no	no	CD file	open: Windows Installer 3; the port has 2.0, as XP SP1
+2	msi.dll	MsiSourceListForceResolutionExA	261	no	no	CD file	open: Windows Installer 3; the port has 2.0, as XP SP1
+2	msi.dll	MsiSourceListForceResolutionExW	262	no	no	CD file	open: Windows Installer 3; the port has 2.0, as XP SP1
+2	msi.dll	MsiSourceListEnumSourcesA	263	no	no	CD file	open: Windows Installer 3; the port has 2.0, as XP SP1
+2	msi.dll	MsiSourceListEnumSourcesW	264	no	no	CD file	open: Windows Installer 3; the port has 2.0, as XP SP1
+2	msi.dll	MsiSourceListGetInfoA	265	no	no	CD file	open: Windows Installer 3; the port has 2.0, as XP SP1
+2	msi.dll	MsiSourceListGetInfoW	266	no	no	CD file	open: Windows Installer 3; the port has 2.0, as XP SP1
+2	msi.dll	MsiSourceListSetInfoA	267	no	no	CD file	open: Windows Installer 3; the port has 2.0, as XP SP1
+2	msi.dll	MsiSourceListSetInfoW	268	no	no	CD file	open: Windows Installer 3; the port has 2.0, as XP SP1
+2	msi.dll	MsiEnumPatchesExA	269	no	no	CD file	open: Windows Installer 3; the port has 2.0, as XP SP1
+2	msi.dll	MsiEnumPatchesExW	270	no	no	CD file	open: Windows Installer 3; the port has 2.0, as XP SP1
+2	msi.dll	MsiSourceListEnumMediaDisksA	271	no	no	CD file	open: Windows Installer 3; the port has 2.0, as XP SP1
+2	msi.dll	MsiSourceListEnumMediaDisksW	272	no	no	CD file	open: Windows Installer 3; the port has 2.0, as XP SP1
+2	msi.dll	MsiSourceListAddMediaDiskA	273	no	no	CD file	open: Windows Installer 3; the port has 2.0, as XP SP1
+2	msi.dll	MsiSourceListAddMediaDiskW	274	no	no	CD file	open: Windows Installer 3; the port has 2.0, as XP SP1
+2	msi.dll	MsiSourceListClearMediaDiskA	275	no	no	CD file	open: Windows Installer 3; the port has 2.0, as XP SP1
+2	msi.dll	MsiSourceListClearMediaDiskW	276	no	no	CD file	open: Windows Installer 3; the port has 2.0, as XP SP1
+2	msi.dll	MsiDetermineApplicablePatchesA	277	no	no	CD file	open: Windows Installer 3; the port has 2.0, as XP SP1
+2	msi.dll	MsiDetermineApplicablePatchesW	278	no	no	CD file	open: Windows Installer 3; the port has 2.0, as XP SP1
+2	msi.dll	MsiMessageBoxExA	279	no	no	CD file	open: Windows Installer 3; the port has 2.0, as XP SP1
+2	msi.dll	MsiMessageBoxExW	280	no	no	CD file	open: Windows Installer 3; the port has 2.0, as XP SP1
+2	msi.dll	MsiSetExternalUIRecord	281	no	no	CD file	open: Windows Installer 3; the port has 2.0, as XP SP1
+2	netapi32.dll	I_NetWkstaResetDfsCache	98	332	332	CD file	
+2	netapi32.dll	NetDfsGetFtContainerSecurity	124	333	333	CD file	
+2	netapi32.dll	NetDfsGetSecurity	126	334	334	CD file	
+2	netapi32.dll	NetDfsGetStdContainerSecurity	127	335	335	CD file	
+2	netapi32.dll	NetDfsSetFtContainerSecurity	138	336	336	CD file	
+2	netapi32.dll	NetDfsSetSecurity	140	337	337	CD file	
+2	netapi32.dll	NetDfsSetStdContainerSecurity	141	338	338	CD file	
+2	odbc32.dll	DllBidEntryPoint	87	302	302	CD file	
+2	userenv.dll	CheckXForestLogon	159	207	207	CD file	
+2	wintrust.dll	WTHelperCertCheckValidSignature	79	128	128	CD file	
+3	adsldpc.dll	LdapTypeFreeLdapModList	109	170	170	CD file	
+3	adsldpc.dll	LdapTypeFreeLdapModObject	110	171	171	CD file	
+3	advapi32.dll	CreateProcessAsUserSecure	98	674	674	CD file	
+3	advapi32.dll	ElfFlushEventLog	190	675	675	CD file	
+3	apphelp.dll	ApphelpQueryModuleData	13	80	80	CD file	
+3	basesrv.dll	BaseSrvNewObDirAcls	2	no	no	CD file	left out: only a mark; the winlogon of SP3 looks whether it is there before it tightens the rights of the object directories of a session, which ours does not do
+3	cryptnet.dll	I_CryptNetEnumUrlCacheEntry	15	18	18	CD file	over the cache of WinINet, where the port keeps it
+3	ddraw.dll	CheckFullscreen	2	22	22	CD file	
+3	gdi32.dll	GdiGetBitmapBitsSize	287	608	608	608	
+3	gdi32.dll	IsValidEnhMetaRecord	459	609	609	609	
+3	gdi32.dll	IsValidEnhMetaRecordOffExt	460	610	610	610	
+3	iphlpapi.dll	AllocateAndGetTcpExTable2FromStack	7	153	153	CD file	
+3	iphlpapi.dll	AllocateAndGetUdpExTable2FromStack	10	154	154	CD file	
+3	iphlpapi.dll	GetTcpExTable2FromStack	66	162	162	CD file	
+3	iphlpapi.dll	GetUdpExTable2FromStack	73	163	163	CD file	
+3	kernel32.dll	BaseQueryModuleData	26	944	944	944	
+3	kernel32.dll	BasepCheckWinSaferRestrictions	28	946	946	946	
+3	kernel32.dll	CreateProcessInternalWSecure	102	948	947	948	
+3	localspl.dll	SplDeletePrintProcCacheData	30	69	69	CD file	
+3	localspl.dll	SplEnumPrintProcCacheData	40	70	70	CD file	
+3	localspl.dll	SplGetPrintProcCacheData	48	71	71	CD file	
+3	localspl.dll	SplSetPrintProcCacheData	66	72	72	CD file	
+3	lsasrv.dll	LsaIAuditAccountLogonEx	10	147	147	CD file	
+3	msv1_0.dll	MsvIsLocalhostAliases	2	33	33	CD file	
+3	msv1_0.dll	MsvValidateTarget	16	34	34	CD file	
+3	netshell.dll	HrGetExtendedStatusFromNCS	8	27	27	CD file	
+3	netshell.dll	HrGetNetConExtendedStatusFromGuid	11	28	28	CD file	
+3	netshell.dll	HrGetNetConExtendedStatusFromINetConnection	12	29	29	CD file	
+3	netshell.dll	HrGetStatusStringFromNetConExtendedStatus	13	30	30	CD file	
+3	netshell.dll	HrIsIpStateCheckingEnabled	14	31	31	CD file	S_FALSE for an adapter that exists: no address check here
+3	netshell.dll	NormalizeExtendedStatus	30	32	32	CD file	
+3	netshell.dll	RaiseSupportDialog	31	no	no	CD file	left out: the window of the address check of SP2, which netman does not do here
+3	newdev.dll	WindowsUpdateDriverSearchingPolicyUi	12	no	no	CD file	left out: Windows Update is not part of the port
+3	ntdll.dll	KiFastSystemCall	41	no	no	1411	x86 only: names of its ways into the kernel
+3	ntdll.dll	KiFastSystemCallRet	42	no	no	1412	x86 only: names of its ways into the kernel
+3	ntdll.dll	KiIntSystemCall	43	no	no	1413	x86 only: names of its ways into the kernel
+3	ntdll.dll	LdrHotPatchRoutine	66	no	no	no	left out: applies hot patches, which exist only for Microsoft's own x86 files
+3	ntdll.dll	RtlAddRefMemoryStream	399	396	396	396	
+3	ntdll.dll	RtlCloneMemoryStream	433	430	430	430	
+3	ntdll.dll	RtlCommitMemoryStream	434	431	431	431	
+3	ntdll.dll	RtlCopyMemoryStreamTo	454	451	451	451	
+3	ntdll.dll	RtlCopyOutOfProcessMemoryStreamTo	455	452	452	452	
+3	ntdll.dll	RtlCreateSystemVolumeInformationFolder	473	470	470	470	
+3	ntdll.dll	RtlFinalReleaseOutOfProcessMemoryStream	558	551	551	551	
+3	ntdll.dll	RtlGetUnloadEventTrace	619	1419	1415	1418	
+3	ntdll.dll	RtlInitMemoryStream	631	623	623	623	
+3	ntdll.dll	RtlInitOutOfProcessMemoryStream	633	625	625	625	
+3	ntdll.dll	RtlInitializeStackTraceDataBase	650	1420	1416	1419	
+3	ntdll.dll	RtlLockMemoryStreamRegion	701	684	684	684	
+3	ntdll.dll	RtlQueryInterfaceMemoryStream	745	728	728	728	
+3	ntdll.dll	RtlReadMemoryStream	761	744	744	744	
+3	ntdll.dll	RtlReadOutOfProcessMemoryStream	762	745	745	745	
+3	ntdll.dll	RtlReleaseMemoryStream	768	751	751	751	
+3	ntdll.dll	RtlRevertMemoryStream	775	758	758	758	
+3	ntdll.dll	RtlSeekMemoryStream	780	763	763	763	
+3	ntdll.dll	RtlSetMemoryStreamSize	798	781	781	781	
+3	ntdll.dll	RtlStatMemoryStream	815	798	798	798	
+3	ntdll.dll	RtlUnlockMemoryStreamRegion	851	834	834	834	
+3	ntdll.dll	RtlWriteMemoryStream	875	858	858	858	
+3	oakley.dll	IKESetConfigurationVariables	39	no file	no file	CD file	left out: a service the port does not have (oakley, the key negotiation of IPsec, is in no source tree)
+3	oakley.dll	IKEGetConfigurationVariables	40	no file	no file	CD file	left out: a service the port does not have (oakley, the key negotiation of IPsec, is in no source tree)
+3	ole32.dll	CoGetSystemSecurityPermissions	57	343	339	CD file	
+3	polstore.dll	IPSecChooseDriverBootMode	6	62	62	CD file	
+3	rasapi32.dll	DwRasRefreshKerbScCreds	6	141	141	CD file	
+3	rasapi32.dll	RasGetNapStatus	70	142	142	CD file	
+3	rasman.dll	RasGetNapState	51	162	162	CD file	
+3	rasman.dll	RasRefreshKerbCreds	109	163	163	CD file	
+3	rasman.dll	RasStartPPPRenegotiation	162	164	164	CD file	
+3	regapi.dll	RegIsMachineInHelpMode	22	69	69	CD file	
+3	rpcrt4.dll	CheckVerificationTrailer	13	512	512	512	
+3	rpcrt4.dll	I_RpcServerCheckClientRestriction	71	513	513	513	
+3	rpcrt4.dll	I_RpcSessionStrictContextHandle	81	514	514	514	
+3	rpcss.dll	WhichService	4	4	4	CD file	always 1, as in SP3
+3	spoolss.dll	LoadDriverWithVersion	89	171	171	CD file	
+3	sxs.dll	SxsOleAut32MapConfiguredClsidToReferenceClsid	18	30	30	CD file	
+3	sxs.dll	SxsOleAut32MapIIDOrCLSIDToTypeLibrary	19	31	31	CD file	
+3	syssetup.dll	SetupIsPnpRebootRequired	58	88	88	CD file	always FALSE, as in SP3
+3	upnpui.dll	InstallUPnPUI	5	no file	no file	CD file	left out: the port has no upnpui.dll
+3	upnpui.dll	IsUPnPUIInstalled	6	no file	no file	CD file	left out: the port has no upnpui.dll
+3	upnpui.dll	UnInstallUPnPUI	7	no file	no file	CD file	left out: the port has no upnpui.dll
+3	urlmon.dll	CoInternetFeatureSettingsChanged	112	80	80	CD file	
+3	urlmon.dll	CompatFlagsFromClsid	123	85	85	CD file	
+3	urlmon.dll	InstallFlash	153	86	86	CD file	
+3	wininet.dll	_GetFileExtensionFromUrl	342	342	342	CD file	
+3	winipsec.dll	InitiateIKENegotiation	52	no	no	CD file	left out: a service the port does not have (they ask oakley)
+3	winipsec.dll	QueryIKENegotiationStatus	53	no	no	CD file	left out: a service the port does not have (they ask oakley)
+3	winipsec.dll	CloseIKENegotiationHandle	54	no	no	CD file	left out: a service the port does not have (they ask oakley)
+3	winipsec.dll	EnumMMSAs	55	no	no	CD file	left out: a service the port does not have (they ask oakley)
+3	winipsec.dll	QueryIKEStatistics	56	no	no	CD file	left out: a service the port does not have (they ask oakley)
+3	winipsec.dll	DeleteMMSAs	57	no	no	CD file	left out: a service the port does not have (they ask oakley)
+3	winipsec.dll	RegisterIKENotifyClient	58	no	no	CD file	left out: a service the port does not have (they ask oakley)
+3	winipsec.dll	QueryIKENotifyData	59	no	no	CD file	left out: a service the port does not have (they ask oakley)
+3	winipsec.dll	CloseIKENotifyHandle	60	no	no	CD file	left out: a service the port does not have (they ask oakley)
+3	winipsec.dll	AddSAs	76	no	no	CD file	left out: a service the port does not have (they ask oakley)
+3	winipsec.dll	DeleteQMSAs	77	no	no	CD file	left out: a service the port does not have (they ask oakley)
+3	winipsec.dll	GetConfigurationVariables	78	no	no	CD file	left out: a service the port does not have (they ask oakley)
+3	winipsec.dll	SetConfigurationVariables	79	no	no	CD file	left out: a service the port does not have (they ask oakley)
+3	winipsec.dll	QuerySpdPolicyState	80	no	no	CD file	left out: a service the port does not have (they ask oakley)
+3	winsta.dll	WinStationRequestSessionsList	60	no	no	CD file	left out: part of the concurrent sessions of SP2, never turned on; no program of SP3 calls it, and its server can disconnect sessions
+3	wzcsapi.dll	GetEncryptionForAdapter	69	92	92	CD file	
+3	wzcsapi.dll	GetModeForAdapter	70	93	93	CD file	
+3	wzcsapi.dll	GetSSIDForAdapter	71	94	94	CD file	
+3	wzcsapi.dll	GetSignalStrengthForAdapter	72	95	95	CD file	
+3	wzcsapi.dll	WZCEapolGetPMKCacheInfo	80	no	no	CD file	left out: a service the port does not have (WPA2 and provisioning of the wireless service of SP2)
+3	wzcsapi.dll	WZCGetAPIVersion	87	no	no	CD file	left out: a service the port does not have (WPA2 and provisioning of the wireless service of SP2)
+3	wzcsapi.dll	WZCPassword2Key	91	96	96	CD file	
+3	wzcsapi.dll	WZCProviderCreateConnectionProperties	92	no	no	CD file	left out: a service the port does not have (WPA2 and provisioning of the wireless service of SP2)
+3	wzcsapi.dll	WZCProviderCreateUserProperties	93	no	no	CD file	left out: a service the port does not have (WPA2 and provisioning of the wireless service of SP2)
+3	wzcsapi.dll	WZCProviderCreateWirelessProfile	94	no	no	CD file	left out: a service the port does not have (WPA2 and provisioning of the wireless service of SP2)
+3	wzcsapi.dll	WZCProviderDeleteWirelessProfile	95	no	no	CD file	left out: a service the port does not have (WPA2 and provisioning of the wireless service of SP2)
+3	wzcsvc.dll	SvchostPushServiceGlobals	1	4	4	CD file	

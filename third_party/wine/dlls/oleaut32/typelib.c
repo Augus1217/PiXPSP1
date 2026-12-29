@@ -557,13 +557,13 @@ HRESULT WINAPI LoadRegTypeLib(
     return res;
 }
 
-static void TLB_register_interface(TLIBATTR *libattr, LPOLESTR name, TYPEATTR *tattr, DWORD flag)
+static void TLB_register_interface(HKEY root, TLIBATTR *libattr, LPOLESTR name, TYPEATTR *tattr, DWORD flag)
 {
     WCHAR keyName[60];
     HKEY key, subKey;
 
     get_interface_key( &tattr->guid, keyName );
-    if (RegCreateKeyExW(HKEY_CLASSES_ROOT, keyName, 0, NULL, 0,
+    if (RegCreateKeyExW(root, keyName, 0, NULL, 0,
                         KEY_WRITE | flag, NULL, &key, NULL) == ERROR_SUCCESS)
     {
         const WCHAR *proxy_clsid;
@@ -606,19 +606,9 @@ static void TLB_register_interface(TLIBATTR *libattr, LPOLESTR name, TYPEATTR *t
     }
 }
 
-/******************************************************************************
- *		RegisterTypeLib	[OLEAUT32.163]
- * Adds information about a type library to the System Registry
- * NOTES
- *    Docs: ITypeLib FAR * ptlib
- *    Docs: OLECHAR FAR* szFullPath
- *    Docs: OLECHAR FAR* szHelpDir
- *
- * RETURNS
- *    Success: S_OK
- *    Failure: Status
- */
-HRESULT WINAPI RegisterTypeLib(ITypeLib *ptlib, const WCHAR *szFullPath, const WCHAR *szHelpDir)
+/* PiXP: the work of RegisterTypeLib and RegisterTypeLibForUser, under the key each of them registers in, as in
+ * the oleaut32 of XP */
+static HRESULT TLB_register_typelib(HKEY root, ITypeLib *ptlib, const WCHAR *szFullPath, const WCHAR *szHelpDir)
 {
     HRESULT res;
     TLIBATTR *attr;
@@ -638,7 +628,7 @@ HRESULT WINAPI RegisterTypeLib(ITypeLib *ptlib, const WCHAR *szFullPath, const W
     get_typelib_key( &attr->guid, attr->wMajorVerNum, attr->wMinorVerNum, keyName );
 
     res = S_OK;
-    if (RegCreateKeyExW(HKEY_CLASSES_ROOT, keyName, 0, NULL, 0,
+    if (RegCreateKeyExW(root, keyName, 0, NULL, 0,
         KEY_WRITE, NULL, &key, NULL) == ERROR_SUCCESS)
     {
         LPOLESTR doc;
@@ -803,12 +793,12 @@ HRESULT WINAPI RegisterTypeLib(ITypeLib *ptlib, const WCHAR *szFullPath, const W
                         DWORD opposite = (sizeof(void*) == 8 ? KEY_WOW64_32KEY : KEY_WOW64_64KEY);
 
                         /* register interface<->typelib coupling */
-                        TLB_register_interface(attr, name, tattr, 0);
+                        TLB_register_interface(root, attr, name, tattr, 0);
 
                         /* register TLBs into the opposite registry view, too */
                         if(opposite == KEY_WOW64_32KEY ||
                                  (IsWow64Process(GetCurrentProcess(), &is_wow64) && is_wow64))
-                            TLB_register_interface(attr, name, tattr, opposite);
+                            TLB_register_interface(root, attr, name, tattr, opposite);
 		    }
 
 		    ITypeInfo_ReleaseTypeAttr(tinfo, tattr);
@@ -826,7 +816,24 @@ HRESULT WINAPI RegisterTypeLib(ITypeLib *ptlib, const WCHAR *szFullPath, const W
     return res;
 }
 
-static void TLB_unregister_interface(GUID *guid, REGSAM flag)
+/******************************************************************************
+ *		RegisterTypeLib	[OLEAUT32.163]
+ * Adds information about a type library to the System Registry
+ * NOTES
+ *    Docs: ITypeLib FAR * ptlib
+ *    Docs: OLECHAR FAR* szFullPath
+ *    Docs: OLECHAR FAR* szHelpDir
+ *
+ * RETURNS
+ *    Success: S_OK
+ *    Failure: Status
+ */
+HRESULT WINAPI RegisterTypeLib(ITypeLib *ptlib, const WCHAR *szFullPath, const WCHAR *szHelpDir)
+{
+    return TLB_register_typelib(HKEY_CLASSES_ROOT, ptlib, szFullPath, szHelpDir);
+}
+
+static void TLB_unregister_interface(HKEY root, GUID *guid, REGSAM flag)
 {
     WCHAR subKeyName[50];
     HKEY subKey;
@@ -835,26 +842,18 @@ static void TLB_unregister_interface(GUID *guid, REGSAM flag)
     get_interface_key( guid, subKeyName );
 
     /* Delete its bits */
-    if (RegOpenKeyExW(HKEY_CLASSES_ROOT, subKeyName, 0, KEY_WRITE | flag, &subKey) != ERROR_SUCCESS)
+    if (RegOpenKeyExW(root, subKeyName, 0, KEY_WRITE | flag, &subKey) != ERROR_SUCCESS)
         return;
 
     RegDeleteKeyW(subKey, L"ProxyStubClsid");
     RegDeleteKeyW(subKey, L"ProxyStubClsid32");
     RegDeleteKeyW(subKey, L"TypeLib");
     RegCloseKey(subKey);
-    RegDeleteKeyExW(HKEY_CLASSES_ROOT, subKeyName, flag, 0);
+    RegDeleteKeyExW(root, subKeyName, flag, 0);
 }
 
-/******************************************************************************
- *	UnRegisterTypeLib	[OLEAUT32.186]
- * Removes information about a type library from the System Registry
- * NOTES
- *
- * RETURNS
- *    Success: S_OK
- *    Failure: Status
- */
-HRESULT WINAPI UnRegisterTypeLib(
+static HRESULT TLB_unregister_typelib(
+    HKEY root,
     REFGUID libid,	/* [in] Guid of the library */
 	WORD wVerMajor,	/* [in] major version */
 	WORD wVerMinor,	/* [in] minor version */
@@ -887,14 +886,14 @@ HRESULT WINAPI UnRegisterTypeLib(
         goto end;
     }
 
-    /* get the path to the typelib on disk */
-    if (query_typelib_path(libid, wVerMajor, wVerMinor, syskind, lcid, &tlibPath, FALSE) != S_OK) {
-        result = E_INVALIDARG;
+    /* Try and open the key to the type library. */
+    if (RegOpenKeyExW(root, keyName, 0, KEY_READ | KEY_WRITE, &key) != ERROR_SUCCESS) {
+        result = TYPE_E_REGISTRYACCESS;
         goto end;
     }
 
-    /* Try and open the key to the type library. */
-    if (RegOpenKeyExW(HKEY_CLASSES_ROOT, keyName, 0, KEY_READ | KEY_WRITE, &key) != ERROR_SUCCESS) {
+    /* get the path to the typelib on disk */
+    if (query_typelib_path(libid, wVerMajor, wVerMinor, syskind, lcid, &tlibPath, FALSE) != S_OK) {
         result = E_INVALIDARG;
         goto end;
     }
@@ -930,12 +929,12 @@ HRESULT WINAPI UnRegisterTypeLib(
             BOOL is_wow64;
             REGSAM opposite = (sizeof(void*) == 8 ? KEY_WOW64_32KEY : KEY_WOW64_64KEY);
 
-            TLB_unregister_interface(&typeAttr->guid, 0);
+            TLB_unregister_interface(root, &typeAttr->guid, 0);
 
             /* unregister TLBs into the opposite registry view, too */
             if(opposite == KEY_WOW64_32KEY ||
                (IsWow64Process(GetCurrentProcess(), &is_wow64) && is_wow64)) {
-                TLB_unregister_interface(&typeAttr->guid, opposite);
+                TLB_unregister_interface(root, &typeAttr->guid, opposite);
             }
         }
 
@@ -974,9 +973,9 @@ enddeleteloop:
         RegCloseKey(key);
         key = NULL;
 
-        RegDeleteKeyW(HKEY_CLASSES_ROOT, keyName);
+        RegDeleteKeyW(root, keyName);
         *wcsrchr( keyName, '\\' ) = 0;  /* remove last path component */
-        RegDeleteKeyW(HKEY_CLASSES_ROOT, keyName);
+        RegDeleteKeyW(root, keyName);
     }
 
 end:
@@ -984,6 +983,20 @@ end:
     if (typeLib) ITypeLib_Release(typeLib);
     if (key) RegCloseKey(key);
     return result;
+}
+
+/******************************************************************************
+ *	UnRegisterTypeLib	[OLEAUT32.186]
+ * Removes information about a type library from the System Registry
+ * NOTES
+ *
+ * RETURNS
+ *    Success: S_OK
+ *    Failure: Status
+ */
+HRESULT WINAPI UnRegisterTypeLib(REFGUID libid, WORD wVerMajor, WORD wVerMinor, LCID lcid, SYSKIND syskind)
+{
+    return TLB_unregister_typelib(HKEY_CLASSES_ROOT, libid, wVerMajor, wVerMinor, lcid, syskind);
 }
 
 /******************************************************************************
@@ -1004,9 +1017,17 @@ HRESULT WINAPI RegisterTypeLibForUser(
      OLECHAR * szHelpDir)  /* [in] dir to the helpfile for the library,
 							 may be NULL*/
 {
-    FIXME("(%p, %s, %s) registering the typelib system-wide\n", ptlib,
-          debugstr_w(szFullPath), debugstr_w(szHelpDir));
-    return RegisterTypeLib(ptlib, szFullPath, szHelpDir);
+    HKEY root;
+    HRESULT res;
+
+    TRACE("(%p, %s, %s)\n", ptlib, debugstr_w(szFullPath), debugstr_w(szHelpDir));
+
+    if (RegCreateKeyW(HKEY_CURRENT_USER, L"Software\\Classes", &root) != ERROR_SUCCESS)
+        return TYPE_E_REGISTRYACCESS;
+
+    res = TLB_register_typelib(root, ptlib, szFullPath, szHelpDir);
+    RegCloseKey(root);
+    return res;
 }
 
 /******************************************************************************
@@ -1024,9 +1045,17 @@ HRESULT WINAPI UnRegisterTypeLibForUser(
     LCID lcid,	/* [in] locale id */
     SYSKIND syskind)
 {
-    FIXME("%s, %u, %u, %#lx, %u unregistering the typelib system-wide\n",
-          debugstr_guid(libid), wVerMajor, wVerMinor, lcid, syskind);
-    return UnRegisterTypeLib(libid, wVerMajor, wVerMinor, lcid, syskind);
+    HKEY root;
+    HRESULT res;
+
+    TRACE("%s, %u, %u, %#lx, %u\n", debugstr_guid(libid), wVerMajor, wVerMinor, lcid, syskind);
+
+    if (RegOpenKeyW(HKEY_CURRENT_USER, L"Software\\Classes", &root) != ERROR_SUCCESS)
+        return TYPE_E_REGISTRYACCESS;
+
+    res = TLB_unregister_typelib(root, libid, wVerMajor, wVerMinor, lcid, syskind);
+    RegCloseKey(root);
+    return res;
 }
 
 /*======================= ITypeLib implementation =======================*/

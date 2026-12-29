@@ -1,0 +1,7 @@
+#ntdiff nt/net/dhcp/client/nt/sources
+#sha256 0fc80721c80d97cfbe402c1a7f831338923a91745daaacf3970e819dd7fde7d3
+#crlf
+=1 1 54
++    nlanotif.c  \
++    sp3.c
+=1 56 24

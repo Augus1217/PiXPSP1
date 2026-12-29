@@ -1,7 +1,18 @@
 #ntdiff nt/enduser/stuff/odbc32/odbc32.cpp
 #sha256 8b30eae06e36fdda709ff9a8ed5d88cd60f31ec608e0b0196d6c2824b38a1637
 #crlf
-=1 1 32
+=1 1 23
++// (the port) Since Service Pack 3: where the built-in diagnostics (tracing) of
++// the data access components enter. Without a diagnostics provider it hands
++// back no identity and no control word, and says yes.
++BOOL WINAPI DllBidEntryPoint(HANDLE *phBid, int, LPCWSTR, DWORD, UINT_PTR **ppControl,
++	PVOID, PVOID, PVOID, PVOID)
++{
++	*phBid = NULL;
++	*ppControl = NULL;
++	return TRUE;
++}
+=1 23 10
 +#ifdef _WIN64
 +	SQLLEN			*pNumAttr)	// (the port) as sqlucode.h declares it for a 64-bit machine
 +#else

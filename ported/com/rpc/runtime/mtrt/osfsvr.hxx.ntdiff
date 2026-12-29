@@ -1,0 +1,61 @@
+#ntdiff nt/com/rpc/runtime/mtrt/osfsvr.hxx
+#sha256 72e1b489a76f7d312feb34ddef7d709944841e7977981a8f22d41a16936ca3aa
+#crlf
+=1 1 286
++    inline RPC_SYNTAX_IDENTIFIER *
++    GetInterfaceId (
+=1 298 3
++        return Interface->InqInterfaceId();
++    }
+=1 286 419
++    virtual RPC_STATUS
++    InqClientProcess (
+=1 977 3
++    inline BOOL
++    IsNamedPipe (
+=1 644 3
++    BOOL
++    CheckVerificationTrailer (
++        IN unsigned char *BufferStart,
++        IN unsigned char *BufferEnd,
++        IN RPC_MESSAGE *RpcMessage
+=1 149 3
+=1 706 184
++
++   // the bit PFC_SUPPORT_HEADER_SIGN of the bind packet
++   BOOL ClientSignsHeaders;
+=1 890 91
++    InqClientProcess (
+=1 977 1
++        )
++    {
++        if ( ServerInfo->QueryClientId == 0 )
++            {
+=1 1202 1
++            }
++
++        // The unused parts take part in comparisons.
++        ClientProcess->ZeroOut();
++        return ServerInfo->QueryClientId(TransConnection, ClientProcess);
++    }
++
++    inline BOOL
++    IsNamedPipe (
+=1 298 3
++        return ServerInfo->TransId == NMP_TOWER_ID;
+=1 797 3
+=1 981 364
++OSF_SCALL::InqClientProcess (
+=1 977 1 -4
++    )
++{
++    return Connection->InqClientProcess(ClientProcess);
++}
++
++inline BOOL
++OSF_SCALL::IsNamedPipe (
+=1 298 3 -4
++    return Connection->IsNamedPipe();
+=1 1342 48
++    StrictContextHandles = FALSE;
+=1 1390 340

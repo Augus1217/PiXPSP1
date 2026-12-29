@@ -1,0 +1,20 @@
+#ntdiff nt/mergedcomponents/advapi32/logon32.c
+#sha256 2cefde8a33ae91da7d06fcad1d93e5d02a8df3b9dd8e89ef022965157fd3c5c5
+#crlf
+=1 1 3422
++VOID
++CreateProcessAsUserSecure(
++    VOID
++    )
++
++/*++
++
++Routine Description:
++
++    This function does nothing. Service Pack 2 exports the name, and its
++    function is empty: programs find it there and nothing more.
++
++--*/
++
++{
++}

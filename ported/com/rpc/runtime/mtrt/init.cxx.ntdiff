@@ -1,0 +1,8 @@
+#ntdiff nt/com/rpc/runtime/mtrt/init.cxx
+#sha256 06e4b8c27c64681df5096058698a2338a01bc451f71ac58f7addb6605955a22f
+#crlf
+=1 1 41
++
++// policy value RestrictRemoteClients, see I_RpcServerCheckClientRestriction
++DWORD RpcRestrictRemoteClients = 1;
+=1 42 336

@@ -1,0 +1,8 @@
+#ntdiff nt/inetcore/urlmon/zones/zoneutil.h
+#sha256 0134f4a65eb10b7c0337d1a1bfced041dcce27306926ef3bd3f79a044197e861
+#crlf
+=1 1 283
++#define SM_FEATURECHANGE_COUNTER    8   // (the port) Dword at offset 8: feature.cxx, as in SP2
++
++#define SM_SECTION_SIZE             12  // Total size of shared memory section.
+=1 285 60

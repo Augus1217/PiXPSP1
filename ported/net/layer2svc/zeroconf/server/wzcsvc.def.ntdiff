@@ -1,0 +1,6 @@
+#ntdiff nt/net/layer2svc/zeroconf/server/wzcsvc.def
+#sha256 a93308b5adaa0307302d4fb425e1ae091dcc8c2a1d3c6ec7ee7f75b74aeeef05
+#crlf
+=1 1 5
++	SvchostPushServiceGlobals
+=1 6 3

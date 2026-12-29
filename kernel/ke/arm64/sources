@@ -32,4 +32,5 @@ ARM64_SOURCES=..\arm64\allproc.c \
               ..\arm64\timindex.c \
               ..\arm64\trap.asm \
               ..\arm64\trapc.c \
+              ..\procinfo.c \
               ..\aligntrk.c

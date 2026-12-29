@@ -1,0 +1,21 @@
+#ntdiff nt/base/win32/inc/basemsg.h
+#sha256 bea04c61e39b7e49c78158d8de2642ba3fb0047d76632073be00ee5d0e93e16a
+#crlf
+=1 1 87
++    BasepQueryModuleData,           // (the port) since Service Pack 2
+=1 88 298
++//
++// (the port) BaseQueryModuleData: what the compatibility database has under a
++// name for a program
++//
++typedef struct _BASE_QUERY_MODULE_DATA_MSG {
++    UNICODE_STRING ModulePath;
++    UNICODE_STRING DataName;
++    ULONG DataType;
++    ULONG BufferSize;
++    PVOID Buffer;
++    ULONG DataSize;
++} BASE_QUERY_MODULE_DATA_MSG, *PBASE_QUERY_MODULE_DATA_MSG;
+=1 385 40
++        BASE_QUERY_MODULE_DATA_MSG QueryModuleData;
+=1 425 9

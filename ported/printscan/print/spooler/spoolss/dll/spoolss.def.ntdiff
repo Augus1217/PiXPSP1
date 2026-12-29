@@ -1,0 +1,6 @@
+#ntdiff nt/printscan/print/spooler/spoolss/dll/spoolss.def
+#sha256 f7352785c30447c452fbaa2776337fbfcebf7fdbd7b517aae2a5d06ab2fc66b9
+#crlf
+=1 1 217
++    ; since Service Pack 2
++    LoadDriverWithVersion

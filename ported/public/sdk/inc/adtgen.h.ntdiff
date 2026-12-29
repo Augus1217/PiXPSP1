@@ -1,0 +1,20 @@
+#ntdiff nt/public/sdk/inc/adtgen.h
+#sha256 e15414e98a1558566e9d037167a1849dce55e2912860e645ac90814d5a7d7ebd
+#crlf
+=1 1 92
++
++    //
++    // Since XP SP2: a LUID that is no logon id, a GUID, a time (FILETIME)
++    //
++
++    APT_Luid,
++    APT_Guid,
++    APT_Time
++
+=1 94 141
++
++#ifdef MIDL_PASS
++        [case(APT_Guid)]
++#endif
++        GUID* pguid;
+=1 235 143

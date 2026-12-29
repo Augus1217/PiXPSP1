@@ -1,0 +1,9 @@
+#ntdiff nt/enduser/stuff/odbc32/odbc32.def
+#sha256 fd0824c031d2341f2e2da2a7f540c326ef1b7b2b8db1371f56c4a1b1fca8b099
+#crlf
+=1 1 37
++        SQLColAttributeA                @227
+=1 39 118
++
++        ; since Service Pack 3
++        DllBidEntryPoint

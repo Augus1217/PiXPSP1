@@ -16,10 +16,72 @@
 =1 451 1 -4
 +                    DbgPrint("LDR: thread local storage of %wZ failed (%x)\n", &LdrDataTableEntry->BaseDllName, st);
 =1 294 3 8
-=1 439 623
+=1 439 451
++//
++// (PiXP) The last DLLs this process unloaded, for debuggers and error reports:
++// XP has it since Service Pack 2, Server 2003 the same. The header of Server
++// 2003 (nturtl.h) names the structure.
++//
++
++#define RTL_UNLOAD_EVENT_TRACE_NUMBER 16
++
++typedef struct _RTL_UNLOAD_EVENT_TRACE {
++    PVOID BaseAddress;
++    SIZE_T SizeOfImage;
++    ULONG Sequence;
++    ULONG TimeDateStamp;
++    ULONG CheckSum;
++    WCHAR ImageName[32];
++} RTL_UNLOAD_EVENT_TRACE, *PRTL_UNLOAD_EVENT_TRACE;
++
++ULONG LdrpUnloadIndex = 0;
++RTL_UNLOAD_EVENT_TRACE RtlpUnloadEventTrace[RTL_UNLOAD_EVENT_TRACE_NUMBER];
++
++PRTL_UNLOAD_EVENT_TRACE
++NTAPI
++RtlGetUnloadEventTrace (
+=1 2855 3
++    return RtlpUnloadEventTrace;
+=1 1876 3
++LdrpRecordUnloadEvent (
++    IN PLDR_DATA_TABLE_ENTRY LdrDataTableEntry
++    )
++{
++    ULONG Sequence, Length;
++    PRTL_UNLOAD_EVENT_TRACE Event;
+=1 1540 1 -8
++
++    Sequence = LdrpUnloadIndex++;
++    Event = &RtlpUnloadEventTrace[Sequence % RTL_UNLOAD_EVENT_TRACE_NUMBER];
++
++    Event->Sequence = Sequence;
++    Event->BaseAddress = LdrDataTableEntry->DllBase;
++    Event->SizeOfImage = LdrDataTableEntry->SizeOfImage;
++
++    Length = LdrDataTableEntry->BaseDllName.Length;
++    if (Length > sizeof(Event->ImageName)) {
++        Length = sizeof(Event->ImageName);
++    }
++
++    RtlCopyMemory(Event->ImageName, LdrDataTableEntry->BaseDllName.Buffer, Length);
++    if (Length < sizeof(Event->ImageName)) {
++        Event->ImageName[Length / sizeof(WCHAR)] = UNICODE_NULL;
++    }
++
++    NtHeaders = RtlImageNtHeader(LdrDataTableEntry->DllBase);
++    if (NtHeaders != NULL) {
++        Event->TimeDateStamp = NtHeaders->FileHeader.TimeDateStamp;
++        Event->CheckSum = NtHeaders->OptionalHeader.CheckSum;
++    } else {
++        Event->TimeDateStamp = 0;
++        Event->CheckSum = 0;
+=1 2475 4
+=1 891 171
 +#if defined(_AMD64_) || defined(_ARM64_) // || defined(_IA64_)
 =1 1063 50
 +#if defined(_AMD64_) || defined(_ARM64_) // || defined(_IA64_)
 =1 1114 35
 +#if defined(_AMD64_) || defined(_ARM64_) // || defined(_IA64_)
-=1 1150 1714
+=1 1150 27
++            LdrpRecordUnloadEvent(LdrDataTableEntry);
+=1 1176 1688

@@ -1,0 +1,13 @@
+#ntdiff nt/ds/netapi/svcdlls/wkssvc/idl/wkssvc.idl
+#sha256 b135bcde2f94ff417fc4b3d7f7f433e818da19c222bcaade88b7d6f192693eb6
+#crlf
+=1 1 619
++
++//
++// Since Service Pack 2: call 31, from this computer only
++//
++NET_API_STATUS
++I_NetrWkstaResetDfsCache(
++    [in,string,unique]  WKSSVC_IDENTIFY_HANDLE    ServerName
++    );
++}

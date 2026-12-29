@@ -1,0 +1,41 @@
+#ntdiff nt/ds/security/base/lsa/uclient/rpcbind.c
+#sha256 2b983ff0c2335e6a7a9df3315b24b165313c58d51eb58beeafeece85a5963a01
+#crlf
+=1 1 273
++
++//
++// (the port) The binding of the three calls about security event sources, of
++// Service Pack 2 and later: always to the LSA of this computer.
++//
++
++handle_t
++PSECURITY_SOURCE_NAME_bind (
++    IN PSECURITY_SOURCE_NAME pSecuritySource
++    )
++{
++    handle_t Binding = NULL;
++    PWSTR BindingString;
++
++    UNREFERENCED_PARAMETER( pSecuritySource );
++
++    if ( RpcStringBindingComposeW( NULL, L"ncalrpc", NULL, L"securityevent", L"", &BindingString ) == RPC_S_OK )
++    {
++        if ( RpcBindingFromStringBindingW( BindingString, &Binding ) != RPC_S_OK )
++        {
++            Binding = NULL;
++        }
++
++        RpcStringFreeW( &BindingString );
++    }
++
++    return( Binding );
+=1 71 4
++PSECURITY_SOURCE_NAME_unbind (
++    IN PSECURITY_SOURCE_NAME pSecuritySource OPTIONAL,
++    IN handle_t BindingHandle
++    )
++{
++    UNREFERENCED_PARAMETER( pSecuritySource );
++
+=1 100 1
++}

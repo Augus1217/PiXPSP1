@@ -1,0 +1,6 @@
+#ntdiff nt/ds/adsi/ldapc/common/sources
+#sha256 d40ab70aae70cabbc52d74d05a77f7b49db5462460cd64463a1f014d09e46d7e
+#crlf
+=1 1 55
++        ..\sp3.cxx \
+=1 56 30

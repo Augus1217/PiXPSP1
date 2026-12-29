@@ -1,0 +1,7 @@
+#ntdiff nt/ds/adsi/ldapc/ldapc.def
+#sha256 4522faa86e000efa68961cdfd5fbbea171fbda2e4dd3cfb641fa8de4223621d4
+#crlf
+=1 1 185
++        LdapTypeFreeLdapModList
++        LdapTypeFreeLdapModObject
+=1 186 18

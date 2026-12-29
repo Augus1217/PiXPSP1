@@ -1,0 +1,129 @@
+#ntdiff nt/com/rpc/runtime/mtrt/osfsvr.cxx
+#sha256 b02a37d70afb1d84796ae6d7561adb351d010e812d804f7f9ceda32233d21e6d
+#crlf
+=1 1 3648
++    ClientSignsHeaders = FALSE;
+=1 3649 2743
++    // Only kept to be compared with the verification trailers of the calls;
++    // this runtime does not sign headers and does not say that it does.
++    ClientSignsHeaders = ((BindPacket->common.pfc_flags & PFC_SUPPORT_HEADER_SIGN) != 0);
+=1 6391 1415
++
++
++BOOL
++OSF_SCALL::CheckVerificationTrailer (
++    IN unsigned char *BufferStart,
++    IN unsigned char *BufferEnd,
++    IN RPC_MESSAGE *RpcMessage
+=1 138 5
++    Checks the verification trailer of a call, if there is one.
+=1 147 3
++    BufferStart - Where the parameters end.
++
++    BufferEnd - The end of the buffer.
++
++    RpcMessage - The message of the call.
+=1 169 3
++    FALSE - there is a trailer and the call is not the one it describes.
++    TRUE - otherwise.
+=1 64 3
++    SEC_VT_COMMAND *Command;
++    unsigned char *Data;
++    unsigned char *Next;
++    RPC_SYNTAX_IDENTIFIER *TransferSyntax;
++    PRPC_DISPATCH_TABLE DispatchTable;
++
++    // Without a signature anybody could have written the trailer.
++    if ((Connection->CurrentSecurityContext == 0)
++        || (Connection->CurrentSecurityContext->AuthenticationLevel < RPC_C_AUTHN_LEVEL_PKT_INTEGRITY))
++        {
++        return TRUE;
++        }
++
++    // Pipe data is in other buffers and has none.
++    if ((BufferStart < (unsigned char *) DispatchBuffer)
++        || (BufferStart >= (unsigned char *) DispatchBuffer + DispatchBufferOffset))
++        {
++        return TRUE;
++        }
++
++    BufferStart = (unsigned char *) (((ULONG_PTR) BufferStart + 3) & ~(ULONG_PTR) 3);
++    Next = BufferStart + sizeof(SecVerificationTrailerSignature);
++
++    if ((Next > BufferEnd)
++        || (RpcpMemoryCompare(BufferStart,
++                              SecVerificationTrailerSignature,
++                              sizeof(SecVerificationTrailerSignature)) != 0))
++        {
++        return TRUE;
++        }
++
++    do
++        {
++        Command = (SEC_VT_COMMAND *) Next;
++        Data = Next + sizeof(SEC_VT_COMMAND);
++
++        if (Data > BufferEnd)
++            {
++            return FALSE;
++            }
++
++        Next = Data + Command->Length;
++
++        if (Next > BufferEnd)
++            {
++            return FALSE;
++            }
++
++        switch (Command->Command & SEC_VT_COMMAND_CODE_MASK)
++            {
++            case SEC_VT_COMMAND_BITMASK_1:
++
++                // Somebody took the bit out of the bind packet, which is not signed.
++                if ((Command->Length != sizeof(ULONG))
++                    || ((*(ULONG UNALIGNED *) Data & CLIENT_SUPPORT_HEADER_SIGNING)
++                        && !Connection->ClientSignsHeaders))
++                    {
++                    return FALSE;
+=1 4563 3 4
++            case SEC_VT_COMMAND_PCONTEXT:
++
+=1 832 1
++                    &TransferSyntax, &DispatchTable);
++
++                if ((Command->Length != sizeof(SEC_VT_PCONTEXT))
++                    || (RpcpMemoryCompare(&((SEC_VT_PCONTEXT *) Data)->InterfaceId,
++                                          CurrentBinding->GetInterfaceId(),
++                                          sizeof(RPC_SYNTAX_IDENTIFIER)) != 0)
++                    || (RpcpMemoryCompare(&((SEC_VT_PCONTEXT *) Data)->TransferSyntax,
++                                          TransferSyntax,
++                                          sizeof(RPC_SYNTAX_IDENTIFIER)) != 0))
++                    {
++                    return FALSE;
+=1 4563 3 4
++            case SEC_VT_COMMAND_HEADER2:
++                {
++                SEC_VT_HEADER2 UNALIGNED *Header = (SEC_VT_HEADER2 UNALIGNED *) Data;
++
++                if ((Command->Length != sizeof(SEC_VT_HEADER2))
++                    || (Header->PacketType != rpc_request)
++                    || (Header->DataRepresentation != RpcMessage->DataRepresentation)
++                    || (Header->CallId != CallId)
++                    || (Header->PresentationContext != (USHORT) CurrentBinding->GetPresentationContext())
++                    || (Header->ProcNum != (USHORT) RpcMessage->ProcNum))
++                    {
++                    return FALSE;
+=1 935 4 8
++            default:
++
++                if (Command->Command & SEC_VT_MUST_PROCESS_COMMAND)
++                    {
++                    return FALSE;
++                    }
++                break;
++            }
++        }
++    while ((Command->Command & SEC_VT_COMMAND_END) == 0);
++
++    return TRUE;
++}

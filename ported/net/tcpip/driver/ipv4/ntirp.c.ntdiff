@@ -1,0 +1,104 @@
+#ntdiff nt/net/tcpip/driver/ipv4/ntirp.c
+#sha256 0b22c165c56307b33ee680eed76c1b5e08fdcc9e6016208433251e9c39d58f86
+#crlf
+=1 1 131
++NTSTATUS CancelChangeNotifyRequest(PIRP Irp, PIO_STACK_LOCATION IrpSp,
++                                   PVOID ApcContext);
++
++//
++// (Of the SDK of Service Pack 2: ntddip.h of Service Pack 1 ends before it.)
++//
++#ifndef IOCTL_IP_CANCEL_CHANGE_NOTIFY
++#define IOCTL_IP_CANCEL_CHANGE_NOTIFY \
++            _IP_CTL_CODE(41, METHOD_BUFFERED, FILE_ANY_ACCESS)
++#endif
+=1 131 556
++    case IOCTL_IP_CANCEL_CHANGE_NOTIFY:
++        {
++            PVOID ApcContext = NULL;
++            ULONG InputLength =
++                IrpSp->Parameters.DeviceIoControl.InputBufferLength;
++
++            // The input is the OVERLAPPED of the request to cancel, of the
++            // pointer size of the caller.
++
+=1 875 1
++#if defined(_WIN64)
+=1 365 1 -4
++                if (InputLength == sizeof(ULONG)) {
++                    ApcContext =
++                        UlongToPtr(*(PULONG)Irp->AssociatedIrp.SystemBuffer);
+=1 517 2
++            } else
++#endif // _WIN64
++            if (InputLength == sizeof(PVOID)) {
++                ApcContext = *(PVOID *)Irp->AssociatedIrp.SystemBuffer;
+=1 568 2
++
+=1 882 1 4
++                status = CancelChangeNotifyRequest(Irp, IrpSp, ApcContext);
+=1 884 4 4
+=1 687 836
++//* CancelNotifyOfCaller - cancel a caller's change-notification request.
++//
++//  Searches a queue for the request of the given file object and APC context
++//  (the OVERLAPPED of a Win32 caller) and completes it as cancelled.
++//
++//  Called with the I/O cancel spin-lock held, and frees it if the request is
++//  found; the caller then lowers the IRQL.
++//
++//  Returns: TRUE if the request was found.
++//
++static BOOLEAN
++CancelNotifyOfCaller(PFILE_OBJECT FileObject, PVOID ApcContext,
++                     PLIST_ENTRY NotifyQueue, CTELock *Lock)
++{
++    PIRP Irp;
++    PLIST_ENTRY ListEntry;
++    CTELockHandle LockHandle;
++
++    CTEGetLockAtDPC(Lock, &LockHandle);
++    for (ListEntry = NotifyQueue->Flink; ListEntry != NotifyQueue;
++         ListEntry = ListEntry->Flink) {
++
++        Irp = CONTAINING_RECORD(ListEntry, IRP, Tail.Overlay.ListEntry);
++        if (IoGetCurrentIrpStackLocation(Irp)->FileObject == FileObject &&
++            Irp->Overlay.AsynchronousParameters.UserApcContext == ApcContext) {
++
+=1 1568 1 8
+=1 2727 1 8
++            CTEFreeLockFromDPC(Lock, LockHandle);
+=1 2820 2
+=1 1281 3 4
++            return TRUE;
+=1 1042 3
++    CTEFreeLockFromDPC(Lock, LockHandle);
++    return FALSE;
++}
++
++//* CancelChangeNotifyRequest - cancel a route or address change request.
++//
++//  Input:  Irp         - the request to cancel another.
++//          IrpSp       - its stack location.
++//          ApcContext  - identifies the request to cancel.
++//
++//  Returns: STATUS_INVALID_PARAMETER if the caller has no such request.
++//
++NTSTATUS
++CancelChangeNotifyRequest(PIRP Irp, PIO_STACK_LOCATION IrpSp, PVOID ApcContext)
++{
++    KIRQL CancelIrql;
++
++    UNREFERENCED_PARAMETER(Irp);
+=1 1593 2
++    if (CancelNotifyOfCaller(IrpSp->FileObject, ApcContext,
++                             &RtChangeNotifyQueue, &RouteTableLock.Lock) ||
++        CancelNotifyOfCaller(IrpSp->FileObject, ApcContext,
++                             &RtChangeNotifyQueueEx, &RouteTableLock.Lock) ||
++        CancelNotifyOfCaller(IrpSp->FileObject, ApcContext,
++                             &AddChangeNotifyQueue, &AddChangeLock)) {
++        KeLowerIrql(CancelIrql);
+=1 1618 2 -4
++
+=1 1622 4
+=1 1523 1314

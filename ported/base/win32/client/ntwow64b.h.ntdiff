@@ -1,0 +1,13 @@
+#ntdiff nt/base/win32/client/ntwow64b.h
+#sha256 0e405d9ea4d4a95541c0c8898babbe0e0e247204b9578c1d0721abf3cc688c48
+#crlf
+=1 1 68
++//  csrmodq.c (the port)
+=1 50 3
++NtWow64CsrBasepQueryModuleData(
++    IN PUNICODE_STRING pModulePath,
++    IN PUNICODE_STRING pDataName,
++    OUT LPDWORD pDataType,
++    OUT PVOID pBuffer,
++    IN OUT LPDWORD pBufferSize
+=1 66 79

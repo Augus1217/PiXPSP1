@@ -1,0 +1,6 @@
+#ntdiff nt/base/ntdll/daytona/sources
+#sha256 b5e0b3178896284ff4fe6e05b7c00b854ee123b07a933077637fa56df5dd8fb5
+#crlf
+=1 1 54
++    ..\sp3ptr.c    \
+=1 55 51

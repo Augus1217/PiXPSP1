@@ -21,6 +21,7 @@ again for it. The dates are those of the last finding.
 | Remote Desktop, boards | The console can come back at 640x480. `bcmvideo` now records the mode it was asked for and its answer; the next time it happens, that says why. [Map](clanker/docs/remote-desktop-map.md), section 6 | 12-29 |
 | Remote Desktop, a board | A connection dropped once after about 90 s without input. No timer of XP's explains it | 12-28 |
 | 32-bit, old installations | Users whose first logon was before the RPC fix of 2026-12-28 have no theme settings, and get Windows Classic at logon since 2026-12-29 (before, the Welcome screen's theme). Choosing the Windows XP theme once in Display Properties cures it (tried). New users are fine | 12-29 |
+| x86 programs on ARM64 | No program can open a TCP/IP socket (`socket` fails with 10091): `mswsock`'s setup puts the TCP/IP providers into the 64-bit catalog only, so the one for 32-bit programs holds RSVP alone (`Protocol_Catalog9\Catalog_Entries`). `WSCInstallProvider64_32` writes both. Seen on a test image, not looked for on a card | 12-29 |
 | ARM64 programs | OpenTTD ends as it starts: its MIDI driver, or the MIDI output under it. `ttd.exe -m null` starts | 12-28 |
 | ARM64, Pi | The time is not kept over a power-off: the HAL has no firmware variables (`halmisc.c`) | 12-12 |
 | ARM64 | A crash dump on the SCSI rig stops with 0xBE inside the dump driver | 12-10 |
@@ -71,6 +72,10 @@ again for it. The dates are those of the last finding.
 
 **Known limits of what is there**
 
+- Functions of Service Pack 3 ([list](docs/SP3-EXPORTS.md)): x86 programs get those of `ntdll`, `kernel32`, `gdi32` and
+  `rpcrt4` only, since the other x86 DLLs are the CD's files; the 45 of Windows Installer 3 are on no build. The setting
+  for data execution prevention is kept but not enforced for x86 programs, and the audit policy for single users is
+  stored but not followed.
 - Remote Desktop: with switching of users off, a smart card logon is handed to session 0 without the card's name.
 - `oleaut32` (Wine's) loads no GIF, JPEG or PNG through `OleLoadPicture`. GDI+ has no TIFF, and draws Arabic, Hebrew,
   Indic and Thai text without their shaping.

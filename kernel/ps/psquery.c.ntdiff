@@ -1,0 +1,82 @@
+#ntdiff nt/base/ntos/ps/psquery.c
+#sha256 b3e8c694307f37b226cde969f03683b8a653dc2a4975d72e64d0cfcfbcc96629
+#crlf
+=1 1 1494
++    //
++    // (the port) Of Service Pack 2 and 3. The value RtlEncodePointer goes by belongs to
++    // the calling process alone, and is made when it is first asked for.
++    //
++
++    case ProcessCookie: {
++        LARGE_INTEGER Time;
++        ULONG NewCookie;
+=1 1049 5
++        if (ProcessHandle != NtCurrentProcess ()) {
+=1 1948 3
++        Process = PsGetCurrentProcess ();
++        while (Process->Cookie == 0) {
++            KeQuerySystemTime (&Time);
++            NewCookie = Time.LowPart ^ Time.HighPart ^ KeGetCurrentPrcb ()->KeSystemCalls ^
++                        KeGetCurrentPrcb ()->InterruptTime;
++            InterlockedCompareExchange ((PLONG)&Process->Cookie, (LONG)NewCookie, 0);
+=1 1354 3
++            *(PULONG)ProcessInformation = Process->Cookie;
+=1 1477 1 -8
++                *ReturnLength = sizeof (ULONG);
+=1 362 8 4
++    //
++    // (the port) SP3 answers for the calling process whatever the handle. A 64-bit
++    // process has no such choice (the x64 kernel).
++    //
++
++    case ProcessExecuteFlags:
+=1 1049 5
++        Process = PsGetCurrentProcess ();
++
++#if defined(_WIN64)
++        if (PS_GET_WOW64_PROCESS (Process) == NULL) {
+=1 1948 2
++#endif
++
++        try {
++            *(PULONG)ProcessInformation = (ULONG)Process->ExecuteOptions;
+=1 1477 1 -8
++                *ReturnLength = sizeof (ULONG);
+=1 732 7
+=1 1495 1264
++    //
++    // (the port) Of Service Pack 2 and 3 (MmSetExecuteOptions): the choice of the calling
++    // process, whatever the handle, until it is made permanent. Enabling execution enables
++    // both dispatch bits; no bit but the first is ever taken back.
++    //
++
++    case ProcessExecuteFlags: {
++        ULONG Options;
++        LONG Old, New;
+=1 1049 5
++        try {
++            Options = *(PULONG)ProcessInformation;
+=1 733 4
++        Process = PsGetCurrentProcess ();
++        if ((Options & 0xffff & ~MEM_EXECUTE_OPTION_VALID_FLAGS) != 0
++#if defined(_WIN64)
++            || PS_GET_WOW64_PROCESS (Process) == NULL
++#endif
++            ) {
+=1 1948 3
++        do {
++            Old = Process->ExecuteOptions;
++            if ((Old & MEM_EXECUTE_OPTION_PERMANENT) != 0) {
+=1 4149 3 8
++            New = Old & ~MEM_EXECUTE_OPTION_DISABLE;
++            if ((Options & MEM_EXECUTE_OPTION_DISABLE) != 0) {
++                New = (New & ~MEM_EXECUTE_OPTION_ENABLE) | MEM_EXECUTE_OPTION_DISABLE;
++            }
++
++            New |= Options & (MEM_EXECUTE_OPTION_VALID_FLAGS & ~MEM_EXECUTE_OPTION_DISABLE);
++            if ((New & MEM_EXECUTE_OPTION_ENABLE) != 0) {
++                New |= MEM_EXECUTE_OPTION_EXECUTE_DISPATCH_ENABLE | MEM_EXECUTE_OPTION_IMAGE_DISPATCH_ENABLE;
++            }
++        } while (InterlockedCompareExchange (&Process->ExecuteOptions, New, Old) != Old);
+=1 1990 4
+=1 2759 1475

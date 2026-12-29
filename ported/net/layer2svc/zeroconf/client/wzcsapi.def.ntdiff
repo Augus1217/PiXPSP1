@@ -1,0 +1,11 @@
+#ntdiff nt/net/layer2svc/zeroconf/client/wzcsapi.def
+#sha256 bf4a4b0854c4fb14e0b54612a2f37c36c452e65ca75cfefd7aa2c9ead51b81e6
+#crlf
+=1 1 38
++    ; (the port) of Service Packs 2 and 3
++    GetEncryptionForAdapter
++    GetModeForAdapter
++    GetSSIDForAdapter
++    GetSignalStrengthForAdapter
++    WZCPassword2Key
+=1 38 4

@@ -1,0 +1,6 @@
+#ntdiff nt/base/ntsetup/syssetup/syssetup.def
+#sha256 90f781e8c942877c489d2b0e82e5f8d95886f768111e421f60c1b1f34c0c8b74
+#crlf
+=1 1 26
++    SetupIsPnpRebootRequired
+=1 27 121

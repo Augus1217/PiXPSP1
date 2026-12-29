@@ -20,9 +20,8 @@
 +                if (!Token) break;
 +                Token++;
 +            }
-+        }
-+#endif
-=1 799 160
+=1 938 4
+=1 801 158
 +#if defined(_ARM64_)
 +        PI5_PHASE0("enter MmInitSystem")
 +        {
@@ -37,8 +36,8 @@
 +            KiTraceBootAbort = FALSE;
 +        }
 +        PI5_PHASE0("memory ready")
-+#endif
-=1 960 346
+=1 808 3
+=1 962 344
 +#if defined(_ARM64_)
 +        PI5_PHASE0("enter ObInitSystem")
 +#endif
@@ -46,8 +45,28 @@
 +#if defined(_ARM64_)
 +        PI5_PHASE0("processes and PnP ready")
 +#undef PI5_PHASE0
-+#endif
-=1 1327 39
+=1 808 3
+=1 1329 16
++        // (the port) The no-execute policy that a boot option chooses, as Service Pack 3
++        // reads it, processor with the feature or not: opt-in when none is given.
++        //
++
++        SharedUserData->NXSupportPolicy = NX_SUPPORT_POLICY_OPTIN;
++        if (LoaderBlock->LoadOptions != NULL) {
++            PCHAR LoadOptions = LoaderBlock->LoadOptions;
++
++            if (strstr(LoadOptions, "NOEXECUTE=ALWAYSON") != NULL) {
++                SharedUserData->NXSupportPolicy = NX_SUPPORT_POLICY_ALWAYSON;
++
++            } else if (strstr(LoadOptions, "NOEXECUTE=OPTOUT") != NULL) {
++                SharedUserData->NXSupportPolicy = NX_SUPPORT_POLICY_OPTOUT;
++
++            } else if (strstr(LoadOptions, "NOEXECUTE=OPTIN") == NULL &&
++                       (strstr(LoadOptions, "NOEXECUTE=ALWAYSOFF") != NULL ||
++                        (strstr(LoadOptions, "NOEXECUTE") == NULL && strstr(LoadOptions, "EXECUTE") != NULL))) {
++                SharedUserData->NXSupportPolicy = NX_SUPPORT_POLICY_ALWAYSOFF;
+=1 770 4
+=1 1345 21
 +#elif defined(_ARM_)
 +
 +        SharedUserData->ImageNumberLow = IMAGE_FILE_MACHINE_ARMNT;

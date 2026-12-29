@@ -1,0 +1,59 @@
+#ntdiff nt/net/tcpip/tpipv6/tcpip6/sys/info.c
+#sha256 b3e79cb16458ffc01a871aff1bcdba0edcacaadec88b8b076378fce3568971b2
+#crlf
+=1 1 364
++    uint InfoSize,              // Size of the entry asked for.
++    void *EntryBuffer)          // Output buffer to fill in.
++{
++    TCP6ConnTableEntry *Buffer = (TCP6ConnTableEntry *)EntryBuffer;
++
+=1 367 3
++    if (InfoSize == sizeof(TCP6_MODULE_RECORD)) {
++        TCP6_MODULE_RECORD *Record = (TCP6_MODULE_RECORD *)EntryBuffer;
++
++        RtlZeroMemory(Record, sizeof(TCP6_MODULE_RECORD));
++        Record->Size = sizeof(TCP6_MODULE_RECORD);
++        Record->CreateTime = AO->ao_createtime;
++        TcpipCopyOwner(Record->OwnerFrames, AO->ao_ownerframes);
++        Buffer = &Record->Entry;
++    }
+=1 369 44
++    ULONGLONG InfoStorage[(sizeof(TCP6_MODULE_RECORD) + 7) / 8];
++    uchar *InfoBuffer = (uchar *)InfoStorage;
++    BOOLEAN WantConns = TRUE;   // false if only listeners are asked for.
+=1 414 10
++    TCP6_MODULE_RECORD tcp_ce;  // an entry of either size.
+=1 425 149
++                                    sizeof(TCP6ConnTableEntry),
+=1 574 16
++        case TCP_PID_LISTENER_TABLE_ID:
++        case TCP_PID_CONNECTIONS_TABLE_ID:
++        case TCP_MODULE_LISTENER_TABLE_ID:
++        case TCP_MODULE_CONNECTIONS_TABLE_ID:
++        case TCP_MODULE_TABLE_ID:
+=1 590 2
++                if (ID->toi_id == UDP_EX_TABLE_ID) {
+=1 592 1 4
++                } else if (ID->toi_id == UDP_MODULE_TABLE_ID) {
++                    InfoSize = sizeof(UDP6_MODULE_RECORD);
++                } else {
+=1 436 2 8
++                ((UDPContext *)Context)->uc_infosize = InfoSize;
+=1 593 5
++                InfoSize = (ID->toi_id == TCP_EX_TABLE_ID ||
++                            ID->toi_id == TCP_PID_LISTENER_TABLE_ID ||
++                            ID->toi_id == TCP_PID_CONNECTIONS_TABLE_ID) ?
++                    sizeof(TCP6ConnTableEntry) : sizeof(TCP6_MODULE_RECORD);
++                ((TCPConnContext *)Context)->tcc_infosize = InfoSize;
++
++                // Listeners, connections, or, as the first table, both.
++                InfoTcpConn = (ID->toi_id != TCP_PID_CONNECTIONS_TABLE_ID &&
++                               ID->toi_id != TCP_MODULE_CONNECTIONS_TABLE_ID);
++                WantConns = (ID->toi_id != TCP_PID_LISTENER_TABLE_ID &&
++                             ID->toi_id != TCP_MODULE_LISTENER_TABLE_ID);
+=1 600 47
++            if (!WantConns)
++                ReadStatus = FALSE;
+=1 646 30
++                        if (CopyAO_TCPConn(pAO, InfoSize, &tcp_ce)) {
+=1 677 286

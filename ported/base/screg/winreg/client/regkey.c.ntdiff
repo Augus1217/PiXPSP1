@@ -1,0 +1,16 @@
+#ntdiff nt/base/screg/winreg/client/regkey.c
+#sha256 1eda991bf099735fd61c924b4889c3b0c63154a0ebd73993f0a8dc129f608992
+#crlf
+=1 1 48
++NTSTATUS DisableAllPredefinedHandles(VOID);     // (the port) predefh.c
+=1 49 1293
++LONG
++APIENTRY
++RegDisablePredefinedCacheEx(
+=1 1272 5
++    (the port) Of Service Pack 2: RegDisablePredefinedCache for every predefined
++    key, not HKEY_CURRENT_USER alone. A service that takes on other users needs it.
+=1 1292 3
++    return RtlNtStatusToDosError( DisableAllPredefinedHandles() );
++}
++

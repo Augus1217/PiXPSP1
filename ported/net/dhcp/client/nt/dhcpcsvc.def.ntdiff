@@ -1,0 +1,14 @@
+#ntdiff nt/net/dhcp/client/nt/dhcpcsvc.def
+#sha256 55aa13eb574fb6c52dd404164c71833af2c551846dd85282a6ad64f704432df6
+#crlf
+=1 1 45
++    ; since Service Pack 2 and 3
++    DhcpDeRegisterConnectionStateNotification
++    DhcpFreeMem
++    DhcpGetDhcpServicedConnections
++    DhcpGetNotificationStatus
++    DhcpNotifyMediaReconnected
++    DhcpRegisterConnectionStateNotification
++    DhcpRequestCachedParams
++    DhcpSetMSFTVendorSpecificOptions
++
