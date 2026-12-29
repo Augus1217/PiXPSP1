@@ -5,7 +5,15 @@
 +    CCountedStringHolder(typename TCharTraits::TConstantString sz) : m_psz(sz), m_cch(TCharTraits::Cch(sz)) { }
 =1 78 3
 +    typename TCharTraits::TConstantString m_psz;
-=1 82 619
+=1 82 420
++            //
++            // (the port) The new value goes to the table. XP and Server 2003 have the two the other way round: the
++            // table kept the old one, which the only caller (utils\xmlns.cpp, OnEndChildren) then deletes, and
++            // deleted it again at the end. A manifest that declares a namespace prefix again on an element inside
++            // the first ended csrss that way.
++            //
++            IFW32FALSE_EXIT(THashHelper::UpdateValue(valuein, m_tvalue));
+=1 503 198
 +            m_Buckets.Clear<CLEAR_CALLBACK_BLOCK<T> >(&CallbackBlock, &typename CLEAR_CALLBACK_BLOCK<T>::DoClear);
 =1 702 204
 +            typename THashTable::CBucket *pCBucket = m_Iter.RemoveCurrent(eDequeIteratorMoveForward);
