@@ -20,9 +20,8 @@ again for it. The dates are those of the last finding.
 | Pi 5 | The processor clock reads 1500 MHz. Not looked into | 12-28 |
 | Remote Desktop, boards | The console can come back at 640x480. `bcmvideo` now records the mode it was asked for and its answer; the next time it happens, that says why. [Map](clanker/docs/remote-desktop-map.md), section 6 | 12-29 |
 | Remote Desktop, a board | A connection dropped once after about 90 s without input. No timer of XP's explains it | 12-28 |
-| 32-bit | Users whose first logon was before the RPC fix of 2026-12-28 have no theme settings: their theme goes at a Remote Desktop takeover. Choosing Windows XP style once in Display Properties should cure it (not tried); new users are fine | 12-29 |
+| 32-bit, old installations | Users whose first logon was before the RPC fix of 2026-12-28 have no theme settings, and get Windows Classic at logon since 2026-12-29 (before, the Welcome screen's theme). Choosing the Windows XP theme once in Display Properties cures it (tried). New users are fine | 12-29 |
 | ARM64 programs | OpenTTD ends as it starts: its MIDI driver, or the MIDI output under it. `ttd.exe -m null` starts | 12-28 |
-| ARM64, Pi 4 | A board of 2 GB or more gives Windows the first gigabyte only (`arcfw/arm/jxmemory.c` reads the full size on a Pi 5 alone) | 12-22 |
 | ARM64, Pi | The time is not kept over a power-off: the HAL has no firmware variables (`halmisc.c`) | 12-12 |
 | ARM64 | A crash dump on the SCSI rig stops with 0xBE inside the dump driver | 12-10 |
 | ARM64 | Interfaces that pass an address or handle as `__int3264` between two native processes cut it to 32 bits. One was corrected (`shpriv.idl`); the others were not searched for | 12-22 |

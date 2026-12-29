@@ -4,13 +4,43 @@
 =1 12 1
 +    the data cache for I/O transfers on the Raspberry Pi 2 (Cortex-A7):
 +    the Jazz HAL's j4flshio.c over the ARM cache primitives (j4cache.S).
-=1 15 56
+=1 15 15
++//
++// A page above the first gigabyte is not in KSEG0, where HalFlushDcachePage
++// reaches the others: the kernel has windows for it (ke\arm\tbarm.c).
++//
++
++VOID
++KeArmFlushDcachePage (
++    IN ULONG PageFrame,
++    IN ULONG Offset,
++    IN ULONG Length
++    );
++
++static
++VOID
++HalpFlushDcachePage (
++    IN ULONG Source,
++    IN ULONG PageFrame,
++    IN ULONG Length
++    )
++{
++    if (PageFrame < ((KSEG2_BASE - KSEG0_BASE) >> PAGE_SHIFT)) {
++        HalFlushDcachePage((PVOID)Source, PageFrame, Length);
++
++    } else {
++        KeArmFlushDcachePage(PageFrame, Source & (PAGE_SIZE - 1), Length);
+=1 170 3 -12
+=1 30 41
 +    // The Cortex-A7 uses a write back data cache and, therefore, must be
-=1 72 79
+=1 72 73
++                    HalpFlushDcachePage(Source, *PageFrame, CacheSegment);
+=1 146 5
 +                // If the I/O operation is a DMA operation or a page read
 +                // operation, then flush the data cache. A purge would discard
 +                // the data of other objects in the cache lines the ends of the
 +                // buffer share with them.
 =1 90 3 8
 =1 105 1 8
-=1 160 49
++                    HalpFlushDcachePage(Source, *PageFrame, CacheSegment);
+=1 161 48

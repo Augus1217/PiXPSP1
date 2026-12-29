@@ -222,7 +222,46 @@
 +    FwpAddFreeFrame(Start, End);
 +}
 =2 371 3
-=1 37 12
++//
++// The memory of a BCM2711 above the first gigabyte. The VideoCore answers
++// the mailbox with the first range only (948 MB, below its own memory at the
++// end of the gigabyte); the size of all the memory is in the revision code of
++// the board, bits 20 to 22 (256 MB, doubled each time). The memory goes on
++// from 1 GB to 0xFC000000, where the peripherals are, and on a board of 8 GB
++// from 4 GB (Linux: the memory nodes the boot firmware makes). The 32-bit
++// port has 32 bits of physical address and ends at the peripherals.
++//
++
++#define FW_FIRST_GB_END     (0x40000000UL >> PAGE_SHIFT)
++#define FW_BCM2711_DEVICES  (0xFC000000UL >> PAGE_SHIFT)
++#define FW_4GB              0x100000UL
++#define REVISION_NEW_STYLE  (1 << 23)
++
++static VOID
++FwpAddBcm2711Memory (
++    VOID
++    )
++{
++    ULONG Revision = MailboxGetBoardRevision();
++    ULONG End;
++
++    if ((Revision & REVISION_NEW_STYLE) == 0) {
+=1 342 3 4
++    End = (0x10000000UL >> PAGE_SHIFT) << ((Revision >> 20) & 7);
++    if (End > FW_FIRST_GB_END) {
++        FwpAddDescriptor(MemoryFree,
++                         FW_FIRST_GB_END,
++                         (End < FW_BCM2711_DEVICES ? End : FW_BCM2711_DEVICES) - FW_FIRST_GB_END);
++    }
++
++#ifdef _ARM64_
++
++    if (End > FW_4GB) {
++        FwpAddDescriptor(MemoryFree, FW_4GB, End - FW_4GB);
++    }
+=2 371 3
+=1 343 3
+=1 38 11
 =1 57 3
 +    ULONG Image = (ULONG)FwStart & ~3;
 +    ULONG FirmwareBase = Image >> PAGE_SHIFT;
@@ -307,6 +346,10 @@
 +#endif
 +    if (MemoryPages > FirmwareEnd) {
 +        FwpAddDescriptor(MemoryFree, FirmwareEnd, MemoryPages - FirmwareEnd);
++    }
++
++    if (FwBcm2711) {
++        FwpAddBcm2711Memory();
 +    }
 +
 +    SYSTEM_BLOCK->FirmwareVector[MemoryRoutine] = (PVOID)FwGetMemoryDescriptor;

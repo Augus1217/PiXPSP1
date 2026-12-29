@@ -108,7 +108,32 @@
 =1 1423 72
 +    MiTracePi5Boot("nonpaged pool ready", (ULONG)MxFreeDescriptor->BasePage,
 +                   (ULONG)MxFreeDescriptor->PageCount);
-=1 1495 265
+=1 1495 261
++    // (the port) The loader works in an arena of up to 256 MB, all of it
++    // mapped at MM_KSEG0_BASE plus the physical address (efi\arm64\memory.c),
++    // and uses a few megabytes. The loop below takes every page with a valid
++    // mapping for one in use: what is free of the arena never reached the
++    // free lists. Those mappings go first. (The page frame is compared since
++    // the PFN database and nonpaged pool are in the same range of addresses.)
++    //
++
++    for (NextMd = LoaderBlock->MemoryDescriptorListHead.Flink;
++         NextMd != &LoaderBlock->MemoryDescriptorListHead;
++         NextMd = MemoryDescriptor->ListEntry.Flink) {
+=1 1944 5
++        if (MemoryDescriptor->MemoryType != LoaderFree) {
+=1 264 3
++        for (i = 0; i < MemoryDescriptor->PageCount; i += 1) {
++
++            PageFrameIndex = MemoryDescriptor->BasePage + i;
++            va = (PVOID)(MM_KSEG0_BASE + (PageFrameIndex << PAGE_SHIFT));
++
++            if (MmIsAddressValid (va)) {
++                PointerPte = MiGetPteAddress (va);
++                if (MI_GET_PAGE_FRAME_FROM_PTE (PointerPte) == PageFrameIndex) {
++                    PointerPte->u.Long = 0;
+=1 1879 5
+=1 1755 5
 +    MiTracePi5Boot("scan mappings", (ULONG)MmLowestPhysicalPage,
 +                   (ULONG)MmNumberOfPhysicalPages);
 =1 1760 20

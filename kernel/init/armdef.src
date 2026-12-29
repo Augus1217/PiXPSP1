@@ -35,6 +35,7 @@
     KeRaiseIrqlToSynchLevel
     KeGetCurrentIrql
     KeFlushCurrentTb
+    KeArmFlushDcachePage
     KeFlushIoBuffers
     KeIpiInterrupt
     KiIpiGenericCall

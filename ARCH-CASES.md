@@ -666,3 +666,14 @@ found on card 27:
   integer `FC_INT3264` or `FC_UINT3264`, codes XP's 32-bit engine does not know (on 32 bits it is `FC_LONG`, `FC_ULONG`).
   Either stops every Automation call from one thread or process to another. Seen from outside: no toolbar in Help Center, no
   theme set at a user's first logon. Any other module with proxies from widl needs the same header.
+- Memory above 1 GB on the 32-bit port (Pi 4, 400), 2026-12-29: KSEG0 is one gigabyte, and the TB refill (`kernel\ke\arm\tbarm.c`)
+  and the HAL's cache maintenance reached every page through it. They now go through page windows at 0xFE000000, eight a
+  processor, for pages above it. Any other code of the port that adds KSEG0_BASE to a page number must check the page
+  against 1 GB first. ARM64 has no such case. The 32-bit loader
+  stays below 1 GB (`BlUsableLimit`).
+- The loader's arena on ARM64, 2026-12-29: `boot\efi\arm64\memory.c` maps up to 256 MB at KSEG0 for itself, and
+  `MiInitMachineDependent` counts every mapped page as in use: 243 MB never reached the free lists, on any ARM64 machine,
+  until the mappings of what is free of it were cleared first (`mm\arm64\initarm64.c`). 32-bit ARM has a direct map no
+  page table describes, so nothing was lost there.
+- The EMMC2 of a BCM2711 (both ports): its DMA reaches 1 GB on the B0 stepping (Pi 4B up to revision 1.2) and all memory
+  below 0xFC000000 on the C0 (later 4B, 400, CM4). Buffers beyond go through a bounce buffer (`bcmemmc.c`).

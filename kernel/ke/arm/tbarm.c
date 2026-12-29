@@ -141,6 +141,25 @@ Environment:
 #define BCM2711_PCI_MEMORY_HIGH         6
 #define PERIPHERAL_WINDOW_MEGABYTES     16
 #define PCI_MEMORY_VIRTUAL              0xFD000000
+#define DIRECT_MAP_PAGES                ((KSEG2_BASE - KSEG0_BASE) >> PAGE_SHIFT)
+
+//
+// The windows through which this module, and the HAL's cache maintenance,
+// reach pages the direct map does not: those above 1 GB, on a BCM2711 with
+// more memory than that. The memory manager takes page directories and page
+// table pages from anywhere. A megabyte of system space of its own (between
+// the PCI memory window and the peripherals, where the memory manager has
+// nothing), in a second-level table that is part of the fixed TB: never in
+// KiSystemTable, so no flush clears it and no access to it misses. Each
+// processor has PAGE_WINDOWS pages of it and uses only those, with
+// interrupts disabled.
+//
+
+#define PAGE_WINDOW_VIRTUAL             0xFE000000
+#define PAGE_WINDOWS                    8
+#define PAGE_WINDOW_DIRECTORY           0
+#define PAGE_WINDOW_CACHE               1
+#define PAGE_WINDOW_TABLE(Page)         (4 + ((Page) & 3))
 #define SUPERSECTION_MEGABYTES          16
 #define CORTEX_A72                      0xD08
 
@@ -180,6 +199,16 @@ ULONGLONG KiMasterSequence = 1;
 
 static ULONG KiVideoCoreFirstPage;
 static ULONG KiVideoCoreEndPage;
+
+//
+// The memory above the first gigabyte (from page DIRECT_MAP_PAGES up to
+// KiHighMemoryEndPage, 0 if there is none), whose uncached mappings are
+// normal memory as well. KiPageWindow is the second-level table of the page
+// windows.
+//
+
+static ULONG KiHighMemoryEndPage;
+static PULONG KiPageWindow;
 
 //
 // The translation table base a secondary processor loads first, with its caches
@@ -334,6 +363,83 @@ KiInvalidateEntireTb (
 
     __dsb(_ARM_BARRIER_SY);
     __isb(_ARM_BARRIER_SY);
+}
+
+static PVOID
+KiMapPage (
+    ULONG PageFrame,
+    ULONG Window
+    )
+
+/*++
+
+Routine Description:
+
+    This function returns an address for a page of memory: that of the direct
+    map or, for a page above it, a page window of this processor, which is
+    changed if it has another page. Interrupts are disabled, and are until
+    the caller is done with the address.
+
+    The window is cached as the direct map is. Only this processor uses the
+    address, so only its own TB is invalidated.
+
+--*/
+
+{
+    ULONG Descriptor;
+    ULONG Index;
+    ULONG VirtualAddress;
+
+    if (PageFrame < DIRECT_MAP_PAGES) {
+        return (PVOID)(KSEG0_BASE + (PageFrame << PAGE_SHIFT));
+    }
+
+    Index = PCR->Number * PAGE_WINDOWS + Window;
+    VirtualAddress = PAGE_WINDOW_VIRTUAL + (Index << PAGE_SHIFT);
+    Descriptor = (PageFrame << PAGE_SHIFT) | L2_SMALL | L2_XN | L2_TEX_NORMAL | L2_C | L2_B |
+                 L2_SHAREABLE | L2_AP0;
+    if (KiPageWindow[Index] != Descriptor) {
+        KiPageWindow[Index] = 0;
+        __dsb(_ARM_BARRIER_SY);
+        _MoveToCoprocessor(VirtualAddress, 15, 0, 8, 7, 3);
+        __dsb(_ARM_BARRIER_SY);
+        KiPageWindow[Index] = Descriptor;
+        __dsb(_ARM_BARRIER_SY);
+        __isb(_ARM_BARRIER_SY);
+    }
+
+    return (PVOID)VirtualAddress;
+}
+
+VOID
+KeArmFlushDcachePage (
+    IN ULONG PageFrame,
+    IN ULONG Offset,
+    IN ULONG Length
+    )
+
+/*++
+
+Routine Description:
+
+    This function writes back and invalidates the data cache for a part of a
+    page of memory that need not be in the direct map (HalFlushIoBuffers).
+
+Arguments:
+
+    PageFrame - Supplies the page frame number.
+
+    Offset - Supplies the offset in the page.
+
+    Length - Supplies the length, up to the end of the page.
+
+--*/
+
+{
+    BOOLEAN Enable = KiDisableInterrupts();
+
+    HalSweepDcacheRange((PUCHAR)KiMapPage(PageFrame, PAGE_WINDOW_CACHE) + Offset, Length);
+    KiRestoreInterrupts(Enable);
 }
 
 //
@@ -510,7 +616,8 @@ Routine Description:
 --*/
 
 {
-    PHARDWARE_PTE PageDirectory = (PHARDWARE_PTE)(KSEG0_BASE + PCR->CurrentPdr);
+    PHARDWARE_PTE PageDirectory = (PHARDWARE_PTE)KiMapPage(PCR->CurrentPdr >> PAGE_SHIFT,
+                                                          PAGE_WINDOW_DIRECTORY);
     ULONG PdeIndex = Megabyte >> (PDI_SHIFT - 20);
     ULONG Part = Megabyte & (SESSION_PDE_MEGABYTES - 1);
     HARDWARE_PTE Pde = PageDirectory[PdeIndex];
@@ -642,7 +749,8 @@ Routine Description:
 
     Descriptor = (Pte.PageFrameNumber << PAGE_SHIFT) | L2_SMALL;
     if (Pte.CachePolicy == UNCACHED_POLICY) {
-        if (Pte.PageFrameNumber < KiVideoCoreEndPage) {
+        if ((Pte.PageFrameNumber < KiVideoCoreEndPage) ||
+            ((Pte.PageFrameNumber >= DIRECT_MAP_PAGES) && (Pte.PageFrameNumber < KiHighMemoryEndPage))) {
             Descriptor |= L2_TEX_NORMAL | L2_SHAREABLE | L2_XN;
 
         } else {
@@ -766,7 +874,8 @@ Routine Description:
     a page whose hardware descriptor is read only, is satisfied here when the
     memory manager's PTE for the address is valid (and dirty, for a write); the
     faulting instruction is then restarted. Every other fault is left to the
-    memory management fault handler. Only the direct map is referenced.
+    memory management fault handler. Only the direct map and the page windows
+    are referenced.
 
     A miss taken while the current thread holds the TB lock (on the stack of
     the thread being switched to, or a stack page a flush just purged) is
@@ -847,10 +956,10 @@ Return Value:
     // purged by that flush.
     //
 
-    PageDirectory = (PHARDWARE_PTE)(KSEG0_BASE + PCR->CurrentPdr);
+    PageDirectory = (PHARDWARE_PTE)KiMapPage(PCR->CurrentPdr >> PAGE_SHIFT, PAGE_WINDOW_DIRECTORY);
     Pde = PageDirectory[PDE_INDEX(VirtualAddress)];
     if (Pde.Valid != 0) {
-        PageTable = (PHARDWARE_PTE)(KSEG0_BASE + (Pde.PageFrameNumber << PAGE_SHIFT));
+        PageTable = (PHARDWARE_PTE)KiMapPage(Pde.PageFrameNumber, PAGE_WINDOW_TABLE(Pde.PageFrameNumber));
         Pte = PageTable[PTE_INDEX(VirtualAddress)];
         if ((Pte.Valid != 0) && ((Write == FALSE) || (Pte.Dirty != 0))) {
             KiInstallTbEntry(VirtualAddress, Pte);
@@ -1490,7 +1599,9 @@ Routine Description:
 
     The tables are taken from the top of the largest free memory descriptor,
     as MiInitMachineDependent takes the PFN database: those pages leave the
-    descriptor list, so the memory manager never allocates them.
+    descriptor list, so the memory manager never allocates them. Memory above
+    the first gigabyte is in descriptors of its own (arcfw\arm\jxmemory.c):
+    the direct map ends below it.
 
 --*/
 
@@ -1520,6 +1631,14 @@ Routine Description:
          NextMd = NextMd->Flink) {
 
         Descriptor = CONTAINING_RECORD(NextMd, MEMORY_ALLOCATION_DESCRIPTOR, ListEntry);
+        if (Descriptor->BasePage >= DIRECT_MAP_PAGES) {
+            if (Descriptor->BasePage + Descriptor->PageCount > KiHighMemoryEndPage) {
+                KiHighMemoryEndPage = Descriptor->BasePage + Descriptor->PageCount;
+            }
+
+            continue;
+        }
+
         if (Descriptor->BasePage + Descriptor->PageCount > TopPage) {
             TopPage = Descriptor->BasePage + Descriptor->PageCount;
         }
@@ -1611,6 +1730,9 @@ Routine Description:
     Table[L2_INDEX(KI_USER_SHARED_DATA)] = (KiSharedDataPage << PAGE_SHIFT) | L2_SMALL | L2_XN |
         L2_TEX_NORMAL | L2_C | L2_B | L2_SHAREABLE | L2_AP0;
     KiKernelTable[KI_USER_SHARED_DATA >> 20] = KiPhysical(Table) | L1_COARSE;
+
+    KiPageWindow = KiAllocateL2Table();
+    KiKernelTable[PAGE_WINDOW_VIRTUAL >> 20] = KiPhysical(KiPageWindow) | L1_COARSE;
 
     for (Index = 0; Index < TB_PROCESS_IDS; Index += 1) {
         for (Megabyte = 0; Megabyte < L1_ENTRIES; Megabyte += 1) {

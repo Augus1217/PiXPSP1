@@ -371,13 +371,6 @@
 =1 2700 39
 +            if (pTerm->SasType == WLX_SAS_TYPE_SCRNSVR_TIMEOUT && !pTerm->fDisconnected)
 =1 2740 103
-+            //
-+            // The theme of the user (the XP winlogon tells msgina, which tells
-+            // the theme service).
-+            //
-+
-+            ShellNotifyThemeUserChange( pTerm, SHELL_ULT_LOGON, pTerm->pWinStaWinlogon->hToken );
-+
 +            if (g_IsTerminalServer && !pTerm->fSingleSession) {
 +                TsHangUp(pTerm, FALSE);
 +            }

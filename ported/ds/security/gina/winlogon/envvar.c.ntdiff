@@ -1,4 +1,16 @@
 #ntdiff w2k/private/windows/gina/winlogon/envvar.c
 #sha256 5cc77f1677b2540e36f0117efd90aeb52f4d5847c0c6cd7d7ed1ab6713fbd870
 #crlf
-=1 1 505
+=1 1 17
++VOID
++ShellNotifyThemeUserChange(PTERMINAL pTerm, UINT eUserLogType, HANDLE hToken);
+=1 17 53
++
++    //
++    // The theme service told of the user, here as in the XP winlogon: msgina
++    // loads the theme of whom this thread impersonates, and as the system it
++    // would be the one of the default user, whatever the user has chosen
++    //
++
++    ShellNotifyThemeUserChange(pTerm, bUserLoggedOn ? SHELL_ULT_LOGON : SHELL_ULT_LOGOFF, pWS->hToken);
+=1 70 436

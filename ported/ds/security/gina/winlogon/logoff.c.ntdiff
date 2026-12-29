@@ -1,14 +1,7 @@
 #ntdiff w2k/private/windows/gina/winlogon/logoff.c
 #sha256 850c746a6e7c2bbd79a0e1bc8b8c75c15ef396f95be64a36a73fa675d1df722f
 #crlf
-=1 1 14
-+//
-+// (wlx.c: the theme service told of the user, through the XP msgina)
-+//
-+
-+VOID
-+ShellNotifyThemeUserChange(PTERMINAL pTerm, UINT eUserLogType, HANDLE hToken);
-=1 14 66
+=1 1 79
 +VOID NotifyLogoffToTermSrv(VOID);
 =1 79 800
 +        //
@@ -33,9 +26,7 @@
 +    if (IsShutdown(LoggedOnResult) && pTerm->Gina.pShellSignalShutdown != NULL) {
 +        pTerm->Gina.pShellSignalShutdown();
 +    }
-=1 1113 5
-+    ShellNotifyThemeUserChange( pTerm, SHELL_ULT_LOGOFF, NULL );
-=1 1118 2
+=1 1113 7
 +    TsLimitVisuals(pTerm, VisualsLogoff);
 =1 1120 122
 +    if (g_fHelpAssistantSession) {

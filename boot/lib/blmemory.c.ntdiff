@@ -4,4 +4,13 @@
 =1 1 29
 +#if defined(_ARM64_)
 +#include "bldrarm64.h"
-=1 29 1738
+=1 29 65
++#elif defined(_ARM_)
++
++//
++// ARM: what the firmware maps, the first gigabyte. All the loader has and
++// gives the kernel is addressed through KSEG0, which is as large.
++//
+=1 96 1
++ULONG BlUsableLimit = 0x40000000 >> PAGE_SHIFT;
+=1 93 1674

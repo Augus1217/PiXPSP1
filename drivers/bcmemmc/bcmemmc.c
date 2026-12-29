@@ -379,7 +379,8 @@ typedef struct _DMA_CONTROL_BLOCK {
 #define ADMA_END            0x00000002
 #define ADMA_TRAN           0x00000020
 #define ADMA_MAX_LENGTH     0x8000
-#define ADMA_MEMORY_LIMIT   0x40000000
+#define ADMA_MEMORY_LIMIT   0x40000000              // a BCM2711 of the B0 stepping
+#define ADMA_MEMORY_LIMIT_C0 0xFC000000             // the C0 stepping: all the memory below its peripherals
 #define CACHE_LINE          64
 #define BLOCK_TIMEOUT_US    100000
 
@@ -440,7 +441,10 @@ typedef struct _HW_DEVICE_EXTENSION {
     BOOLEAN HighSpeed;
     BOOLEAN Adma;
     BOOLEAN AdmaActive;
+    BOOLEAN AdmaBounced;                // the transfer on the controller is that of AdmaBounce
     ULONG AdmaBusBase;
+    ULONG AdmaLimit;
+    PUCHAR AdmaBounce;                  // memory the controller reaches, for buffers it does not
     ULONG UncachedPhysical;
     PULONG AdmaTable;
     PULONG Scratch;
@@ -494,6 +498,7 @@ static BOOLEAN BcmEmmcNoUhs = FALSE;
 //
 
 __declspec(dllimport) PHYSICAL_ADDRESS MmGetPhysicalAddress(IN PVOID BaseAddress);
+__declspec(dllimport) PVOID MmAllocateContiguousMemory(IN ULONG_PTR NumberOfBytes, IN PHYSICAL_ADDRESS HighestAcceptableAddress);
 #if defined(_ARM64_)
 __declspec(dllimport) VOID HalFlushDcacheRange(IN PVOID BaseAddress, IN ULONG Length);
 #else
@@ -1296,7 +1301,8 @@ EmmcBackTo33(
 // The bus address the EMMC2 has for physical memory: on a BCM2711 of the
 // B0 stepping the VideoCore's view, 0xC0000000 above it (Linux: dma-ranges
 // of emmc2bus); on the C0 stepping the physical address itself (the firmware
-// changes those dma-ranges). The stepping by the board revision: a Pi 4B of
+// changes those dma-ranges). The first reaches the first gigabyte only, the
+// second all memory below 0xFC000000. The stepping by the board revision: a Pi 4B of
 // revisions 1.1 and 1.2 is a B0, of 1.4 and later, a Pi 400 and a Compute
 // Module 4 C0. Any other board, or no answer, and no DMA.
 //
@@ -1318,11 +1324,13 @@ EmmcAdmaBusBase(
 
     if (Type == 0x11 && Step <= 2) {
         *Base = 0xC0000000;
+        DeviceExtension->AdmaLimit = ADMA_MEMORY_LIMIT;
         return TRUE;
     }
 
     if ((Type == 0x11 && Step >= 4) || Type == 0x13 || Type == 0x14) {
         *Base = 0;
+        DeviceExtension->AdmaLimit = ADMA_MEMORY_LIMIT_C0;
         return TRUE;
     }
 
@@ -1357,7 +1365,7 @@ EmmcBuildAdma(
             Length = Bytes;
         }
 
-        if (Address == 0 || Address + Length > ADMA_MEMORY_LIMIT) {
+        if (Address == 0 || Address + Length > DeviceExtension->AdmaLimit) {
             return FALSE;
         }
 
@@ -1393,6 +1401,40 @@ EmmcBuildAdma(
 }
 
 //
+// Describe the buffer of a request, or, if it is in memory the EMMC2 cannot
+// reach, the bounce buffer, which a write is copied to here and a read is
+// copied from when it is done (BcmEmmcInterrupt). What is described is
+// written back from the caches.
+//
+
+static BOOLEAN
+EmmcPrepareAdma(
+    IN PHW_DEVICE_EXTENSION DeviceExtension,
+    IN PUCHAR Buffer,
+    IN ULONG Bytes,
+    IN BOOLEAN Read
+    )
+{
+    DeviceExtension->AdmaBounced = FALSE;
+    if (!EmmcBuildAdma(DeviceExtension, Buffer, Bytes)) {
+        if (DeviceExtension->AdmaBounce == NULL || Bytes > FAST_TRANSFER ||
+            !EmmcBuildAdma(DeviceExtension, DeviceExtension->AdmaBounce, Bytes)) {
+            return FALSE;
+        }
+
+        DeviceExtension->AdmaBounced = TRUE;
+        if (!Read) {
+            ScsiPortMoveMemory(DeviceExtension->AdmaBounce, Buffer, Bytes);
+        }
+
+        Buffer = DeviceExtension->AdmaBounce;
+    }
+
+    HalFlushDcacheRange(Buffer, Bytes);
+    return TRUE;
+}
+
+//
 // Whether the EMMC2's DMA reaches memory as the bus address says: sector 0
 // read by programmed I/O, then by ADMA2 into the uncached extension, the two
 // compared. Only then are transfers moved by DMA (AdmaState says why not:
@@ -1416,7 +1458,7 @@ EmmcCheckAdma(
     }
 
     if (!EmmcAdmaBusBase(DeviceExtension, &DeviceExtension->AdmaBusBase) ||
-        Physical + SECTOR_SIZE > ADMA_MEMORY_LIMIT) {
+        Physical + SECTOR_SIZE > DeviceExtension->AdmaLimit) {
         DeviceExtension->AdmaState = 2;
         return;
     }
@@ -1456,6 +1498,22 @@ EmmcCheckAdma(
     }
 
     DeviceExtension->Adma = TRUE;
+
+    //
+    // The bounce buffer, where the board has memory the controller does not
+    // reach: above 1 GB on the B0 stepping, above 4 GB on the C0 (not in the
+    // crash dump driver's copy, which can allocate nothing). Without it those
+    // buffers move by programmed I/O.
+    //
+
+    if (BcmEmmcSystemCopy && DeviceExtension->AdmaBounce == NULL &&
+        (0x10000000ui64 << ((DeviceExtension->BoardRevision >> 20) & 7)) >
+        (DeviceExtension->AdmaLimit == ADMA_MEMORY_LIMIT_C0 ? 0x100000000ui64 : DeviceExtension->AdmaLimit)) {
+        PHYSICAL_ADDRESS Limit;
+
+        Limit.QuadPart = ADMA_MEMORY_LIMIT - 1;
+        DeviceExtension->AdmaBounce = MmAllocateContiguousMemory(FAST_TRANSFER, Limit);
+    }
 }
 
 #endif
@@ -2463,8 +2521,7 @@ HostReadWrite(
         }
 
         if (((ULONG_PTR)Srb->DataBuffer & (CACHE_LINE - 1)) == 0 &&
-            EmmcBuildAdma(DeviceExtension, Srb->DataBuffer, Count * SECTOR_SIZE)) {
-            HalFlushDcacheRange(Srb->DataBuffer, Count * SECTOR_SIZE);
+            EmmcPrepareAdma(DeviceExtension, Srb->DataBuffer, Count * SECTOR_SIZE, Read)) {
             EmmcWrite(DeviceExtension, ADMA_ADDRESS,
                       DeviceExtension->AdmaBusBase + DeviceExtension->UncachedPhysical + UNCACHED_ADMA);
             EmmcWrite(DeviceExtension, ADMA_ADDRESS_HIGH, 0);
@@ -2824,7 +2881,10 @@ EmmcInterrupt(
     if ((Status & INT_DATA_DONE) != 0) {
 #if defined(BCMEMMC_FAST)
         if (DeviceExtension->AdmaActive) {
-            if (DeviceExtension->Read) {
+            if (DeviceExtension->Read && DeviceExtension->AdmaBounced) {
+                HalFlushDcacheRange(DeviceExtension->AdmaBounce, DeviceExtension->AdmaBytes);
+                ScsiPortMoveMemory(DeviceExtension->AdmaBuffer, DeviceExtension->AdmaBounce, DeviceExtension->AdmaBytes);
+            } else if (DeviceExtension->Read) {
                 HalFlushDcacheRange(DeviceExtension->AdmaBuffer, DeviceExtension->AdmaBytes);
             }
 

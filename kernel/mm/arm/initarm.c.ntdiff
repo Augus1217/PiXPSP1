@@ -20,7 +20,16 @@
 +    PointerPte->u.Hard.Valid = 1;
 +    PointerPte->u.Hard.Global = 1;
 +    PointerPte->u.Hard.Write = 0;
-=1 124 422
+=1 124 78
++            } else if ((MemoryDescriptor->PageCount > MostFreePage) &&
+=1 197 2 7
++                    //
++                    // ARM: this block takes over from the other, and what is
++                    // made of either is written through KSEG0 below. Memory
++                    // above 1 GB, which is in blocks of its own, goes to the
++                    // free list only.
++                    //
+=1 203 343
 +    EndPde = MiGetPdeAddress (MiSessionSpaceEnd);
 =1 547 44
 +    // ARM: the shared user data page (KI_USER_SHARED_DATA), which the TB code
