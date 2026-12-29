@@ -1,7 +1,10 @@
 #ntdiff nt/net/config/shell/netsetup/edc.cpp
 #sha256 4c878cfde749f7abf3d6e82d55136b5435df69b3fafc5cca7125a49f7848e364
 #crlf
-=1 1 108
+=1 1 35
++// On IA64, all homenet technologies are unavailable (PiXP: on ARM64 they are there).
++#if !defined(_WIN64) || defined(_ARM64_)
+=1 38 71
 +#if !defined(_ARM_) && !defined(_ARM64_)
 +    // PiXP: no Wireless Zero Configuration (nor NDISUIO, its user-mode I/O protocol) on ARM: the Pi's
 +    // wireless is set up by its firmware (config.txt) and shown to XP as an Ethernet adapter

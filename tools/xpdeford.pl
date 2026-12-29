@@ -1,11 +1,11 @@
 #!/usr/bin/perl
-# xpdeford.pl ORDFILE DEFFILE: give the exports a .def names without a number the ordinals of ORDFILE ("ORDINAL
+# xpdeford.pl ORDFILE DEFFILE [OBJECT OR LIBRARY...]: give the exports a .def names without a number the ordinals of ORDFILE ("ORDINAL
 # TAB NAME", sdk/defs/sp1, made by scripts/sp3/ordpin.py from the DLL of the XP SP1 CD), and those that are not in
 # it the numbers after the last. So a function added to ntdll or kernel32 moves none of the others.
 # Says which names of ORDFILE the .def lacks.
 # A C++ name has @ in it, and is written another way for each processor (QAE, QAA, QEAA; PBD, PEBD): the same function.
 use strict; use warnings;
-my ($of, $df) = @ARGV; my (%o, %seen); my $max = 0;
+my ($of, $df, @objs) = @ARGV; my (%o, %seen); my $max = 0;
 open(my $f, '<', $of) or die "xpdeford: $of: $!\n";
 while (<$f>) { s/[\r\n]//g; my ($n, $s) = split /\t/; next unless defined $s; $o{$s} = $n; $max = $n if $n > $max; } close $f;
 my $NAME = qr/\?[^\s=]+|[^\s=@]+/;
@@ -31,6 +31,14 @@ for (@l) {
 }
 my %num; $num{$_->[0]} = ++$max for sort { $a->[0] cmp $b->[0] } @new;
 @out = map { defined $_ ? $_ : do { my $x = shift @new; "$x->[1] \@$num{$x->[0]}$x->[2]" } } @out;
+# (a C++ function the source itself exports, __declspec(dllexport) and not the .def, CLexer of adsldpc: found in the
+# objects and libraries named after the .def, and given its number there too)
+my @c = grep { /^\?/ && !$seen{$_} } sort keys %o;
+if (@c && @objs) {
+    my %e;
+    for my $l (@objs) { open(my $h, '<:raw', $l) or next; local $/; my $d = <$h>; $e{plain($1)} = $1 while $d =~ /[-\/]export:"?(\?[^\s,"]+)/gi; }
+    for my $n (@c) { my $x = $e{plain($n)} or next; push @out, "        $x \@$o{$n}"; $seen{$n} = 1; }
+}
 open($f, '>', $df) or die "xpdeford: $df: $!\n"; print $f "$_\n" for @out; close $f;
 my @no = grep { !$seen{$_} } sort keys %o;
 print "   ordinals of SP1 for $df" . (@no ? "; the .def lacks: @no" : '') . "\n" if @no;

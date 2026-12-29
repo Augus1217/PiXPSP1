@@ -1,0 +1,6 @@
+#ntdiff nt/net/rras/ip/nathlp/natsvc/natconn.cpp
+#sha256 2c2ddd5f56637d6543086552a1d52276e3eb62e38f2af5898ad4d64be932454f
+#crlf
+=1 1 3204
++        // (PiXP has no RasMan service: no dial-up connection comes or goes, see ServiceMain)
+=1 3206 234

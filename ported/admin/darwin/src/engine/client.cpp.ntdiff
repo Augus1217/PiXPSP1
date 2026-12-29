@@ -1,0 +1,41 @@
+#ntdiff nt/admin/darwin/src/engine/client.cpp
+#sha256 9ffe85c2f92fe34c29035d454b37d80085d3192b90dff8d2f4147e52792a6eca
+#crlf
+=1 1 61
++	unsigned int    __stdcall SourceListChange(const ICHAR* szCode, const ICHAR* szSid, DWORD dwContext, DWORD dwOptions, int iOperation, DWORD dwDiskOrIndex, const ICHAR* szText, const ICHAR* szPrompt);
++	unsigned int    __stdcall SourceListSetInfo(const ICHAR* szCode, const ICHAR* szSid, DWORD dwContext, DWORD dwOptions, const ICHAR* szProperty, const ICHAR* szValue);
+=1 62 263
++unsigned int CMsiServerProxy::SourceListChange(const ICHAR* szCode, const ICHAR* szSid, DWORD dwContext, DWORD dwOptions, int iOperation, DWORD dwDiskOrIndex, const ICHAR* szText, const ICHAR* szPrompt)
++{
++	unsigned int retval;
++	HRESULT hres = IMsiServer_SourceListChangeRemote_Proxy(&m_riServer, szCode, szSid, dwContext, dwOptions, iOperation, dwDiskOrIndex, szText, szPrompt, &retval);
++	return FAILED(hres) ? ERROR_INSTALL_SERVICE_FAILURE : retval;
++}
++
++unsigned int CMsiServerProxy::SourceListSetInfo(const ICHAR* szCode, const ICHAR* szSid, DWORD dwContext, DWORD dwOptions, const ICHAR* szProperty, const ICHAR* szValue)
++{
++	unsigned int retval;
++	HRESULT hres = IMsiServer_SourceListSetInfoRemote_Proxy(&m_riServer, szCode, szSid, dwContext, dwOptions, szProperty, szValue, &retval);
++	return FAILED(hres) ? ERROR_INSTALL_SERVICE_FAILURE : retval;
+=1 323 206
++unsigned int STDMETHODCALLTYPE IMsiServer_SourceListChange_Proxy(IMsiServer* piServer, const ICHAR* szCode, const ICHAR* szSid, DWORD dwContext, DWORD dwOptions, int iOperation, DWORD dwDiskOrIndex, const ICHAR* szText, const ICHAR* szPrompt)
++{
++	unsigned int retVal;
++	HRESULT hres = IMsiServer_SourceListChangeRemote_Proxy(piServer, szCode, szSid, dwContext, dwOptions, iOperation, dwDiskOrIndex, szText, szPrompt, &retVal);
++	return FAILED(hres) ? ERROR_INSTALL_SERVICE_FAILURE : retVal;
++}
++
++unsigned int STDMETHODCALLTYPE IMsiServer_SourceListSetInfo_Proxy(IMsiServer* piServer, const ICHAR* szCode, const ICHAR* szSid, DWORD dwContext, DWORD dwOptions, const ICHAR* szProperty, const ICHAR* szValue)
++{
++	unsigned int retVal;
++	HRESULT hres = IMsiServer_SourceListSetInfoRemote_Proxy(piServer, szCode, szSid, dwContext, dwOptions, szProperty, szValue, &retVal);
++	return FAILED(hres) ? ERROR_INSTALL_SERVICE_FAILURE : retVal;
+=1 527 173
++HRESULT STDMETHODCALLTYPE IMsiServer_SourceListChange_Stub(IMsiServer* piServer, const ICHAR* szCode, const ICHAR* szSid, DWORD dwContext, DWORD dwOptions, int iOperation, DWORD dwDiskOrIndex, const ICHAR* szText, const ICHAR* szPrompt, unsigned int * pretVal)
+=1 569 2
++	*pretVal = piServer->SourceListChange(szCode, szSid, dwContext, dwOptions, iOperation, dwDiskOrIndex, szText, szPrompt);
+=1 572 3
++HRESULT STDMETHODCALLTYPE IMsiServer_SourceListSetInfo_Stub(IMsiServer* piServer, const ICHAR* szCode, const ICHAR* szSid, DWORD dwContext, DWORD dwOptions, const ICHAR* szProperty, const ICHAR* szValue, unsigned int * pretVal)
+=1 569 2
++	*pretVal = piServer->SourceListSetInfo(szCode, szSid, dwContext, dwOptions, szProperty, szValue);
+=1 697 191

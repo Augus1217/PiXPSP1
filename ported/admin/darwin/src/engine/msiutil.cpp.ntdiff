@@ -1,0 +1,52 @@
+#ntdiff nt/admin/darwin/src/engine/msiutil.cpp
+#sha256 6344f02d33b4652b730f6f51c4776d5ad20f301693b26544b7cfddbed31f8c0c
+#crlf
+=1 1 226
++	m_pfnHandlerRecord = 0;
+=1 227 21
++		if (pfnHandler == (INSTALLUI_HANDLERW)pContext->m_pfnHandlerRecord || pfnHandler == pContext->m_pfnHandlerW || pfnHandler == (INSTALLUI_HANDLERW)pContext->m_pfnHandlerA)
+=1 249 3
++		if (pfnHandler == (INSTALLUI_HANDLERW)pContext->m_pfnHandlerRecord || pfnHandler == pContext->m_pfnHandlerW || pfnHandler == (INSTALLUI_HANDLERW)pContext->m_pfnHandlerA)
+=1 253 4
++INSTALLUI_HANDLERW CMsiAPIMessage::SetExternalHandler(INSTALLUI_HANDLERW pfnHandlerW, INSTALLUI_HANDLERA pfnHandlerA, DWORD dwMessageFilter, LPVOID pvContext, INSTALLUI_HANDLER_RECORD3 pfnHandlerRecord, bool fRecord)
+=1 258 3
++	if (m_pfnHandlerRecord)
++		pfnOldHandler = (INSTALLUI_HANDLERW)m_pfnHandlerRecord;
++	if (pfnHandlerRecord)
++		pfnNewHandler = (INSTALLUI_HANDLERW)pfnHandlerRecord;
++	// a caller learns of the handler before only if it is of a kind he can call
++	INSTALLUI_HANDLERW pfnReturn = (m_pfnHandlerRecord != 0) == fRecord ? pfnOldHandler : 0;
+=1 261 7
++			return pfnReturn;
+=1 269 4
++			pfnHandlerRecord = pSaveContext->m_pfnHandlerRecord;
+=1 273 7
++			pfnHandlerRecord = 0;
+=1 280 15
++					return pfnReturn;
+=1 296 13
++	m_pfnHandlerRecord = pfnHandlerRecord;
+=1 309 2
++	return pfnReturn;
+=1 312 68
++	Assert(m_pfnHandlerA || m_pfnHandlerW || m_pfnHandlerRecord);
++	if (m_pfnHandlerRecord)
++	{
++		imsRet = (imsEnum) (*m_pfnHandlerRecord)(m_pvContext, (int)imt, 0);
++	}
++	else if (m_pfnHandlerA)
+=1 382 13
++	if (m_pfnHandlerRecord)
++	{
++		riRecord.AddRef();      // the handle owns one
++		MSIHANDLE hRecord = ENG::CreateMsiHandle(&riRecord, iidMsiRecord);
++		imsEnum imsRet = (imsEnum) (*m_pfnHandlerRecord)(m_pvContext, (int)imt, hRecord);
++		MsiCloseHandle(hRecord);
++		return imsRet;
++	}
+=1 395 4718
++	if (m_fKeepLayout)
++		return true;
+=1 5113 62
++	m_fKeepLayout = false;
+=1 5175 462

@@ -1,0 +1,9 @@
+#ntdiff nt/net/config/common/ncbase/ncperms.cpp
+#sha256 05a5ed185febd33c3dbb4fcae937f4c82e469067dbef84d87a1d2cad0a8edeb9
+#crlf
+=1 1 828
++// On IA64, all homenet technologies are unavailable (PiXP: on ARM64 they are there).
++#if !defined(_WIN64) || defined(_ARM64_)
+=1 831 361
++#if !defined(_WIN64) || defined(_ARM64_)
+=1 1193 195

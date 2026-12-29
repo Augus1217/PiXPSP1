@@ -1,0 +1,78 @@
+#ntdiff nt/net/config/shell/netsetup/icsupgrd.cpp
+#sha256 ca316437492a581195d6cc2992cc911b46d75925988c5d0f5cb3823858245e63
+#crlf
+=1 1 1543
++            // PiXP: * stands for every LAN connection there is. An image for many machines
++            // does not know the names of the adapters
++            for (TStringList::iterator iterName = slICF.begin(); iterName != slICF.end(); ++iterName)
++            {
++                if (**iterName == L"*")
++                {
++                    pSettings->fFirewallEveryLan = TRUE;
+=1 1819 1 16
+=1 2393 4
+=1 1544 307
++    pSettings->fFirewallEveryLan = FALSE;
+=1 1851 583
++    if (m_pIcsUpgradeSettings->fFirewallEveryLan)
++    {
++        hr = AddEveryLanToFirewallList();
++        if (FAILED(hr))
++        {
++            TraceTag(ttidError, "%s: AddEveryLanToFirewallList failed: 0x%lx", 
+=1 2318 3 -4
+=1 2449 1 -4
+=1 150 3
+=1 2434 54
++    Put every LAN connection on the list of those that get the firewall
++    (PiXP). Members of a bridge and the private side of ICS cannot have it.
++
++Arguments:
+=1 2155 3
+=1 2062 3
++HRESULT CIcsUpgrade::AddEveryLanToFirewallList()
++{
++    DefineFunctionName("CIcsUpgrade::AddEveryLanToFirewallList");
+=1 127 2
++    // not the cached m_spEnum: a bridge may have been made since
++    CComPtr<INetConnectionManager> spConnMan;
++    CComPtr<IEnumNetConnection>    spEnum;
++    list<GUID>& rlistFirewall = m_pIcsUpgradeSettings->listPersonalFirewall;
++
++    HRESULT hr = CoCreateInstance(CLSID_ConnectionManager, NULL, CLSCTX_ALL,
++                                  IID_INetConnectionManager, (LPVOID *)&spConnMan);
+=1 3255 4
++    SetProxyBlanket(spConnMan);
++    hr = spConnMan->EnumConnections(NCME_DEFAULT, &spEnum);
++    if (S_OK != hr)
++    {
++        return FAILED(hr) ? hr : E_FAIL;
++    }
+=1 3786 1 -8
++
++    for (;;)
++    {
++        CComPtr<INetConnection> spConn;
++        NETCON_PROPERTIES*      pProps  = NULL;
++        ULONG                   ulCount = 0;
++
++        hr = spEnum->Next(1, &spConn, &ulCount);
++        if (FAILED(hr) || 1 != ulCount)
++        {
++            break;
++        }
++        SetProxyBlanket(spConn);
++        if (SUCCEEDED(spConn->GetProperties(&pProps)) && pProps)
++        {
++            BOOL fPrivate = m_pIcsUpgradeSettings->fEnableICS && 
++                            m_pIcsUpgradeSettings->fInternalAdapterFound &&
++                            IsEqualGUID(pProps->guidId, m_pIcsUpgradeSettings->guidInternal);
++            if (NCM_LAN == pProps->MediaType && !(pProps->dwCharacter & NCCF_BRIDGED) && !fPrivate &&
++                find(rlistFirewall.begin(), rlistFirewall.end(), pProps->guidId) == rlistFirewall.end())
++            {
++                rlistFirewall.push_back(pProps->guidId);
++            }
+=1 2667 2 -4
++    }
++    return FAILED(hr) ? hr : S_OK;
+=1 2483 1571

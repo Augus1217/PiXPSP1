@@ -1,0 +1,8 @@
+#ntdiff nt/net/config/shell/netsetup/netsetup.cpp
+#sha256 2f9f497b514d44b092779cd3a62855c04f442cebeba3bc273650bfed209e5fe4
+#crlf
+=1 1 17
++#if (!defined(WIN64) && !defined(_WIN64)) || defined(_ARM64_)     // PiXP: ARM64 has the firewall
+=1 19 185
++#if (!defined(WIN64) && !defined(_WIN64)) || defined(_ARM64_)     // PiXP: ARM64 has the firewall
+=1 205 117

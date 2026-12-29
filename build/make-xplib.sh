@@ -1098,6 +1098,9 @@ if [ -n "$DEF" ] && [ ! -f "$DEFF" ]; then
   # (or in the directory above: ..\comdlg32.def of comdlg32\winnt)
   [ -n "$DEFF" ] || DEFF=$(ls $(dirname $VD)/* 2>/dev/null | grep -ixF "$(dirname $VD)/$B" | head -1)
 fi
+# (x86: a library made of a list of names alone does not know the size of the arguments, and nothing compiled finds its functions:
+# marked, so that the library of the tree of that name, if it has one, goes before it)
+nosize() { [ "$A" != i386 ] || { mkdir -p ${IL%/lib}/nosize; : > ${IL%/lib}/nosize/$1; }; }
 if [ -n "$DEFF" ] && [ -f "$DEFF" ]; then
   # (through the C preprocessor with the defines of the machine when it has directives: hal.src)
   tr -d "\r\032" < "$DEFF" > $DIR/$NAME.pp
@@ -1120,12 +1123,28 @@ if [ -n "$DEFF" ] && [ -f "$DEFF" ]; then
     PX=-DPRIVATE=; grep -q PRIVATEEXPORT $DIR/$NAME.pp && PX=-DPRIVATEEXPORT=
     if [ -n "$PL" ]; then
       cl -nologo -EP $PX -DULTRAPRIVATE=PRIVATE $CDEFS -I$(dirname "$DEFF") $INCS -Tc $DIR/$NAME.pp 2> /dev/null | sed "/^\s*$/d" > $DIR/$NAME.priv.def
-      lib -nologo -machine:$MACH -def:$DIR/$NAME.priv.def -name:$NAME.$EXT -out:$ILN/$PL > $DIR/implibp.err 2>&1 && echo "   wrote obj/xp/lib/$PL (private import library)"
+      lib -nologo -machine:$MACH -def:$DIR/$NAME.priv.def -name:$NAME.$EXT -out:$ILN/$PL > $DIR/implibp.err 2>&1 && echo "   wrote obj/xp/lib/$PL (private import library)" && nosize $PL
+      # (x86, with the size of the arguments as far as the lists have it: as below for the library itself)
+      if [ "$A" = i386 ] && [ "${IMPLIB:-0}" = 1 ] && [ -s /work/RASPI/obj/xp/x86args.lst ]; then
+        XSN=$(perl /work/RASPI/tools/xpx86size.pl ${PL%.*} $DIR/$NAME.priv.def $DIR/xpsize.def $DIR/xpsize.c /work/RASPI/tools/xpx86args.lst /work/RASPI/obj/xp/x86args.lst)
+        [ "${XSN:-0}" = 0 ] || { cl -nologo -c -Zl -GS- -Oi- -w -Fo$DIR/xpsize.obj $DIR/xpsize.c > $DIR/implibp.err 2>&1 &&
+          lib -nologo -machine:$MACH -def:$DIR/xpsize.def -name:$NAME.$EXT -out:$ILN/$PL $DIR/xpsize.obj >> $DIR/implibp.err 2>&1 && echo "   $XSN exports of $PL with the size of their arguments" || cat $DIR/implibp.err; }
+      fi
     fi
   else
     cp $DIR/$NAME.pp $DIR/$NAME.def
   fi
-  lib -nologo -machine:$MACH -def:$DIR/$NAME.def -name:$NAME.$EXT -out:$ILN/$NAME.lib > $DIR/implib.err 2>&1 || { cat $DIR/implib.err; exit 1; }
+  # (x86, of a DLL that is not built there: a function has its name with the size of its arguments, _Name@16, only when
+  # lib sees an object that has it: one of empty functions, tools/xpx86size.pl)
+  XSO=
+  if [ "$A" = i386 ] && [ "${IMPLIB:-0}" = 1 ] && grep -hqi "^$NAME " /work/RASPI/tools/xpx86args.lst /work/RASPI/obj/xp/x86args.lst 2>/dev/null; then
+    XSN=$(perl /work/RASPI/tools/xpx86size.pl $NAME $DIR/$NAME.def $DIR/xsize.def $DIR/xsize.c /work/RASPI/tools/xpx86args.lst /work/RASPI/obj/xp/x86args.lst)
+    cl -nologo -c -Zl -GS- -Oi- -w -Fo$DIR/xsize.obj $DIR/xsize.c > $DIR/xsize.err 2>&1 && XSO=$DIR/xsize.obj || cat $DIR/xsize.err
+  fi
+  XD=$DIR/$NAME.def; [ -z "$XSO" ] || XD=$DIR/xsize.def
+  lib -nologo -machine:$MACH -def:$XD -name:$NAME.$EXT -out:$ILN/$NAME.lib $XSO > $DIR/implib.err 2>&1 || { cat $DIR/implib.err; exit 1; }
+  [ -z "$XSO" ] || echo "   $XSN exports with the size of their arguments"
+  nosize $NAME.lib
   echo "   wrote obj/xp/lib/$NAME.lib (import library)"
   # (and the C++ names of its exports by name, each a jump to the export: AccRewriteSetNamedRights of ntmarta)
   if [ -s $DIR/cppnames.asm ]; then
@@ -1244,10 +1263,18 @@ for l in $LORDER; do
   # the name anywhere. Found by its name alone until 2026-12-10, which was the perflib.lib of base\screg once
   # that was built and published, and the router lacked its trace functions)
   case $p in /work/nt/*/$A/*) if [ -z "$f" ]; then pd=$(dirname "$p"); pd=${pd#/work/nt/}; pd=${pd%/$A}; f=$(find $IL -ipath "$IL/$pd/$b" 2>/dev/null | head -1); fi ;; esac
-  [ -n "$f" ] || f=$(find $IL /work/RASPI/obj/xp/kernel/up -maxdepth 1 -iname "$b" 2>/dev/null | head -1)
+  # (x86: the library of the functions Windows 9x has, sdk\\lib\\chicago\\i386\\mpr.lib of shlwapi: none the build makes)
+  if [ -z "$f" ] && [ "$A" = i386 ]; then case $(echo $p | tr A-Z a-z) in /work/nt/public/sdk/lib/chicago/i386/*)
+    f=$(find /work/nt/public/sdk/lib/chicago/i386 -maxdepth 1 -iname "$b" 2>/dev/null | head -1); [ -z "$f" ] || echo "   x86 library of the tree: chicago $b" ;; esac; fi
+  if [ -z "$f" ] && [ "$A" = i386 ] && [ -n "$(find ${IL%/lib}/nosize -iname "$b" 2>/dev/null)" ]; then f=$(x86lib "$b"); [ -z "$f" ] || echo "   x86 library of the tree: $b"; fi
+  if [ -z "$f" ]; then f=$(find $IL /work/RASPI/obj/xp/kernel/up -maxdepth 1 -iname "$b" 2>/dev/null | head -1); [ -z "$f" ] || [ "$A" != i386 ] || [ -z "${c:-}" ] || echo "   library by its name: $b of $(dirname "${p#/work/nt/}") is ${f#$IL/}"; fi
   # (or one of the XP build by its name: nt.lib of base\urtl, rsa32.lib the port makes; else one of the
   # NT 4.0 build, the C run-time, uuid.lib: those of XP before those of NT 4.0 of the same name, gre.lib)
-  [ -n "$f" ] || f=$(find $IL -iname "$b" 2>/dev/null | grep -vi "/amd64/\|/ia64/" | head -1)
+  # (x86: before that the library of the SDK or of a project that the tree carries; and said, with the place asked for: the
+  # library of the component itself may only not be built yet, and scripts/build/x86deps.py builds it then)
+  if [ -z "$f" ] && [ "$A" = i386 ]; then case $(echo $p | tr A-Z a-z) in /work/nt/public/*/lib/i386/*)
+    f=$(find "$(dirname "$(echo $p | tr A-Z a-z)")" -maxdepth 1 -iname "$b" 2>/dev/null | head -1); [ -z "$f" ] || echo "   x86 library of the tree: $b" ;; esac; fi
+  if [ -z "$f" ]; then f=$(find $IL -iname "$b" 2>/dev/null | grep -vi "/amd64/\|/ia64/" | head -1); [ -z "$f" ] || [ "$A" != i386 ] || echo "   library by its name: $b of $(dirname "${p#/work/nt/}") is ${f#$IL/}"; fi
   # (a library of the NT 4.0 build of the same name only for one named without its component, of the SDK or
   # the C run-time, and said: one the tree builds in a component of its own is that of the component, or
   # not built yet, never the gre.lib of NT 4.0 for that of XP)
@@ -1258,6 +1285,8 @@ for l in $LORDER; do
     f=$(find "$(dirname "$(echo $p | tr A-Z a-z | sed "s|/lib/[*]/|/lib/i386/|; s|/lib/obj/i386/|/lib/i386/|")")" -maxdepth 1 -iname "$b" 2>/dev/null | head -1); [ -z "$f" ] || echo "   x86 library of the tree: $b" ;; esac; fi
   # (and one named without a path, mpr.lib of the link line of a component: the same, of the SDK or of a project)
   if [ -z "$f" ] && [ "$A" = i386 ] && [ -z "${c:-}" ]; then f=$(x86lib "$b"); [ -z "$f" ] || echo "   x86 library of the tree: $b"; fi
+  # (nor one of the libraries of a project by its directory, Shell/lib of shguid.lib, that no component has made)
+  if [ -z "$f" ] && [ "$A" = i386 ]; then case ${c:-} in */[Ll][Ii][Bb]) f=$(x86lib "$b"); [ -z "$f" ] || echo "   x86 library of the tree: $b" ;; esac; fi
   n4=; [ -n "$f" ] || [ -n "${c:-}" ] || { f=$(find /work/RASPI/obj -maxdepth 1 -iname "$b" 2>/dev/null | head -1); n4=1; }
   [ -n "$f" ] || [ -n "${c:-}" ] || { f=$(find /work/RASPI/obj/um -maxdepth 1 -iname "$b" 2>/dev/null | head -1); n4=1; }
   [ -n "$f" ] && [ -n "$n4" ] && echo "   NT 4.0 library: $b"
@@ -1473,6 +1502,10 @@ NTD=; case $TT:$NAME in DYNLINK:ntdll|PROGRAM:ntdll) ;; DYNLINK:*|PROGRAM:*) [ -
 # of a library of the DLL: ole32, whose DllMain is in class.lib. XP links the export file first,
 # which brings the objects of the exports, and compobj.obj with them, before the entry.)
 INCM=; case $TT:$ENTRY in DYNLINK:-entry:_DllMainCRTStartup*) INCM=-include:DllMain ;; esac
+[ -z "$INCM" ] || [ "$A" != i386 ] || INCM=-include:_DllMain@12
+# (x86: no table of exception handlers, as in the images of XP SP1. The linker of today makes one by itself when
+# every object of the image allows it, and then wants the _load_config_used it hangs on: ws2_32, polstore)
+[ "$A" != i386 ] || INCM="$INCM -safeseh:no"
 # (the C run-time DLL again before the helper library of the kernel: a reference of a library linked after
 # the run-time is looked for from that library on, and would find the swscanf or wcsstr of libcntpr.lib
 # before the search comes round to msvcrt.lib; with the run-time named again there it is the DLL, as in a
@@ -1491,8 +1524,8 @@ KCRT=/work/RASPI/obj/libcntpr.lib
 [ "${PIXP_ARCH:-arm}" != x86 ] || KCRT=/work/RASPI/obj/xp/lib/libcntpr.lib
 # (and with it the helpers the compiler of today calls and the run-time of XP lacks, build/x86sup.asm: _ftol2_sse)
 if [ "$A" = i386 ]; then
-  ntas $DIR/x86sup.obj /work/RASPI/build/x86sup.asm && ntas $DIR/x86sup2.obj /work/RASPI/build/x86sup2.asm &&
-    lib -nologo -out:$DIR/x86sup.lib $DIR/x86sup.obj $DIR/x86sup2.obj > /dev/null 2>&1 && X86SUP=$DIR/x86sup.lib || X86SUP=
+  XSO=; for n in "" 2 3 4 5; do ntas $DIR/x86sup$n.obj /work/RASPI/build/x86sup$n.asm && XSO="$XSO $DIR/x86sup$n.obj"; done
+  X86SUP=; lib -nologo -out:$DIR/x86sup.lib $XSO > /dev/null 2>&1 && X86SUP=$DIR/x86sup.lib
 fi
 if [ "${PIXP_ARCH:-arm}" = arm64 ]; then
   KCRT=
@@ -1506,7 +1539,7 @@ fi
 # import these names by name)
 ORDF=/work/RASPI/sdk/defs/sp1/$(echo $NAME | tr A-Z a-z).ord
 rm -f $DIR/$NAME.nonum.def
-if [ -n "${DEFA:-}" ] && [ -f $ORDF ]; then cp $DIR/$NAME.def $DIR/$NAME.nonum.def; perl /work/RASPI/tools/xpdeford.pl $ORDF $DIR/$NAME.def || echo ">> xpdeford FAILED"; fi
+if [ -n "${DEFA:-}" ] && [ -f $ORDF ]; then cp $DIR/$NAME.def $DIR/$NAME.nonum.def; perl /work/RASPI/tools/xpdeford.pl $ORDF $DIR/$NAME.def $(for x in $WA $OL; do echo ${x#-wholearchive:}; done) || echo ">> xpdeford FAILED"; fi
 # (exports SP1 has by number alone and SP3 by name too, at the same number, sdk/defs/sp1/NAME.named: SHGetImageList
 # of shell32. The image alone is given the names; what links it goes on importing the number, as the DLLs of SP3 do)
 NAMEDF=/work/RASPI/sdk/defs/sp1/$(echo $NAME | tr A-Z a-z).named
@@ -1574,7 +1607,7 @@ for pd in ${PL:+$NAME.priv.def:$PL} ${PN:+$PN.def:$PN.lib}; do
   [ "$A" = i386 ] && [ $st = 0 ] && [ -s $DIR/${pd%%:*} ] || continue
   pl=${pd##*:}
   lib -nologo -machine:$MACH -def:$DIR/${pd%%:*} -name:$NAME.$EXT -out:$DIR/x86_$pl $OL $LIBS $CRTL $KCRT $NTD > $DIR/implibp2.err 2>&1 &&
-    [ -s $DIR/x86_$pl ] && cp $DIR/x86_$pl $ILN/$pl && echo "   wrote obj/xp/lib/$pl (private import library, with the objects)" ||
+    [ -s $DIR/x86_$pl ] && cp $DIR/x86_$pl $ILN/$pl && rm -f ${IL%/lib}/nosize/$pl && echo "   wrote obj/xp/lib/$pl (private import library, with the objects)" ||
     echo "   private import library $pl not made with the objects: $(grep -c "LNK2001\|LNK2019" $DIR/implibp2.err) exports undefined"
 done
 # (or told by the names: the library of the .def may have had objects added and be the larger of the two
@@ -1583,10 +1616,16 @@ if [ -z "$MORE" ] && [ -n "$DEFA" ] && [ $st = 0 ] && [ -s $DIR/$NAME.implib.lib
   lib -nologo -out:$ILN/$NAME.lib $ILN/$NAME.lib $DIR/$NAME.implib.lib > $DIR/implibm.err 2>&1 && echo "   $(wc -l < $DIR/implib.more) exports the objects mark, added to obj/xp/lib/$NAME.lib"
 fi
 if [ -s $DIR/$NAME.implib.lib ] && { { [ -z "$DEFA" ] && [ "$TT" = DYNLINK ]; } || { [ -n "$DEFA" ] && ! sed "1,/^[[:space:]]*EXPORTS/Id" $DIR/$NAME.def | tr -d "\r" | grep -qE "^[[:space:]]*[A-Za-z_?@]"; } || [ -n "$MORE" ]; }; then
-  cp $DIR/$NAME.implib.lib $ILN/$NAME.lib && echo "   wrote obj/xp/lib/$NAME.lib (import library, of the exports the objects mark)"
+  cp $DIR/$NAME.implib.lib $ILN/$NAME.lib && rm -f ${IL%/lib}/nosize/$NAME.lib && echo "   wrote obj/xp/lib/$NAME.lib (import library, of the exports the objects mark)"
   # (with the C++ names of its exports by name again, which the library this one replaces had been given
   # above: iisrtl.lib lost RemoveWorkItem under its decorated name this way, and isatq did not link)
   [ ! -s $DIR/cppnames_asm.obj ] || lib -nologo -out:$ILN/$NAME.lib $ILN/$NAME.lib $DIR/cppnames_asm.obj > $DIR/implibc2.err 2>&1 || cat $DIR/implibc2.err
+  # (and the objects of DLLLIBOBJECTS again: in6addr_any of ws2_32)
+  for o in $(macro DLLLIBOBJECTS); do
+    ob=$(basename "$(echo $o | tr "\\\\" /)" | tr A-Z a-z)
+    ol=$DIR/$ob; case $ob in *.lib) ol=$(find $IL -iname "$ob" 2>/dev/null | grep -vi "/amd64/\|/ia64/" | head -1) ;; esac
+    [ -z "$ol" ] || [ ! -f "$ol" ] || lib -nologo -out:$ILN/$NAME.lib $ILN/$NAME.lib $ol > $DIR/implibo2.err 2>&1 || cat $DIR/implibo2.err
+  done
   for p in $(macro PASS1_PUBLISH | tr -d "{}" | tr ";" " "); do
     o=$(basename "$(echo ${p%%=*} | tr "\\\\" /)"); l=$(basename "$(echo ${p#*=} | tr "\\\\" /)")
     [ "$(echo $o | tr A-Z a-z)" = "$(echo $NAME.lib | tr A-Z a-z)" ] && [ "$o" != "$l" ] && cp $DIR/$NAME.implib.lib $IL/$l && echo "   wrote obj/xp/lib/$l"

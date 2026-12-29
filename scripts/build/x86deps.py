@@ -18,10 +18,33 @@ for d, _, fs in os.walk(L64):
     for f in fs:
         if f.lower().endswith('.lib'):
             where.setdefault(f.lower(), []).append(os.path.relpath(d, L64))
-def ttype(c):
+made = {}       # what MIDL and mc make: the file name, the components of the ARM64 mirror that have it
+for d, _, fs in os.walk(B + '/work64/RASPI/obj/xp/tree'):
+    if d.endswith('/obj/arm64'):
+        for f in fs:
+            if re.search(r'\.(h|c|cpp|cxx|hxx|hpp|tlb|bin|rc)$', f, re.I):
+                made.setdefault(f.lower(), []).append(os.path.relpath(d[:-10], B + '/work64/RASPI/obj/xp/tree'))
+def tdir(c):
     p = XP
     for x in c.split('/'):
         p = next((p + '/' + n for n in os.listdir(p) if n.lower() == x.lower()), None) if p and os.path.isdir(p) else None
+    return p
+names = {}      # a library's name, the components whose TARGETNAME it is
+def byname(lib):
+    if not names:
+        for c in comps.values():
+            try:
+                m = re.search(r'^\s*TARGETNAME\s*=\s*([\w.]+)', open((tdir(c) or '') + '/sources', errors='replace').read(), re.M | re.I)
+            except OSError:
+                continue
+            if m:
+                names.setdefault(m.group(1).lower(), []).append(c)
+    return names.get(lib.lower()[:-4], [])
+def near(c, cands):
+    """the component of cands that shares the longest path with c"""
+    return max(cands, key=lambda k: len(os.path.commonprefix([k.lower(), c.lower()])))
+def ttype(c):
+    p = tdir(c)
     try:
         s = open(p + '/sources', errors='replace').read()
     except (OSError, TypeError):
@@ -34,6 +57,14 @@ def ttype(c):
             except OSError:
                 pass
     return m.group(1).upper() if m else ''
+def owner(lib, d):
+    """the components that make the library lib of the directory d, by the ARM64 mirror: the same file with a component of its own"""
+    def data(w):
+        n = next(n for n in os.listdir(L64 + '/' + w) if n.lower() == lib.lower())
+        return open(L64 + '/' + w + '/' + n, 'rb').read()
+    ws = where.get(lib.lower(), [])
+    want = next((data(w) for w in ws if w.lower() == d.lower()), None)      # (DS and ds are two directories there)
+    return [comps[w.lower()] for w in ws if want is not None and w.lower() in comps and data(w) == want]
 done, failed = {}, []
 def build(c, want=None, top=False, depth=0):
     if c.lower() in done:
@@ -52,10 +83,24 @@ def build(c, want=None, top=False, depth=0):
             k = comps.get(k.lower(), k)
             if not go and k.lower() not in done and '-n' not in sys.argv:
                 build(k, None, False, depth + 1); regen = True
+        # (a header or source MIDL or mc makes in another component)
+        for g in set(re.findall(r"Cannot open (?:include|source) file: '([^']+)'", log)):
+            cand = [k for k in made.get(os.path.basename(g.replace('\\', '/')).lower(), []) if k.lower() != c.lower()]
+            if cand and not go and '-n' not in sys.argv:
+                k = near(c, cand); k = comps.get(k.lower(), k)
+                if k.lower() not in done:
+                    build(k, None, False, depth + 1); regen = True
         miss = re.findall(r'not built yet: (\S+)(?: \((\S+)\))?', log)
         new = []
+        # (a library of another component that has the name of one of its own, which is only not built yet)
+        for lib, d, f in re.findall(r'library by its name: (\S+) of (\S+) is (\S+)', log):
+            m = owner(lib, re.sub(r'(/obj)?/(i386|\*)$', '', d))
+            if m and os.path.dirname(f).lower() not in [x.lower() for x in m] and m[0].lower() not in done:
+                miss.append((lib, m[0]))
         for lib, cc in miss:
-            cand = [cc] if cc and cc.lower() in comps else [w for w in where.get(lib.lower(), []) if w != '.' and not w.startswith('public')]
+            # (Net/lib, DS/lib: the directory of the libraries of a project, not the component that makes one)
+            cand = [cc] if cc and cc.lower() in comps and not cc.lower().endswith('/lib') else []
+            cand = cand or owner(lib, cc or '')[:1] or [near(c, w) for w in [byname(lib)] if w] or [w for w in where.get(lib.lower(), []) if w != '.' and not w.startswith('public')]
             for w in cand[:1]:
                 k = comps.get(w.lower(), w)
                 if k.lower() not in done:
@@ -71,6 +116,38 @@ def build(c, want=None, top=False, depth=0):
         print('  still missing: ' + ' '.join('%s(%s)' % m for m in miss), flush=True)
     if bad:
         failed.append(c); print('\n'.join('      ' + x[:200] for x in r.split('\n')[1:7]), flush=True)
+def sizes(c):
+    """x86: what c calls with the size of its arguments, _Name@16, of a DLL that has only an import library made of its .def: written
+    down in obj/xp/x86args.lst of the mirror, the import library made again; the libraries it did that for"""
+    log = open(B + '/logs/build/x86/' + c.replace('/', '_') + '.out', errors='replace', newline='').read().replace('\r', '')
+    want = {m[1]: m[2] for l in re.findall(r'unresolved: (.*)', log) for m in re.finditer(r'(?<!\S)_(?:_imp__)?(\w+)@(\d+)', l)}
+    lst = B + '/work86/RASPI/obj/xp/x86args.lst'
+    have = open(lst).read() if os.path.exists(lst) else ''
+    redo, new = {}, ''
+    if want and os.path.isdir(os.path.dirname(L86) + '/nosize'):
+        for f in os.listdir(os.path.dirname(L86) + '/nosize'):
+            try:
+                names = set(re.findall(rb'__imp__(\w+)\0', open(L86 + '/' + f, 'rb').read()))
+            except OSError:
+                continue
+            for n in names & {w.encode() for w in want}:
+                line = '%s %s %s\n' % (f[:-4], n.decode(), want[n.decode()])
+                if line not in have + new:
+                    new += line; redo[f] = 1
+    if new:
+        open(lst, 'a').write(new)
+    mk = {}
+    for f in os.listdir(B + '/logs/build/x86') if redo else []:
+        for m in re.findall(r'wrote obj/xp/lib/([\w.]+\.lib) \((?:private )?import library\)', open(B + '/logs/build/x86/' + f, errors='replace').read()):
+            k = [x for x in comps.values() if x.replace('/', '_') == f[:-4]]
+            mk[m.lower()] = k[0] if k else None
+    for f in redo:
+        if mk.get(f.lower()):
+            r = subprocess.run(['bash', R + '/scripts/build/lib.sh', 'x86', mk[f.lower()]], env=dict(os.environ, IMPLIB='1', NOCACHE='1'), capture_output=True, text=True, errors='replace').stdout
+            print('  sizes for %s: %s' % (f, r.split('\n')[0][:150]), flush=True)
+    return redo
 for c in [a for a in sys.argv[1:] if a != '-n']:
     build(c, top=True)
+    if ARCH == 'x86' and '-n' not in sys.argv and sizes(c):
+        del done[c.lower()]; build(c, top=True)
 print('x86deps: %d built, failed: %s' % (len(done), ' '.join(failed) or 'none'))

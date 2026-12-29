@@ -1,0 +1,8 @@
+#ntdiff nt/admin/darwin/src/inc/opcodes.h
+#sha256 68e1880be12a8cbd873a085c837e3fd5b30d945d065ac60cb05521d0314c36b0
+#crlf
+=1 1 41
++	MSIXO(SourceListRegisterLastUsed,XOT_UPDATE,   MSIXA3(SourceProduct, LastUsedSource, Patch))
+=1 43 60
++	MSIXO(PatchRegister,      XOT_UPDATE, MSIXA10(PatchId,State,Known,TransformList,Uninstallable,Newer,PatchType,DisplayName,MoreInfoURL,Order))
+=1 104 104

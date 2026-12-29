@@ -1,0 +1,8 @@
+#ntdiff nt/admin/darwin/src/inc/engine.h
+#sha256 ed30893bf52976840170c06f8c65811c4d6fb5ab8d6568554025b9f64928b85b
+#crlf
+=1 1 68
++	ieiPatchRemovalUnsupported = 31, // the patch cannot be removed
++	ieiUnknownPatch = 32,           // a patch to remove that is not applied to the product
++	ieiPatchRemovalDisallowed = 35, // removal of patches turned off by policy
+=1 69 708

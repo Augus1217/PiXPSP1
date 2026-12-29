@@ -1,7 +1,9 @@
 #ntdiff nt/mergedcomponents/setupinfs/hivesft.inx
 #sha256 69d9e2e1df5be85ad969584ebccf06dea1e7488aa92fdaaa8f4589bd1856c708
 #crlf
-=1 1 953
+=1 1 386
++@@!e:HKLM,"SOFTWARE\Microsoft\NetSh","hnetmon",0x00000002,"hnetmon.dll"
+=1 388 566
 +@@:@r:; (Internet Information Services 5.1, of which the port installs the FTP Publishing Service: register_iis_core_values
 +@@:@r:; of iis.inf. InstallPath and PathWWWRoot, which hold a path of the installation, are written by pixpftp.exe)
 +@@:@r:HKLM,"SOFTWARE\Microsoft\InetStp","MajorVersion",0x00010001,5

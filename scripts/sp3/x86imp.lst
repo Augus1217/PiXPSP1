@@ -42,3 +42,15 @@ kernel32 GetSystemDirectoryW 8
 advapi32 OpenProcessToken 12
 advapi32 RegEnumValueA 32
 advapi32 RegQueryValueExA 24
+kernel32 lstrlenW 4
+kernel32 lstrcpynW 12
+kernel32 GetCommandLineW 0
+kernel32 CreateDirectoryW 8
+kernel32 DeleteFileW 4
+kernel32 CreateFileW 28
+kernel32 GetFileAttributesW 4
+kernel32 GetWindowsDirectoryW 8
+kernel32 WideCharToMultiByte 32
+kernel32 CompareStringA 24
+user32 wvsprintfW 12
+user32 wsprintfW 8 c

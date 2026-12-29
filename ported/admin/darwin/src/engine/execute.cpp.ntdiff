@@ -16,7 +16,133 @@
 +			if ((pError = m_state.pTargetPath->GetFullFilePath(MsiString(riParams.GetMsiString(1)), *&strSelfRegFile)) == 0)
 +				fIs64Bit = !PixpIsX86Image(strSelfRegFile);
 =1 1824 3
-=1 5150 10335
+=1 5150 4661
++// the place of a patch in the list of the patches of a product, -1 for one that is not there
++static int PatchPlace3(HKEY hRoot, const ICHAR* szProduct, const ICHAR* szPatch)
++{
++	ICHAR szKey[MAX_PATH];
++	wsprintf(szKey, TEXT("%s\\%s\\%s"), _szGPTProductsKey, szProduct, szPatchesSubKey);
++	HKEY hKey;
++	if(RegOpenKeyAPI(hRoot, szKey, 0, KEY_READ, &hKey) != ERROR_SUCCESS)
++		return -1;
++	int iPlace = -1;
++	DWORD dwType, cb = 0;
++	CTempBuffer<ICHAR, 1024> rgchList;
++	if(RegQueryValueEx(hKey, szPatchesValueName, 0, &dwType, 0, &cb) == ERROR_SUCCESS && dwType == REG_MULTI_SZ)
++	{
++		rgchList.SetSize(cb/sizeof(ICHAR) + 2);
++		ICHAR* pch = rgchList;
++		if(pch && RegQueryValueEx(hKey, szPatchesValueName, 0, &dwType, (BYTE*)pch, &cb) == ERROR_SUCCESS)
++		{
++			pch[cb/sizeof(ICHAR)] = pch[cb/sizeof(ICHAR) + 1] = 0;
++			for(int i = 0; *pch && iPlace < 0; pch += IStrLen(pch) + 1, i++)
++				if(IStrCompI(pch, szPatch) == 0)
++					iPlace = i;
++		}
++	}
++	RegCloseKey(hKey);
++	return iPlace;
+=1 9809 17
++	// applied (1), or only kept because others have taken its place (2, 4)
++	int iState = fRemove ? 0 : riParams.GetInteger(State);
++	if(!fRemove && iState == iMsiNullInteger)
++		iState = 1;
++	bool fKnown = !fRemove && riParams.GetInteger(Known) == 1;
++
+=1 9827 4
++		if(iState == 1 && (!szTransformList || !*szTransformList))
+=1 9832 26
++		// only applied ones are on the list, in their order: one with a new place leaves it first
++		if((iState != 1 || fKnown) &&
++			(iesRet = ProcessRegInfo(rgszPerUserProductPatchRegData, m_hKey, fTrue,
+=1 9859 2
++		if(iState == 1 &&
++			(iesRet = ProcessRegInfo(rgszPerUserProductPatchRegData, m_hKey, fFalse,
+=1 9859 2
++
++		// The list has them in the order in which they count for the product, but only grows at its end:
++		// if this one belongs further up, all are put there again
++		MsiString strOrder;
++		if(iState == 1)
++			strOrder = riParams.GetMsiString(Order);
++		for(int iPass = 0, iLast = -1; iPass < 2 && strOrder.TextSize(); iPass++)
++		{
++			bool fSorted = true;
++			MsiString strLeft = strOrder;
++			while(strLeft.TextSize() && (iPass || fSorted))
++			{
++				MsiString strOther = GetPackedGUID(MsiString(strLeft.Extract(iseUpto, ';')));
++				if(!strLeft.Remove(iseIncluding, ';'))
++					strLeft = g_MsiStringNull;
++				int iPlace = strOther.TextSize() ? PatchPlace3(m_hKey, strProductKeySQUID, strOther) : -1;
++				if(iPlace < 0)
++					continue;
++				if(!iPass)
++				{
++					fSorted = iPlace > iLast;
++					iLast = iPlace;
++					continue;
++				}
++				const ICHAR* rgszListData[] =
++				{
++					TEXT("%s\\%s\\%s"), _szGPTProductsKey, strProductKeySQUID, szPatchesSubKey,
++					szPatchesValueName,  strOther,  g_szTypeMultiSzStringSuffix,
+=1 11247 3
++				if((iesRet = ProcessRegInfo(rgszListData, m_hKey, fTrue, pSecurityDescriptor, 0, ibtCommon)) != iesSuccess ||
++					(iesRet = ProcessRegInfo(rgszListData, m_hKey, fFalse, pSecurityDescriptor, 0, ibtCommon)) != iesSuccess)
++					return iesRet;
++			}
++			if(!iPass && fSorted)
+=1 17077 4
++	// what Windows Installer 3 keeps of the patch with the installed product
++	{
++		HKEY hKey;
++		MsiString strPatchesKey;
++		if((pRecErr = GetProductInstalledPropertiesKey(hKey, *&strPatchesKey)) != 0)
+=1 2352 1
++		MsiString strLeaf = strPatchesKey.Extract(iseFrom, chRegSep);
++		strPatchesKey.Remove(iseLast, strLeaf.CharacterCount());
++		strPatchesKey += TEXT("\\");
++		strPatchesKey += szPatchesSubKey;
++		MsiString strPatchKey = strPatchesKey;
++		strPatchKey += TEXT("\\");
++		strPatchKey += strPatchCodeSQUID;
++		SYSTEMTIME st;
++		GetLocalTime(&st);
++		ICHAR szDate[16];
++		wsprintf(szDate, TEXT("%04d%02d%02d"), st.wYear, st.wMonth, st.wDay);
++		MsiString strState = iState;
++		MsiString strUninstallable, strNewer, strType, strDisplayName, strMoreInfoURL;
++		if(!fRemove)
++		{
++			strUninstallable = riParams.GetInteger(Uninstallable) == 1 ? 1 : 0;
++			strNewer = riParams.GetInteger(Newer) == 1 ? 1 : 0;
++			strType = riParams.GetInteger(PatchType) == iMsiNullInteger ? 0 : riParams.GetInteger(PatchType);
++			strDisplayName = riParams.GetMsiString(DisplayName);
++			strMoreInfoURL = riParams.GetMsiString(MoreInfoURL);
++		}
++		const ICHAR* rgszPatchListData[] =
++		{
++			TEXT("%s"), strPatchesKey, 0, 0,
++			TEXT("AllPatches"), strPatchCodeSQUID, g_szTypeMultiSzStringSuffix,
+=1 10657 3
++		const ICHAR* rgszPatchData[] =
++		{
++			TEXT("%s"), strPatchKey, 0, 0,
++			TEXT("State"),         strState,         g_szTypeInteger,
++			TEXT("MSI3"),          strNewer,         g_szTypeInteger,
++			TEXT("Uninstallable"), strUninstallable, g_szTypeInteger,
++			TEXT("PatchType"),     strType,          g_szTypeInteger,
++			TEXT("LUAEnabled"),    TEXT("0"),        g_szTypeInteger,
++			TEXT("DisplayName"),   strDisplayName,   g_szTypeString,
++			TEXT("MoreInfoURL"),   strMoreInfoURL,   g_szTypeString,
++			fKnown ? 0 : TEXT("Installed"), fKnown ? 0 : szDate, g_szTypeString,   // the day stays: two 0 end the list here
+=1 11539 4
++		if((iesRet = ProcessRegInfo(rgszPatchListData, hKey, fRemove, pSecurityDescriptor, 0, ibtCommon)) != iesSuccess ||
++			(iesRet = ProcessRegInfo(rgszPatchData, hKey, fRemove, pSecurityDescriptor, 0, ibtCommon)) != iesSuccess)
+=1 9860 2334
++	if ((pError = m_riConfigurationManager.SetLastUsedSource(strProductKey, strLastUsedSource, /*fAddToList =*/ fTrue, riParams.GetInteger(Patch) == 1 ? fTrue : fFalse,
+=1 12195 3290
 +#if defined(_WIN64) || defined(_ARM_)
 +	// (PiXP, 32-bit ARM: what is done for a "32-bit" component is done for x86 code, and x86 ODBC drivers
 +	// are configured by the x86 ODBC installer DLL, in the x86 helper: engine.cpp, GetServerPath. In the

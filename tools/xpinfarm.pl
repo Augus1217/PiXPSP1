@@ -8,6 +8,7 @@
 #   [SourceDisksFiles.arm]   the x86 list, where the INF has no list for all processors
 # so that what it copies is looked for, file by file, and a file the port has not built is reported as that
 # file (tools/xpinfaudit.pl lists them), not as an INF without a source.
+# And netrass.inf: the dependencies of the firewall service, below.
 #   xpinfarm.pl INF...       each INF that needs it is rewritten in place (its encoding kept); says which
 use strict; use warnings;
 # (XPINF_ARCH=arm64: the same for the ARM64 port, whose setupapi reads the sections named .arm64 and whose source
@@ -23,6 +24,9 @@ for my $f (@ARGV) {
         push @{ $sec{$cur} }, $l if defined $cur && $l !~ /^\s*(;|$)/;
     }
     my $add = "";
+    # (the firewall service of netrass.inf without two services PiXP does not have: NLA, whose source is missing and which the
+    # firewall never calls, and RasMan, which needs PPP; nathlp\natsvc of the port starts without it)
+    my $dep = $f =~ m{(^|/)netrass\.inf$}i && $t =~ s/^(Dependencies[ \t]*=[ \t]*)Netman,NLA,RasMan,ALG/$1Netman,ALG/mi;
     if ($sec{"sourcedisksnames.x86"} && !$sec{"sourcedisksnames"} && !$sec{"sourcedisksnames.$A"}) {
         $add .= "\r\n; (PiXP, tools/xpinfarm.pl: the disks of the x86 section, their files loose in \\$A of the card)\r\n[SourceDisksNames.$A]\r\n";
         for my $l (@{ $sec{"sourcedisksnames.x86"} }) {
@@ -39,9 +43,9 @@ for my $f (@ARGV) {
     if ($sec{"sourcedisksfiles.x86"} && !$sec{"sourcedisksfiles"} && !$sec{"sourcedisksfiles.$A"}) {
         $add .= "\r\n; (PiXP, tools/xpinfarm.pl: the files of the x86 section)\r\n[SourceDisksFiles.$A]\r\n" . join("", map { "$_\r\n" } @{ $sec{"sourcedisksfiles.x86"} });
     }
-    next unless length $add;
-    $t .= "\r\n" unless $t =~ /\n$/; $t .= $add;
+    next unless length $add || $dep;
+    if (length $add) { $t .= "\r\n" unless $t =~ /\n$/; $t .= $add }
     open(my $o, ">:raw", $f) or die "xpinfarm: $f: $!\n";
     if ($u16) { print $o "\xff\xfe", Encode::encode("UTF-16LE", $t) } else { print $o $t }
-    close $o; (my $b = $f) =~ s{.*/}{}; print "   $b: source disks for ARM added\n";
+    close $o; (my $b = $f) =~ s{.*/}{}; print "   $b: " . join(", ", (length $add ? "source disks for ARM added" : ()), ($dep ? "the firewall without NLA and RasMan" : ())) . "\n";
 }

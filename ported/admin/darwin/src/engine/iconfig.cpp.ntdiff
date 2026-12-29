@@ -1,7 +1,23 @@
 #ntdiff nt/admin/darwin/src/engine/iconfig.cpp
 #sha256 e7fe4ba7e3830fe32dc5c3015f06599f08068fcd9c93992b22cf2826fe9578a0
 #crlf
-=1 1 1930
+=1 1 28
++#include "msi3.h"
+=1 29 95
++    UINT            __stdcall SourceListChange(const ICHAR* szCode, const ICHAR* szSid, DWORD dwContext, DWORD dwOptions, int iOperation, DWORD dwDiskOrIndex, const ICHAR* szText, const ICHAR* szPrompt);
++    UINT            __stdcall SourceListSetInfo(const ICHAR* szCode, const ICHAR* szSid, DWORD dwContext, DWORD dwOptions, const ICHAR* szProperty, const ICHAR* szValue);
+=1 124 741
++    MsiString strSourceListKey = fPatch ? _szGPTPatchesKey : _szGPTProductsKey;
+=1 866 870
++UINT CMsiConfigurationManager::SourceListChange(const ICHAR* szCode, const ICHAR* szSid, DWORD dwContext, DWORD dwOptions, int iOperation, DWORD dwDiskOrIndex, const ICHAR* szText, const ICHAR* szPrompt)
+=1 765 2
++	return SourceListChange3(szCode, szSid, dwContext, dwOptions, iOperation, dwDiskOrIndex, szText, szPrompt);
++}
++
++UINT CMsiConfigurationManager::SourceListSetInfo(const ICHAR* szCode, const ICHAR* szSid, DWORD dwContext, DWORD dwOptions, const ICHAR* szProperty, const ICHAR* szValue)
+=1 765 2
++	return SourceListSetInfo3(szCode, szSid, dwContext, dwOptions, szProperty, szValue);
+=1 1734 197
 +#if defined(_ARM_)
 +        // (PiXP, 32-bit ARM: the x86 helper works in the directory of the x86 side: engine.cpp, GetServerPath)
 +        if (WIN::GetWindowsDirectory(szWorkingDir, MAX_PATH - 10))

@@ -1,0 +1,3 @@
+# Exports of DLLs that are not built for x86 but only get an import library there (IMPLIB=1 of build/make-xplib.sh), which other
+# x86 DLLs call: the library, the function, the bytes of its arguments (its name in the objects is _Name@bytes)
+netman HrLanConnectionNameFromGuidOrPath 16

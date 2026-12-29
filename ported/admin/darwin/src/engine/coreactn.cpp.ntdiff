@@ -1,0 +1,83 @@
+#ntdiff nt/admin/darwin/src/engine/coreactn.cpp
+#sha256 ca6edb7bfde9aab95867fbd212ab1773c27580ceb27516fca45935dcd5c9ddfb
+#crlf
+=1 1 20
++#include "msi3.h"
+=1 21 2759
++const ICHAR sqlGetFeatureInfo[] = TEXT("SELECT `ComponentId`, `Component`.`Condition` FROM `FeatureComponents`, `Component` WHERE `Component` = `Component_` AND `Feature_` = ?");
+=1 2781 116
++				// skip components with null component id, and those that go with the patch that brought them
++				if(!piComponentRec->IsNull(pfciComponent) &&
++					!MsiString(piComponentRec->GetMsiString(pfciComponent + 1)).Compare(iscExact, CONDITION_DROPPED3))
+=1 2898 289
++const ICHAR sqlPatchMediaInformation[] = TEXT("SELECT `DiskPrompt`, `VolumeLabel`, `DiskId` FROM `Media`, `PatchPackage` WHERE `PatchPackage`.`Media_` = `DiskId` AND `PatchPackage`.`PatchId` = ?");
+=1 3188 215
++		PMsiRecord pMediaParams(0);
++		if(szPatchCode)
++		{
++			// the disk of this patch, not those of the others that the product has
++			pMediaParams = &pServices->CreateRecord(1);
++			AssertNonZero(pMediaParams->SetString(1, szPatchCode));
++		}
+=1 3403 1
++			(pError = pView->Execute(pMediaParams)) || 
+=1 3405 445
++			// the patches as the product has them, for the list
++			MsiString strPatchOrder;
++			{
++				PMsiView pPlaces(0);
++				if((pError = riEngine.OpenView(TEXT("SELECT `PatchId` FROM `#_PatchCache` ORDER BY `Place`"), ivcFetch, *&pPlaces)) != 0 ||
++					(pError = pPlaces->Execute(0)) != 0)
+=1 1606 1
++				PMsiRecord pPlace(0);
++				while((pPlace = pPlaces->Fetch()) != 0)
++				{
++					strPatchOrder += MsiString(pPlace->GetMsiString(1));
++					strPatchOrder += TEXT(";");
++				}
++			}
+=1 3850 19
++					// 1: registered, 2: registered in another place or state
++					int iExisting = pFetchRecord->GetInteger(sppExisting);
++					bool fExisting = iExisting != 0;
++					// applied, or only kept because others have taken its place
++					int iState = pFetchRecord->GetInteger(sppUnregister);
++					if(iState == iMsiNullInteger || iState == 0)
++						iState = 1;
+=1 3870 3
++					if(iExisting != 1 || fPublishProduct)
+=1 3874 3
++						Assert(iState != 1 || !pFetchRecord->IsNull(sppTransformList));
+=1 3878 1
++						AssertNonZero(pExecuteRecord->SetInteger(IxoPatchRegister::State,iState));
++						AssertNonZero(pExecuteRecord->SetInteger(IxoPatchRegister::Known,iExisting == 2 ? 1 : 0));
+=1 3879 1
++						AssertNonZero(pExecuteRecord->SetMsiString(IxoPatchRegister::Order,*strPatchOrder));
+=1 3880 1
++						// what Windows Installer 3 keeps of a patch
++						{
++							MsiString strPackage = pFetchRecord->GetMsiString(sppTempCopy);
++							if(!strPackage.TextSize())
++								strPackage = pFetchRecord->GetMsiString(sppSourcePath);
++							CPatchMetadata3 metadata;
++							PatchMetadata3(*piServices, strPackage, metadata);
++							AssertNonZero(pExecuteRecord->SetInteger(IxoPatchRegister::Uninstallable, metadata.fRemovable ? 1 : 0));
++							AssertNonZero(pExecuteRecord->SetInteger(IxoPatchRegister::Newer, 1));
++							AssertNonZero(pExecuteRecord->SetInteger(IxoPatchRegister::PatchType, metadata.iType));
++							AssertNonZero(pExecuteRecord->SetString(IxoPatchRegister::DisplayName, metadata.strDisplayName));
++							AssertNonZero(pExecuteRecord->SetString(IxoPatchRegister::MoreInfoURL, metadata.strMoreInfoURL));
++						}
+=1 3881 19
++
++							// it was found there last
++							if(!g_MessageContext.IsOEMInstall() && strPackagePath.TextSize())
++							{
++								using namespace IxoSourceListRegisterLastUsed;
++								PMsiRecord pLastUsedInfo(&piServices->CreateRecord(Args));
++								AssertNonZero(pLastUsedInfo->SetMsiString(SourceProduct, *strPatchId));
++								AssertNonZero(pLastUsedInfo->SetMsiString(LastUsedSource, *strPackagePath));
++								AssertNonZero(pLastUsedInfo->SetInteger(Patch, 1));
++								if((iesRet = riEngine.ExecuteRecord(Op, *pLastUsedInfo)) != iesSuccess)
++									return iesRet;
+=1 420 3
+=1 3902 1343

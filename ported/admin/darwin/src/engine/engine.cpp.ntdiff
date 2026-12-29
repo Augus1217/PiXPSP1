@@ -1,11 +1,51 @@
 #ntdiff nt/admin/darwin/src/engine/engine.cpp
 #sha256 faf9ebea07da4b952d33c8b8e3a432d42ef94c66eafaefce1a9b673950598383
 #crlf
-=1 1 1792
+=1 1 80
++#include "msi3.h"
+=1 81 1712
 +#if defined(_ARM_)
 +static bool g_fPixpX86Package = true;  // PiXP: set by ProcessPlatform, read by DoInitialize
 +#endif
-=1 1792 928
+=1 1792 7
++	CText strFeaturesReinstall, strFeaturesAdd;    // what new patches change, and what they bring
+=1 1799 427
++		// patches to remove (Windows Installer 3): they are left out, the rest of the product is installed again
++		MsiString strRemovePatches;
++		ProcessCommandLine(szCommandLine, 0, 0, 0, 0, 0, MsiString(IPROPNAME_MSIPATCHREMOVE), &strRemovePatches, fTrue, &m_piErrorInfo, 0);
++		if (strRemovePatches.TextSize() && (ieiRet = CheckPatchRemoval(istrProductKey, *strRemovePatches)) != ieiSuccess)
++			return ieiRet;
+=1 2225 2
++		ieiRet = InitializePatch(*pDatabase, *istrPatch, istrProductKey, fAdvertised, strCurrentDirectory, iuiLevel, *strRemovePatches, strFeaturesReinstall, strFeaturesAdd); // OK if istrProductKey not set
+=1 2228 435
++	// without patches the product is what it was once its files are installed again, whatever their versions
++	{
++		MsiString strRemove(GetPropertyFromSz(IPROPNAME_MSIPATCHREMOVE));
++		if (strRemove.TextSize())
++		{
++			if (!MsiString(GetPropertyFromSz(IPROPNAME_REINSTALL)).TextSize())
++				SetProperty(*MsiString(*IPROPNAME_REINSTALL), *MsiString(*TEXT("ALL")));
++			if (!MsiString(GetPropertyFromSz(IPROPNAME_REINSTALLMODE)).TextSize())
++				SetProperty(*MsiString(*IPROPNAME_REINSTALLMODE), *MsiString(*TEXT("amus")));
++			SetProperty(*MsiString(*TEXT("MsiPatchRemovalList")), *strRemove);
++		}
++		else if (strFeaturesReinstall.Length() || strFeaturesAdd.Length())
++		{
++			// what a new patch changes is installed again, unless the command line says what to do
++			static const ICHAR* const rgszSelections[] = { IPROPNAME_FEATUREADDLOCAL, IPROPNAME_FEATUREREMOVE, IPROPNAME_FEATUREADDSOURCE,
++				IPROPNAME_FEATUREADDDEFAULT, IPROPNAME_REINSTALL, IPROPNAME_FEATUREADVERTISE, IPROPNAME_COMPONENTADDLOCAL, IPROPNAME_COMPONENTADDSOURCE,
++				IPROPNAME_COMPONENTADDDEFAULT, IPROPNAME_FILEADDLOCAL, IPROPNAME_FILEADDSOURCE, IPROPNAME_FILEADDDEFAULT };
++			int iSelection = 0;
++			while (iSelection < sizeof(rgszSelections)/sizeof(rgszSelections[0]) && !MsiString(GetPropertyFromSz(rgszSelections[iSelection])).TextSize())
++				iSelection++;
++			if (iSelection == sizeof(rgszSelections)/sizeof(rgszSelections[0]))
++			{
++				if (strFeaturesReinstall.Length())
++					SetProperty(*MsiString(*IPROPNAME_REINSTALL), *MsiString((const ICHAR*)strFeaturesReinstall));
++				if (strFeaturesAdd.Length())
++					SetProperty(*MsiString(*IPROPNAME_FEATUREADDLOCAL), *MsiString((const ICHAR*)strFeaturesAdd));
+=1 5516 4
+=1 2663 57
 +#if defined(_ARM_)
 +	// PiXP, 32-bit ARM. The system folder of a package of x86 programs is the directory of the x86 side,
 +	// %windir%\sysx86, as it is SysWOW64 on the 64-bit system: the x86 DLLs a package brings for the system
@@ -26,9 +66,300 @@
 +				SetProperty(*MsiString(*IPROPNAME_SYSTEM_FOLDER), *MsiString(rgchPixpX86));
 =1 1505 3
 +#endif
-=1 2719 377
+=1 2719 186
++		else if(MsiString(GetPropertyFromSz(IPROPNAME_PATCH)).TextSize() || MsiString(GetPropertyFromSz(IPROPNAME_MSIPATCHREMOVE)).TextSize())
+=1 2906 190
 +		const ICHAR* pchCmdLine = szCommandLine;
-=1 3097 1006
+=1 3097 421
++													const IMsiString& ristrSourcePath, int iExisting, int iUnregister,
++													int iSequence, int iRow)
++{
++	// iSequence: its place among the patches of the product; iRow: when it is registered, if not in that order
++	// iExisting: 1 for one that is registered, 2 if it is to be registered in another place or state
++	// iUnregister: 1 to unregister it, else MSIPATCHSTATE_SUPERSEDED or _OBSOLETED if it stays without being applied
+=1 3521 24
++		m_colPatchCachePlace = m_pPatchCacheTable->CreateColumn(icdLong + icdTemporary, *MsiString(TEXT("Place")));
+=1 3545 2
++			!m_colPatchCacheSequence || !m_colPatchCachePlace || !m_colPatchCacheUnregister || !m_colPatchCacheExisting ||
+=1 3548 14
++	AssertNonZero(m_pPatchCacheCursor->PutInteger(m_colPatchCacheExisting,iExisting));
++	AssertNonZero(m_pPatchCacheCursor->PutInteger(m_colPatchCacheUnregister,iUnregister));
++	AssertNonZero(m_pPatchCacheCursor->PutInteger(m_colPatchCacheSequence,iRow < 0 ? iSequence : iRow));
++	AssertNonZero(m_pPatchCacheCursor->PutInteger(m_colPatchCachePlace,iSequence));
+=1 3565 22
++	// 3.0 supports type 4 as well, 3.1 type 5
++	if(iType >= 0 && iType <= 5)
+=1 3588 43
++// May these patches be removed from the product? Not of administrative images, not against the policy, not by a user
++// who may not install, and only those applied by Windows Installer 3 that allow it.
++ieiEnum CMsiEngine::CheckPatchRemoval(const ICHAR* szProductKey, const IMsiString& ristrRemovePatches)
++{
++	if (GetMode() & iefAdmin)
++	{
++		DEBUGMSG(TEXT("Disallowing uninstallation of patches because patch removal is not supported for administrative images"));
++		return ieiPatchRemovalUnsupported;
++	}
++	if (GetIntegerPolicyValue(TEXT("DisablePatchUninstall"), fTrue) == 1)
++	{
++		DEBUGMSG(TEXT("Disallowing uninstallation of patches because system policy disables patch uninstall"));
++		return ieiPatchRemovalDisallowed;
++	}
+=1 3655 1 -1
++		!(GetIntegerPolicyValue(szAllowLockdownPatchValueName, fTrue) == 1 || SafeForDangerousSourceActions(szProductKey)))
+=1 2644 1
++	MsiString strPatches(ristrRemovePatches.GetString());
++	while (strPatches.TextSize())
++	{
++		MsiString strPatch = strPatches.Extract(iseUpto, ';');
++		if (!strPatches.Remove(iseIncluding, ';'))
++			strPatches = g_MsiStringNull;
++		if (!strPatch.TextSize())
++			continue;
++		bool fRemovable = false;
++		if (!AppliedPatch3(szProductKey, strPatch, fRemovable))
++			return PostInitializeError(0, *strPatch, ieiUnknownPatch);
++		if (!fRemovable)
++		{
++			DEBUGMSG1(TEXT("Disallowing uninstallation of patch %s because the patch is marked as not uninstallable"), strPatch);
++			return PostInitializeError(0, *strPatch, ieiPatchRemovalUnsupported);
+=1 3274 5
++// a patch that is to be applied
++struct CNewPatch3
++{
++	CNewPatch3() : pNext(0), pStorage(0), pSummary(0) {}
++	CNewPatch3*     pNext;
++	MsiString       strPackage;      // where it came from
++	MsiString       strTempCopy;     // what is read
++	MsiString       strId;
++	MsiString       strOld;          // the patches it makes obsolete
++	MsiString       strTransforms;   // those of its transforms that are for this product
++	PMsiStorage     pStorage;
++	PMsiSummaryInfo pSummary;
++};
+=1 3630 2
++												const ICHAR* szProductKey, Bool fApplyExisting, const ICHAR* szCurrentDirectory, iuiEnum iuiLevel,
++												const IMsiString& ristrRemovePatches, CText& rReinstall, CText& rAdd)
++{
++	CList3<CPatchUsed3> patchesUsed;    // when patches are removed: those that made the product what it is
+=1 3634 5
++	CList3<CNewPatch3> patchesNew;      // PATCH may name several, with semicolons between them
+=1 3643 7
++	MsiString strPackages(ristrPatchPackage.GetString());
++	while(strPackages.TextSize())
++	{
++		MsiString strPackage = strPackages.Extract(iseUpto, ';');
++		if(!strPackages.Remove(iseIncluding, ';'))
++			strPackages = g_MsiStringNull;
++		if(!strPackage.TextSize())
++			continue;
++		CNewPatch3* pNew = patchesNew.Add();
++		if(!pNew)
++			return PostInitializeError(0, *strPackage, ieiPatchPackageOpenFailed);
++		pNew->strPackage = strPackage;
++		const IMsiString& ristrNewPackage = *pNew->strPackage;
++
+=1 3652 11
++		Bool fURL = IsURL(ristrNewPackage.GetString(), NULL);
+=1 3664 5
++			DWORD dwStat = CopyTempDatabase(ristrNewPackage.GetString(), *&pNew->strTempCopy, fRemovable, *&strVolume, m_riServices, stPatch);
+=1 3670 3
++				DEBUGMSGV1(TEXT("Original patch ==> %s"), ristrNewPackage.GetString());
++				DEBUGMSGV1(TEXT("Patch we're running from ==> %s"), pNew->strTempCopy);
++
++				AddFileToCleanupList(pNew->strTempCopy);
+=1 1496 3
++				pNew->strTempCopy = ristrNewPackage;
++				ristrNewPackage.AddRef();
++				DEBUGMSGV1(TEXT("Unable to create a temp copy of patch '%s'."), ristrNewPackage.GetString());
+=1 3683 5
++		pError = OpenAndValidateMsiStorageRec(fURL ? ristrNewPackage.GetString() : pNew->strTempCopy, stPatch, m_riServices, *&pNew->pStorage, /* fCallSAFER = */ true, /* szFriendlyName = */ ristrNewPackage.GetString(), /* phSaferLevel = */ &hSaferLevel);
+=1 3689 3
++			return PostInitializeError(pError,ristrNewPackage,ieiInitError);
+=1 3693 5
++			AssertRecord(pNew->pStorage->GetName(*&pNew->strTempCopy));
+=1 3699 3
++		if ((pError = pNew->pStorage->CreateSummaryInfo(0, *&pNew->pSummary)))
+=1 3703 2
++			return PostInitializeError(pError,ristrNewPackage,ieiPatchPackageInvalid);
++		}
++
++		ieiStat = IsValidPatchStorage(*pNew->pStorage, *pNew->pSummary);
+=1 3709 2
++			pError = PostError(Imsg(idbgNotPatchStorage),ristrNewPackage);
++			return PostInitializeError(pError,ristrNewPackage,ieiStat);
+=1 3713 8
++				return PostInitializeError(pError, ristrNewPackage, ieiPatchPackageInvalid);
+=1 3722 4
++		pNew->strOld = pNew->pSummary->GetStringProperty(PID_REVNUMBER);
++		pNew->strId = pNew->strOld.Extract(iseFirst,38);
++		pNew->strOld.Remove(iseFirst,38);
+=1 3729 3
++
++	// every patch of the product in its order. Without new ones and without removal nothing changes there.
++	CList3<CPlan3> plan;
++	CPlan3* p;
+=1 3734 3
++		ListPatches3(szProductKey, plan);
++	}
++	int iNew = 0;
++	CNewPatch3* pNew;
++	for(pNew = patchesNew.First(); pNew; pNew = pNew->pNext)
++	{
++		if((p = plan.Add()) == 0)
++			return PostInitializeError(0, *pNew->strPackage, ieiPatchPackageOpenFailed);
++		p->strCode.Set(pNew->strId);
++		p->strPackage.Set(pNew->strTempCopy);
++		p->iNew = iNew++;
++		p->iOrder = plan.Count();
++	}
++	if((iNew || ristrRemovePatches.TextSize()) && !PlanPatches3(m_riServices, riDatabase, ristrRemovePatches.GetString(), plan))
++	{
++		// as Windows Installer 2: the new ones last, and what they name as obsolete goes
++		DEBUGMSG(TEXT("The patches cannot be put in an order; the new ones are applied after the others."));
++		int iPosition = 0;
++		for(p = plan.First(); p; p = p->pNext)
++		{
++			p->iOrder = iPosition++;
++			p->dwState = p->iNew < 0 ? p->dwOldState : MSIPATCHSTATE_APPLIED;
++			if(p->iNew < 0 && ristrRemovePatches.Compare(iscWithinI, p->strCode))
++				p->dwState = 0;
++			for(pNew = patchesNew.First(); pNew && p->iNew < 0; pNew = pNew->pNext)
++				if(pNew->strOld.Compare(iscWithinI, p->strCode))
++					p->dwState = 0;
++			for(CPlan3* pOther = plan.First(); pOther != p; pOther = pOther->pNext)
++				if(p->iNew >= 0 && !lstrcmpi(pOther->strCode, p->strCode))
++					p->dwState = 0;           // already applied, don't need to apply again
++		}
++	}
++	OrderPatches3(plan);
++
++	for(p = plan.First(); p; p = p->pNext)
++	{
++		if(p->dwOldState != MSIPATCHSTATE_APPLIED || !ristrRemovePatches.TextSize())
++			continue;
++		CPatchUsed3* pUsed = patchesUsed.Add();
++		if(pUsed && p->strPackage.Length())
++		{
++			pUsed->strPackage.Set(p->strPackage);
++			pUsed->strTransforms.Set(p->strTransforms);
+=1 1261 3
++	int cPatches = plan.Count();
++	for(int iOrder = 0; iOrder < cPatches; iOrder++)
++	{
++		for(p = plan.First(); p && p->iOrder != iOrder; p = p->pNext)
++			;
++		if(!p)
++			continue;
++		MsiString strCode((const ICHAR*)p->strCode);
++		pNew = 0;
++		if(p->iNew >= 0)
++		{
++			pNew = patchesNew.First();
++			for(int iSkip = p->iNew; iSkip; iSkip--)
++				pNew = pNew->pNext;
++		}
++
++		if(!p->dwState)
++		{
++			if(!pNew && (pError = CachePatchInfo(riDatabase,*strCode,g_MsiStringNull,g_MsiStringNull,g_MsiStringNull,
++															 g_MsiStringNull,g_MsiStringNull,1,1,iPatchSequence++)) != 0)
+=1 3765 1 -2
+=1 9921 3
++		if(pNew)
++		{
+=1 3886 1 -2
++			if(p->dwState == MSIPATCHSTATE_APPLIED)
++			{
++				MsiString strNewTransforms = pNew->pSummary->GetStringProperty(PID_LASTAUTHOR);
+=1 3887 3 -1
++				ieiStat = InitializeTransforms(riDatabase,pNew->pStorage,*strNewTransforms, fFalse, &strValidTransforms,true,false,true,0,szCurrentDirectory,0,0,0,0);
+=1 3869 2 -1
++					pError = PostError(Imsg(idbgInvalidPatchTransform));
++					return PostInitializeError(pError,*pNew->strPackage,ieiPatchPackageInvalid);
++				}
++
++				if(!strValidTransforms.TextSize())
++					return PostInitializeError(pError,*pNew->strPackage,ieiNotValidPatchTarget);
++				pNew->strTransforms = strValidTransforms;
++			}
++
++			PMsiPath pPackagePath(0);
++			MsiString strPackageName;
++			if((pError = m_riServices.CreateFilePath(pNew->strPackage,*&pPackagePath,*&strPackageName)) != 0)
++				return PostInitializeError(pError,*pNew->strPackage,ieiPatchPackageOpenFailed);
++
++			// set up patch registration record - will be dispatched by PublishProduct
++			MsiString strSourceList = pNew->pSummary->GetStringProperty(PID_KEYWORDS);
++
++			if((pError = CachePatchInfo(riDatabase,*strCode,*strPackageName,*strSourceList,*strValidTransforms,
++												 *pNew->strTempCopy, *pNew->strPackage, 0, p->dwState == MSIPATCHSTATE_APPLIED ? 0 : p->dwState, iPatchSequence++,
++												 1000 + p->iNew /* after those of the product, as they were named */)) != 0)
++				return PostInitializeError(pError,*pNew->strPackage,ieiPatchPackageInvalid);
+=1 9921 3
++		if(p->dwState != MSIPATCHSTATE_APPLIED)
++		{
++			// others have taken its place, but it stays on the machine
++			if((pError = CachePatchInfo(riDatabase,*strCode,g_MsiStringNull,g_MsiStringNull,g_MsiStringNull,
++												 g_MsiStringNull,*MsiString((const ICHAR*)p->strPackage),
++												 p->dwState == p->dwOldState ? 1 : 2,p->dwState,iPatchSequence++)) != 0)
+=1 3765 1 -2
+=1 9921 3
+=1 3779 4 -2
++			MsiString strPatchPackage = (const ICHAR*)p->strPackage;
++
+=1 3785 52 -2
++						pError = ResolveSource(p->strCode, true, 0, iuiLevel, fTrue, &strPatchSource, &strDummy);
+=1 3838 6 -2
++						AssertNonZero(GetPatchInfo(p->strCode, TEXT("PackageName"), rgchPatchPackageName));
+=1 3845 41 -2
++		// the transforms that counted for the product when it was applied; one that comes back finds them again
++		bool fWasApplied = p->dwOldState == MSIPATCHSTATE_APPLIED && p->strTransforms.Length();
++		MsiString strTransforms((const ICHAR*)p->strTransforms), strValidTransforms;
++		if(!fWasApplied)
++			strTransforms = pExistingPatchSummaryInfo->GetStringProperty(PID_LASTAUTHOR);
+=1 3937 3
++		if(ieiSuccess == InitializeTransforms(riDatabase,pExistingPatchStorage,*strTransforms,
++														  fWasApplied ? fTrue : fFalse,&strValidTransforms, true, false, true, 0, szCurrentDirectory,0,0,0,0) &&
+=1 3893 3 -3
++			if((pError = CachePatchInfo(riDatabase,*strCode,g_MsiStringNull,
++												 g_MsiStringNull,fWasApplied ? *strTransforms : *strValidTransforms,
+=1 3898 1 -3
++												 fWasApplied ? 1 : 2, 0, iPatchSequence++)) != 0)
+=1 3865 1 -2
+=1 3903 4 -3
++			if((pError = CachePatchInfo(riDatabase,*strCode,g_MsiStringNull,g_MsiStringNull,g_MsiStringNull,
++												 g_MsiStringNull,g_MsiStringNull,1,1,iPatchSequence++)) != 0)
+=1 3865 1 -2
+=1 1261 3
++	// the features that the new ones change
++	for(pNew = patchesNew.First(); pNew && fApplyExisting; pNew = pNew->pNext)
++	{
++		// (opened once more: the transforms of pStorage are in use)
++		PMsiStorage pAgain(0);
++		if(pNew->strTransforms.TextSize() && OpenAndValidateMsiStorage(pNew->strTempCopy, stPatch, m_riServices, *&pAgain, false, 0, 0) == ERROR_SUCCESS)
++			PatchedFeatures3(m_riServices, riDatabase, *pAgain, pNew->strTransforms, szProductKey, rReinstall, rAdd);
++	}
++
++	// what only the removed patches had is still in the package's tables, to be taken away
++	if(ristrRemovePatches.TextSize())
++	{
++		PMsiStorage pPackage(riDatabase.GetStorage(1));
++		PMsiDatabase pOriginal(0), pPatched(0);
++		if(pPackage && (pError = m_riServices.CreateDatabaseFromStorage(*pPackage, fTrue, *&pOriginal)) == 0 &&
++			(pError = m_riServices.CreateDatabaseFromStorage(*pPackage, fTrue, *&pPatched)) == 0 &&
++			(pError = CreateNewPatchTableSchema(*pPatched)) == 0)
++		{
++			for(CPatchUsed3* pUsed = patchesUsed.First(); pUsed; pUsed = pUsed->pNext)
++			{
++				PMsiStorage pUsedStorage(0);
++				if(OpenAndValidateMsiStorage(pUsed->strPackage, stPatch, m_riServices, *&pUsedStorage, false, 0, 0) == ERROR_SUCCESS)
++					InitializeTransforms(*pPatched, pUsedStorage, *MsiString((const ICHAR*)pUsed->strTransforms), fTrue, 0, true, false, true, 0, szCurrentDirectory, 0, 0, 0, 0);
++			}
++			KeepAdded3(m_riServices, *pOriginal, *pPatched, riDatabase, szProductKey);
++		}
++		if(pError)
++			return PostInitializeError(pError,ristrRemovePatches,ieiPatchPackageInvalid);
+=1 3967 136
 +#if defined(_ALPHA_) || defined(_ARM_)  // ARM: as on Alpha
 +	// (PiXP, ARM64: as XP's 64-bit Installer, the IA64 build, not as Alpha: an Intel package is an x86 package,
 +	// installed in the 32-bit views of the registry and the folders with its custom actions in the x86 helper,
@@ -61,7 +392,19 @@
 +#ifdef _ARM64_
 +		return ieiPlatformUnsupported;  // PiXP: an Itanium package does not run on ARM64
 +#endif
-=1 4141 13479
+=1 4141 2756
++	case ieiPatchRemovalUnsupported: return ERROR_PATCH_REMOVAL_UNSUPPORTED;
++	case ieiUnknownPatch: return ERROR_UNKNOWN_PATCH;
++	case ieiPatchRemovalDisallowed: return ERROR_PATCH_REMOVAL_DISALLOWED;
+=1 6897 206
++	IPROPNAME_MSIPATCHREMOVE,
+=1 7103 7090
++					// one that goes with the patch that brought it: nothing of it stays registered
++					bool fDropped = MsiString(m_piComponentCursor->GetString(m_colComponentCondition)).Compare(iscExact, CONDITION_DROPPED3) != 0;
+=1 14193 33
++						if (fDropped && iisAction == iisAbsent)
++							iRequestedSelectState = iisAbsent;
+=1 14226 3394
 +#if defined(_ARM_)
 +// PiXP: whether a file is an image of x86 code (its machine in the header). A file that cannot be read, or is
 +// no image, is not.

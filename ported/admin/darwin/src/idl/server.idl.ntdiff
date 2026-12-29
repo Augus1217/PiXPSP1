@@ -1,0 +1,20 @@
+#ntdiff nt/admin/darwin/src/idl/server.idl
+#sha256 1527c32a9e2de4372da8abd5ce3a62b50aeae404ea18eec1bb7700effcf77abc
+#crlf
+=1 1 211
++
++	// Windows Installer 3; at the end, so that the others keep their numbers
++	[local]
++	UINT SourceListChange([in, string] const ichar *szCode, [in, string, unique] const ichar *szSid, [in] DWORD dwContext, [in] DWORD dwOptions, [in] int iOperation,
++		[in] DWORD dwDiskOrIndex, [in, string, unique] const ichar *szText, [in, string, unique] const ichar *szPrompt);
++	[call_as(SourceListChange)]
++	HRESULT SourceListChangeRemote([in, string] const ichar *szCode, [in, string, unique] const ichar *szSid, [in] DWORD dwContext, [in] DWORD dwOptions, [in] int iOperation,
++		[in] DWORD dwDiskOrIndex, [in, string, unique] const ichar *szText, [in, string, unique] const ichar *szPrompt, [out] unsigned int *retVal);
++
++	[local]
++	UINT SourceListSetInfo([in, string] const ichar *szCode, [in, string, unique] const ichar *szSid, [in] DWORD dwContext, [in] DWORD dwOptions,
++		[in, string] const ichar *szProperty, [in, string, unique] const ichar *szValue);
++	[call_as(SourceListSetInfo)]
++	HRESULT SourceListSetInfoRemote([in, string] const ichar *szCode, [in, string, unique] const ichar *szSid, [in] DWORD dwContext, [in] DWORD dwOptions,
++		[in, string] const ichar *szProperty, [in, string, unique] const ichar *szValue, [out] unsigned int *retVal);
+=1 212 6

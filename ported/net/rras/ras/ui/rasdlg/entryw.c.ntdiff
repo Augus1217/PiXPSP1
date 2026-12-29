@@ -1,0 +1,7 @@
+#ntdiff nt/net/rras/ras/ui/rasdlg/entryw.c
+#sha256 b4a29708240dfdeb31a7b20c26e819493da97dc7e0c3992e3710bedf6ab3f910
+#crlf
+=1 1 2850
++        // PiXP: the firewall is off unless somebody asks for it
++        Button_SetCheck( pInfo->hwndDtCbFirewall, FALSE );
+=1 2852 2994

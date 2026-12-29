@@ -1,0 +1,9 @@
+#ntdiff nt/net/config/shell/netsetup/icsupgrd.h
+#sha256 4abdbdefa0dac295c417ff85d8ebc9d2ae56bfffb59dc60bfe44b01d56f25406
+#crlf
+=1 1 151
++  // flag to tell that every LAN connection gets the firewall (PiXP: InternetConnectionFirewall = *)
++  BOOL fFirewallEveryLan;
+=1 152 85
++    HRESULT AddEveryLanToFirewallList();
+=1 237 21

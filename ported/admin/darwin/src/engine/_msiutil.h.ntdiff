@@ -1,0 +1,14 @@
+#ntdiff nt/admin/darwin/src/engine/_msiutil.h
+#sha256 1a977fb456b84ad8fd1c995ded7019fbd1335f067fed49667af259c0aa4aa198
+#crlf
+=1 1 412
++typedef INT (WINAPI *INSTALLUI_HANDLER_RECORD3)(LPVOID pvContext, UINT iMessageType, MSIHANDLE hRecord);
+=1 412 7
++	INSTALLUI_HANDLER_RECORD3 m_pfnHandlerRecord;   // takes the message as a record
+=1 419 11
++	INSTALLUI_HANDLERW SetExternalHandler(INSTALLUI_HANDLERW pfnHandlerW, INSTALLUI_HANDLERA pfnHandlerA, DWORD dwMessageFilter, LPVOID pvContext, INSTALLUI_HANDLER_RECORD3 pfnHandlerRecord = 0, bool fRecord = false);
+=1 431 381
++	void KeepLayout() { m_fKeepLayout = true; }     // the caller's own template: nothing is moved
+=1 812 26
++	bool          m_fKeepLayout;
+=1 838 500

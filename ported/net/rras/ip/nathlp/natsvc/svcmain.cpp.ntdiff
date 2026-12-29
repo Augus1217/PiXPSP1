@@ -1,0 +1,11 @@
+#ntdiff nt/net/rras/ip/nathlp/natsvc/svcmain.cpp
+#sha256 213648e6d6fb71caa4ad91163b1af5320471c91c2622faa08e708d7bcb7d4606
+#crlf
+=1 1 1853
++            // (PiXP has no RasMan service, which needs PPP: the firewall and the sharing
++            // of a LAN connection work without it, there is no other connection)
++        }
++        else {
+=1 1857 1 4
+=1 402 3
+=1 1860 209

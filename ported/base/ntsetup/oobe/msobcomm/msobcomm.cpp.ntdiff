@@ -1,0 +1,11 @@
+#ntdiff nt/base/ntsetup/oobe/msobcomm/msobcomm.cpp
+#sha256 8c3093f62c9eb69b8dcbee228bc997ec54b7bc5b85043f92743b4504061a60a1
+#crlf
+=1 1 1861
++    // PiXP: the firewall is off unless [Homenet] of the answer file asks for it
++    //
+=1 1931 2
++        *pfRebootRequired = FALSE;
++    }
++    return S_OK;
+=1 1861 295

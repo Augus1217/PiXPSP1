@@ -1,0 +1,7 @@
+#ntdiff nt/admin/darwin/src/engine/sources.inc
+#sha256 077ad67992fc80b19d770d1c683853805b48c418b970a70edaf891cd8f98b8d3
+#crlf
+=1 1 88
++	..\msi3.cpp \
++	..\msi3p.cpp \
+=1 89 11

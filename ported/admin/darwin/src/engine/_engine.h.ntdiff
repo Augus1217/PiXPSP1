@@ -1,0 +1,12 @@
+#ntdiff nt/admin/darwin/src/engine/_engine.h
+#sha256 0e8c3b25d51afb8e283459d5c99edc95372ec6602ebece5779ab3dcb6c133d5d
+#crlf
+=1 1 1246
++										  iuiEnum iuiLevel, const IMsiString& ristrRemovePatches, class CText& rReinstall, class CText& rAdd);
++	ieiEnum      CheckPatchRemoval(const ICHAR* szProductKey, const IMsiString& ristrRemovePatches);
+=1 1248 37
++										const IMsiString& ristrSourcePath, int iExisting, int iUnregister,
++										int iSequence, int iRow = -1);
+=1 1287 149
++	int           m_colPatchCachePlace;
+=1 1436 560

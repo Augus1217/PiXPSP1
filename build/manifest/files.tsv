@@ -287,6 +287,7 @@ aic78u2.sys	system32\drivers	gap:cannot be attached: SCSI and RAID adapters on P
 aic78xx.sys	system32\drivers	gap:cannot be attached: SCSI and RAID adapters on PCI (pnpscsi.inf); no source in XP's or Server 2003's tree	gap:cannot be attached: SCSI and RAID adapters on PCI (pnpscsi.inf); no source in XP's or Server 2003's tree	
 airplane.bmp	source	cd	cd	
 aleabanr.gif	source	cd	cd	
+alg.exe	system32	comp:net/homenet/alg/exe	comp:net/homenet/alg/exe	
 align1.out	source	gap:printer data: description data of the CD's inbox printers (ntprint.inf); no inbox printers are shipped yet (GAPS.md)	gap:printer data: description data of the CD's inbox printers (ntprint.inf); no inbox printers are shipped yet (GAPS.md)	
 align2.out	source	gap:printer data: description data of the CD's inbox printers (ntprint.inf); no inbox printers are shipped yet (GAPS.md)	gap:printer data: description data of the CD's inbox printers (ntprint.inf); no inbox printers are shipped yet (GAPS.md)	
 aliide.sys	system32\drivers	gap:cannot be attached: IDE controllers (mshdc.inf); no source in XP's or Server 2003's tree	gap:cannot be attached: IDE controllers (mshdc.inf); no source in XP's or Server 2003's tree	
@@ -3223,6 +3224,7 @@ hmove.cur	source	cd	cd
 hnesw.cur	source	cd	cd	
 hnetcfg.dll	system32	comp:net/homenet/config/dll	comp:net/homenet/config/dll	
 hnetcfg.mof	system32\wbem	comp:net/homenet/config/mof	comp:net/homenet/config/mof	
+hnetmon.dll	system32	comp:net/homenet/netsh	comp:net/homenet/netsh	
 hnetwiz.dll	system32	comp:shell/ext/hnw/wizard/dll	comp:shell/ext/hnw/wizard/dll	
 hnetwiz_selfreg.inf	source	gap:not in the lists of this platform	gap:not in setup's lists: on the ARM64 card until card 67 only because its old script copied every file ever staged; setup installed none of them (the installs of cards 67 and 68 have the same files, 2026-12-25)	
 hnodrop.cur	source	cd	cd	
@@ -3983,8 +3985,8 @@ ipforwd.mib	source	cd	cd
 iphlpapi.dll	system32	comp:net/tcpip/apis/iphlpapi/dll	comp:net/tcpip/apis/iphlpapi/dll	
 ipinip.sys	system32\drivers	comp:net/rras/ip/ipinip	comp:net/rras/ip/ipinip	
 ipmontr.dll	system32	gap:unresolved	comp:net/rras/netsh/ip/ipmon	
-ipnat.sys	system32\drivers	gap:source not in the list: xp:net/rras/ip/nat (installed by netrass.inf)	gap:source not in the list: xp:net/rras/ip/nat (installed by netrass.inf)	
-ipnathlp.dll	system32	gap:source not in the list: xp:net/rras/ip/nathlp/dll (installed by defltwk.inf)	gap:source not in the list: xp:net/rras/ip/nathlp/dll (installed by defltwk.inf)	
+ipnat.sys	system32\drivers	comp:net/rras/ip/nat	comp:net/rras/ip/nat	
+ipnathlp.dll	system32	comp:net/rras/ip/nathlp/dll	comp:net/rras/ip/nathlp/dll	
 ipp_0000.inc	Web\printers	comp:printscan/print/spooler/inetsrv	comp:printscan/print/spooler/inetsrv	
 ipp_0001.asp	Web\printers	comp:printscan/print/spooler/inetsrv	comp:printscan/print/spooler/inetsrv	
 ipp_0002.asp	Web\printers	comp:printscan/print/spooler/inetsrv	comp:printscan/print/spooler/inetsrv	
