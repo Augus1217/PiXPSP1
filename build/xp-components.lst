@@ -1568,6 +1568,12 @@ termsrv/admtools/shadow
 termsrv/admtools/shutdown
 termsrv/admtools/tskill
 termsrv/admtools/tscc/cfgcomp
+termsrv/setup/lib/unicode
+termsrv/admtools/tscc/sdk/xss/lib
+termsrv/admtools/tscc/snapin
+termsrv/admtools/winutils/tsadmin
+termsrv/newclient/tsmmc/multihst/win32
+termsrv/newclient/tsmmc/snapin/win32
 termsrv/admtools/remotepage
 termsrv/wmi/tscfgwmi
 termsrv/remdsk/common

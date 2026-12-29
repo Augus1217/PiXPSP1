@@ -1,0 +1,8 @@
+#ntdiff ws03/termsrv/admtools/tscc/snapin/tsprsht.cpp
+#sha256 57f02992e5f05df787599558a05e47bdad0eee5397ea4afbedcdeff815880178
+#crlf
+=1 1 537
++    HRESULT hr = pCfgcomp->SetUserConfig( m_pResNode->GetConName( ) , sizeof( USERCONFIG ) , &uc , pdwStatus ) /* PiXP: XP's cfgbkend checks the size */;
+=1 539 287
++                if (FALSE) // (PiXP: p.fPolicyFipsEnabled, a policy XP's regapi does not have)
+=1 827 5300

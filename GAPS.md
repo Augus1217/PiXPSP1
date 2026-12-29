@@ -1,6 +1,6 @@
 # Gaps
 
-What is open in PiXPSP1, as of 2026-12-28. Remove an entry when it is closed; git keeps the history.
+What is open in PiXPSP1, as of 2026-12-29. Remove an entry when it is closed; git keeps the history.
 
 - What XP has that a card does not, file by file, and what was left out on purpose:
   [`MISSING-COMPONENTS.md`](MISSING-COMPONENTS.md).
@@ -18,7 +18,9 @@ again for it. The dates are those of the last finding.
 | 32-bit HAL | A DMA scatter/gather list over a chain of buffers is wrong, and its size is counted too small. Corrected on ARM64 only. [Resume prompt](clanker/resumes/scatter-gather-arm32.md) | 12-28 |
 | Pi 5 | One screen size only, the one the boot firmware picked. [Resume prompt](clanker/resumes/pi5-scaler-handover.md) | 12-28 |
 | Pi 5 | The processor clock reads 1500 MHz. Not looked into | 12-28 |
-| Remote Desktop | Reconnecting, two users, Switch User and the hand-over to the console differ from XP; the console can come back at 640x480. [Map and order of work](clanker/docs/remote-desktop-map.md); winlogon work has begun | 12-28 |
+| Remote Desktop, boards | The console can come back at 640x480. `bcmvideo` now records the mode it was asked for and its answer; the next time it happens, that says why. [Map](clanker/docs/remote-desktop-map.md), section 6 | 12-29 |
+| Remote Desktop, a board | A connection dropped once after about 90 s without input. No timer of XP's explains it | 12-28 |
+| 32-bit | Users whose first logon was before the RPC fix of 2026-12-28 have no theme settings: their theme goes at a Remote Desktop takeover. Choosing Windows XP style once in Display Properties should cure it (not tried); new users are fine | 12-29 |
 | ARM64 programs | OpenTTD ends as it starts: its MIDI driver, or the MIDI output under it. `ttd.exe -m null` starts | 12-28 |
 | ARM64, Pi 4 | A board of 2 GB or more gives Windows the first gigabyte only (`arcfw/arm/jxmemory.c` reads the full size on a Pi 5 alone) | 12-22 |
 | ARM64, Pi | The time is not kept over a power-off: the HAL has no firmware variables (`halmisc.c`) | 12-12 |
@@ -70,6 +72,8 @@ again for it. The dates are those of the last finding.
 
 **Known limits of what is there**
 
+- Remote Desktop: with switching of users off, a smart card logon is handed to session 0 without the card's name.
+- The Terminal Services panels have no help files (`tsadmin.chm`, `tscc.chm`): F1 finds nothing.
 - `oleaut32` (Wine's) loads no GIF, JPEG or PNG through `OleLoadPicture`. GDI+ has no TIFF, and draws Arabic, Hebrew,
   Indic and Thai text without their shaping.
 - MFC on ARM64 lacks the 64-bit ODBC lengths. DAO does not work on either port.
@@ -93,8 +97,9 @@ Works in an emulator, or is written and could not be tried there:
 - NVMe drives of 4096-byte sectors, and drives behind a PCI Express switch
 - the temperatures and fan speed of PiXP Hardware Sensors, against a second thermometer
 - the Recovery Console with a USB keyboard
+- Remote Desktop as rebuilt on 2026-12-28, Remote Assistance and the Terminal Services panels
 
-Tried nowhere: `chkdsk`, compression and encryption of NTFS on ARM64; exFAT files above 4 GB and volumes above
+Tried nowhere: Remote Desktop on a member of a domain; `chkdsk`, compression and encryption of NTFS on ARM64; exFAT files above 4 GB and volumes above
 32 GB; IPv6 beyond `ping6 ::1`; a kernel debugger attached to either port.
 
 ## Left out on purpose

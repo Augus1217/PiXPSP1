@@ -1,0 +1,6 @@
+#ntdiff ws03/termsrv/admtools/tscc/snapin/twiz.cpp
+#sha256 7ae13ebf38c193a25ea80aa09f4e8331fde70440aff65c3813f51df77e559fcc
+#crlf
+=1 1 2861
++        // PiXP: g_uc.fCursorBlinkDisabled = 1; (not in XP's USERCONFIG)       
+=1 2863 125

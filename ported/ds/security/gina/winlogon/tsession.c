@@ -443,6 +443,32 @@ Routine Description:
     }
 }
 
+//
+// The desktop with the input, for the trace
+//
+
+VOID
+TsTraceDesktop(
+    PCSTR Where
+    )
+{
+    WCHAR Name[64];
+    DWORD Length;
+    HDESK hDesk;
+
+    hDesk = OpenInputDesktop(0, FALSE, MAXIMUM_ALLOWED);
+    if (hDesk == NULL) {
+        TsTrace("%s: no input desktop, %lu", Where, GetLastError());
+        return;
+    }
+
+    if (GetUserObjectInformationW(hDesk, UOI_NAME, Name, sizeof(Name), &Length)) {
+        TsTrace("%s: input desktop %S", Where, Name);
+    }
+
+    CloseDesktop(hDesk);
+}
+
 /***************************************************************************\
 *
 * RAS connections of others
@@ -744,6 +770,7 @@ TsDisconnected(
     )
 {
     pTerm->fDisconnected = TRUE;
+    TsTraceDesktop("disconnected");
     TsLimitVisuals(pTerm, VisualsDisconnect);
 
     //
@@ -805,6 +832,7 @@ TsReconnected(
     }
 
     pTerm->fDisconnected = FALSE;
+    TsTraceDesktop("reconnected");
 
     ShellNotifyThemeUserChange(pTerm, SHELL_ULT_TSRECONNECT, NULL);
 

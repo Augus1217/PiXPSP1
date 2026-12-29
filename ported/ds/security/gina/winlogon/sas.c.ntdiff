@@ -1,7 +1,86 @@
 #ntdiff w2k/private/windows/gina/winlogon/sas.c
 #sha256 30f0bb02083303ad5bda03fc322d6dd3b018e3263d925a99a2c3c6005c698a7c
 #crlf
-=1 1 653
+=1 1 570
++//
++// g_fSetupRunning: ExecuteSetup waits for the GUI setup (winlogon.c)
++// g_fWakingUp: SleepSystem is back from the sleeping state, but not done
++//
++
++BOOL g_fSetupRunning = FALSE;
++static BOOL g_fWakingUp = FALSE;
++
++//
++// Whether a program has DirectDraw's exclusive mode: DirectDraw holds the
++// second mutex for as long, and the first one guards looking at it.
++//
++
++static
++BOOL
++IsDirectDrawExclusive(
++    VOID
++    )
++{
++    HANDLE hCheck;
++    HANDLE hMode;
++    DWORD dwWait;
++    BOOL fExclusive = FALSE;
++
++    hCheck = OpenMutexW(SYNCHRONIZE, FALSE, L"__DDrawCheckExclMode__");
++    if (hCheck == NULL) {
++        return(FALSE);
++    }
++
++    dwWait = WaitForSingleObject(hCheck, 30);
++    if ((dwWait == WAIT_OBJECT_0) || (dwWait == WAIT_ABANDONED)) {
++
++        hMode = OpenMutexW(SYNCHRONIZE, FALSE, L"__DDrawExclMode__");
++        if (hMode != NULL) {
++
++            dwWait = WaitForSingleObject(hMode, 0);
++            if (dwWait == WAIT_TIMEOUT) {
++                fExclusive = TRUE;
++            } else if ((dwWait == WAIT_OBJECT_0) || (dwWait == WAIT_ABANDONED)) {
++                ReleaseMutex(hMode);
++            }
++            CloseHandle(hMode);
++        }
++        ReleaseMutex(hCheck);
++    }
++    CloseHandle(hCheck);
++
++    return(fExclusive);
+=1 568 33
++
++            //
++            // As XP: the GUI setup leaves only Windows+U, and no hot key
++            // counts while the machine wakes up
++            //
++
++            if (g_fSetupRunning && (wParam != 6)) {
++                return(DefWindowProc(hwnd, message, wParam, lParam));
++            }
++
++            if (g_fWakingUp) {
++                return(0);
++            }
+=1 601 46
++            if (wParam == 5)
++            {
++                //
++                // Not while a DirectDraw program has the whole screen under
++                // the Welcome screen design
++                //
++
++                if (!pTerm->Gina.pShellIsFriendlyUIActive ||
++                    !pTerm->Gina.pShellIsFriendlyUIActive() ||
++                    !IsDirectDrawExclusive()) {
++                    return(SendMessage(hwnd, WM_LOGONNOTIFY, LOGON_LOCKWORKSTATION, 0));
+=1 643 4
++            if (wParam == 6)
++            {
++                return(SendMessage(hwnd, WM_LOGONNOTIFY, LOGON_ACCESSNOTIFY, ACCESS_UTILITYMANAGER));
+=1 645 9
 +            //
 +            // What concerns the session (tsession.c)
 +            //
@@ -35,4 +114,29 @@
 +                    // (without Terminal Services: TsSessionNotify has it otherwise)
 +                    //
 +
-=1 871 395
+=1 871 169
++BOOL bRegisteredLock;
++BOOL bRegisteredUtilMan;
+=1 1040 69
++    //
++    // The two of XP: Windows+L locks the workstation (or goes to the Welcome
++    // screen), Windows+U starts the utility manager
++    //
++
++    bRegisteredLock = RegisterHotKey(hwnd, 5, MOD_WIN, 'L');
++    bRegisteredUtilMan = RegisterHotKey(hwnd, 6, MOD_WIN, 'U');
+=1 1108 36
++    if (bRegisteredLock) {
++        UnregisterHotKey(hwnd, 5);
++    }
++
++    if (bRegisteredUtilMan) {
++        UnregisterHotKey(hwnd, 6);
+=1 1142 77
++    g_fWakingUp = TRUE;
+=1 1218 23
++        g_fWakingUp = FALSE;
+=1 1240 22
++
++        g_fWakingUp = FALSE;
+=1 1262 4

@@ -132,4 +132,12 @@
 +        DebugLog((DEB_ERROR, "Could not create the reconnect event\n"));
 +        LocalFree(pTerm);
 =1 1091 4
-=1 1105 271
+=1 1105 197
++        g_fSetupRunning = TRUE;
+=1 1302 1
++        g_fSetupRunning = FALSE;
+=1 1303 16
++            g_fSetupRunning = TRUE;
+=1 1319 1
++            g_fSetupRunning = FALSE;
+=1 1320 56

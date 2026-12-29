@@ -1,7 +1,12 @@
 #ntdiff nt/mergedcomponents/setupinfs/syssetup.inx
 #sha256 fae5ac3727e23d4b6e797e9f518dcfa08e6a6e89953d409aba7d6e12551f99c6
 #crlf
-=1 1 288
+=1 1 274
++; PiXP: the Terminal Services panels of Server 2003 (the user, 2026-12-28), as its tsoc.inf makes their shortcuts
++"Terminal Services Manager" = tsadmin.exe,tsadmin.exe,tsadmin.exe,0,"@%SystemRoot%\system32\tsadmin.exe,-10001","%SystemRoot%\system32\tsadmin.exe",10000
++"Terminal Services Configuration" = tscc.msc,"tscc.msc /s",tscc.dll,0,"@%SystemRoot%\system32\tscc.dll,-10001","%SystemRoot%\system32\tscc.dll",10000
++"Remote Desktops" = tsmmc.msc,"tsmmc.msc /s",mstsmmc.dll,3,"@%SystemRoot%\system32\mstsmmc.dll,-10001","%SystemRoot%\system32\mstsmmc.dll",10000
+=1 275 14
 +;PiXP: no Windows Update shortcut and no registration of iuctl.dll on ARM (@i): Windows Update is left out (the user, 2026-11-22, 2026-11-26)
 =1 289 1 0 @@:@i:
 =1 290 342
@@ -51,4 +56,9 @@
 +; installation its class {73E709EA-...} was not registered and every query that needs a provider failed with
 +; "Class not registered" (wmic os get caption); "wmiprvse /regserver" by hand set it right.
 +11,wbem,wmiprvse.exe,,,"/RegServer"
-=1 1179 87
+=1 1179 66
++; PiXP: the snap-ins of Terminal Services Configuration and Remote Desktops, and the control of the latter
++11,,tscc.dll,1
++11,,mstsmhst.dll,1
++11,,mstsmmc.dll,1
+=1 1245 21

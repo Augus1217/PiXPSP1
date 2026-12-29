@@ -20,6 +20,8 @@
 +    BOOL            fForcedLogoff;           // the next logon screen does not log on by itself
 +    BOOL            fSwitchFailed;           // the Welcome screen could not switch to a session
 +    BOOL            fLockAfterScreenSaver;   // LockWorkStation while the screen saver ran
-=1 567 64
+=1 567 17
++extern BOOL      g_fSetupRunning;
+=1 584 47
 +#include "tsession.h"
 =1 631 37

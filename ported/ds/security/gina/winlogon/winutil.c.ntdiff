@@ -1,4 +1,37 @@
 #ntdiff w2k/private/windows/gina/winlogon/winutil.c
 #sha256 32dce1f46bcf781eaf4de0a43513123e63343154703bb166fc1013c26fb58394
 #crlf
-=1 1 840
+=1 1 160
++    WCHAR           Name[64];
+=1 161 11
++        hPrevious = OpenInputDesktop(0, FALSE, MAXIMUM_ALLOWED);
++
++        //
++        // The thread a SAS comes from and the one that acts on it both get here for
++        // a switch of users, and the second may find the desktop of winlogon already
++        // there: that is never the one to go back to.
++        //
++
++        if (hPrevious != NULL &&
++            GetUserObjectInformationW(hPrevious, UOI_NAME, Name, sizeof(Name), &LengthNeeded) &&
++            _wcsicmp(Name, WINLOGON_DESKTOP_NAME) == 0)
++        {
++            TsTrace("two at once to the desktop of winlogon");
++            CloseDesktop(hPrevious);
++            hPrevious = NULL;
+=1 114 3
++            hPrevious = InterlockedExchangePointer((PVOID *)&pWS->hdeskPrevious, hPrevious);
++            if (hPrevious != NULL)
++            {
++                CloseDesktop(hPrevious);
++            }
++
++            hPrevious = pWS->hdeskPrevious;
++        }
++
++        if (hPrevious != NULL && !GetUserObjectInformation(  pWS->hdeskPrevious,
+=1 175 63
++        TsTrace("desktop %d to %d", pWS->ActiveDesktop, Desktop);
+=1 238 25
++    TsTrace("desktop %d not to %d: %lu", pWS->ActiveDesktop, Desktop, GetLastError());
+=1 263 578

@@ -1,13 +1,14 @@
-# Remote Desktop: how Windows XP does it, what the port does, what to build
+# Remote Desktop: how Windows XP does it, and what the port does
 
-Written 2026-12-28. Research only: nothing was built or run for it.
+The research was written 2026-12-28 before anything was built. The work it asked for was done on 2026-12-28 and 29 on both
+ports: section 7 says what exists, section 8 what was tested. Sections 1 and 5 describe the port **as it was before**.
 
 **Where each statement comes from.** *Source*: read in the XP SP1 tree (termsrv, win32k, msgina, shell) or, for the
 RDP drivers XP's tree lacks, in Server 2003's. *Binary*: read by disassembly of the XP CD's x86 `winlogon.exe`
 (516,608 bytes), for which there is no source; the hexadecimal numbers are addresses in that file. *Port*: read in
 the port's patches. Where something is a conclusion and not a reading, it says so.
 
-## 1. The short version
+## 1. The short version (before the work)
 
 1. Terminal Services, csrss, win32k and msgina of the port are XP's own source. The quirks come mostly from
    **winlogon**, which is Windows 2000's with some of XP's behaviour written in. XP moved a large part of Remote
@@ -117,12 +118,21 @@ locked, so that a stolen cookie does not open a locked session).
 
 - Switch User and Win+L make msgina post SAS type 10. winlogon releases the logon mutex, shows the Welcome screen through
   `ShellReturnToWelcome`, and acts on its answer. Over RDP the same call *disconnects* the client.
-- If the person chosen has a session, it is connected to the console. If not, the credentials wait on the pipe
-  `\\.\Pipe\TerminalServer\AutoReconnect` (open to SYSTEM only), the console is disconnected, and the winlogon of the new
-  console session collects them (`WlxQueryConsoleSwitchCredentials`), so nobody types twice. Design 0 uses the same pipe
-  for its transfer into session 0. In spite of its name, the pipe has nothing to do with automatic reconnect.
+- If the person chosen has a session, it is connected to the console. If not, msgina itself keeps the name and password, the
+  console is disconnected, and the winlogon of the new console session collects them
+  (`WlxQueryConsoleSwitchCredentials`), so nobody types twice. winlogon has no part in that.
+- The pipe `\\.\Pipe\TerminalServer\AutoReconnect` (open to SYSTEM only) is for **design 0 alone**: the transfer of a
+  remote logon into session 0. In spite of its name it has nothing to do with automatic reconnect. (The first version of
+  this document had Switch User use it as well; the source of msgina says otherwise.)
 - A session that is disconnected and not the console **waits before it shows a logon screen** (10351f3). Without that, two
   sessions would each run a Welcome screen.
+
+- The thread a SAS comes from and the thread that acts on it both switch to winlogon's desktop. In the port the second one
+  regularly found that desktop already there and remembered it as the user's: the session came back with a wallpaper and
+  nothing else. `SetActiveDesktop` now never remembers winlogon's own desktop. XP has no such guard.
+- Hot keys of XP's winlogon (binary 1023e34): Win+L (id 5) sends the same notice as `LockWorkStation`, except in
+  design 1 while a DirectDraw program has the whole screen. Win+U (id 6) starts `utilman.exe /debug`, also at the logon
+  screen. Windows 2000's has neither.
 
 ### 4.6 The display (source: `ntuser/kernel/misc.c`, `gre/drvsup.cxx`)
 
@@ -139,9 +149,9 @@ No limit on idle, connected or disconnected time. Keep-alive is **off**, and whe
 up to 100 ms, 50 ms while the user is typing. TCP is set not to delay. Encryption level 2. So **nothing in XP's
 defaults explains a drop after 90 seconds**, and slowness is not a wrong setting.
 
-## 5. The port against XP
+## 5. The port against XP, before the work
 
-From reading the port's patches. "Effect" is a conclusion unless it says *seen*.
+All seventeen rows are done. From reading the port's patches at the time. "Effect" is a conclusion unless it says *seen*.
 
 | # | XP | The port | Effect |
 |---|---|---|---|
@@ -169,55 +179,48 @@ before shutdown, and the hand-over of the same user's console session (*seen* in
 
 ## 6. The reported faults
 
-| Report | What this research says |
+| Report | State |
 |---|---|
-| Console at 640 by 480 after a session (Pi 4), "sets itself back to 640x480" (Pi 5) | Not proven. The route is 4.6. On a board, unlike in QEMU, the firmware can refuse a mode or give another scan line; `bcmvideo` then returns an error, and win32k falls back to 640 by 480. To prove it, the driver has to record the refusal itself. The Pi 5's firmware is already known to grant smaller sizes with the wrong scan line (GAPS.md, 2026-12-28), so there the list has one size and no 640 by 480 to fall back to: that report may be about the client's window, which has to be asked |
-| "A user needs to have logged in before" (Pi 5) | Not explained. Rows 3, 5 and 10 are the candidates. TermService also starts a minute after the console's winlogon, by XP's own design, so a connection in the first minute finds no listener |
-| Drop after about 90 s without input (once, on a board) | No timer of XP's fits. Look at the network driver and the line, with a capture |
-| Slow on a Pi | Row 15 is one part. The rest needs measuring |
-| No clock in the tray of a remote session | Not looked at here |
-| Red and blue exchanged at 16 bits (rdesktop, Pi 5) | Not looked at here; an earlier note calls it a fault of that rdesktop |
+| Console at 640 by 480 after a session (Pi 4), "sets itself back to 640x480" (Pi 5) | Open, only a board can show it. The route is 4.6: win32k falls back to 640 by 480 when the driver refuses the registry's mode. `bcmvideo` now writes the last mode it was asked for and its answer to the registry |
+| "A user needs to have logged in before" (Pi 5) | Rows 3, 5 and 10 are done. TermService starts a minute after the console's winlogon, by XP's own design: a connection before that finds no listener, and in the first 25 seconds of the listener connections were seen to be reset |
+| Drop after about 90 s without input (once, on a board) | Open. No timer of XP's fits. Look at the network driver and the line, with a capture |
+| Slow on a Pi | Row 15 is done: a client on a slow line gets no wallpaper, themes or effects. Not measured on a board |
+| No clock in the tray of a remote session | The clock is there in every test in QEMU |
+| Red and blue exchanged (rdesktop) | That rdesktop: it does so at 16 and 24 bits against both ports; XP's own client shows the right colours |
 
-## 7. What to build
+## 7. What was built
 
-One new source file of the port's own for sessions (say `tsession.c`), called from the Windows 2000 code, in place of more patches
-inside `connect.c` and `sas.c`. It can be written for both ports at once. The order is by dependence and by use on a Pi.
+| Part | Where |
+|---|---|
+| Sessions: the handshake, whose session, Switch User, single session, automatic reconnect, visual limits | `ds/security/gina/winlogon/tsession.c`, called from the Windows 2000 code |
+| Win+L, Win+U | `sas.c`, `access.c` |
+| Visual limits | XP's own `termsrv/rdfilter`, linked into winlogon |
+| Remote Assistance | XP's own `sessmgr`, `rdshost`, Help Center. Faults were in the port's RPC and in Wine's script engines: [`ARCH-CASES.md`](../../ARCH-CASES.md), "RPC" |
+| Terminal Services Configuration (`tscc.msc`), Remote Desktops (`tsmmc.msc`), Terminal Services Manager (`tsadmin.exe`) | Server 2003's, in Administrative Tools. XP's own `cfgbkend.dll` stays |
 
-**Stage 0. See first.** `bcmvideo` and the Pi 5's display driver record a refused mode (wanted, given, result) in the registry, as
-`bcmusb` does its failures. winlogon gets a trace of session notices and decisions that can be switched on. Run section 8 once with
-today's system, as the baseline.
+To see what winlogon decides: `SessionTrace` = 1 (DWORD, Winlogon key), read when a winlogon starts; it writes
+`%SystemRoot%\Debug\session<N>.log`, without names or passwords.
 
-**Stage 1. The handshake** (rows 1 to 6, 9, 16). `ReconEvent`; the whole table of 4.4 except the design 0 rows; the synchronize event
-reset at the right moments; `IsActiveConsole()` beside `g_Console`, with each of the 45 uses sorted; classes 28 and 31.
-*Small, and the most likely to be felt.*
+`tscc.msc` shows settings XP Professional does not act on, such as more than one active session. "Add new connection" in
+Remote Desktops is only in the right-click menu, as in Server 2003, and the server name takes no port.
 
-**Stage 2. Who gets which session** (rows 7, 8). The search of 4.2 for design 1 replaces the hidden list of `connect.c`; the
-two questions; no second session; the checks for remote logons.
+## 8. What was tested (QEMU, both ports unless it says otherwise)
 
-**Stage 3. Switch User** (rows 10 to 12). SAS 10, the logon mutex (msgina ordinals 24 and 25), `ShellReturnToWelcome` (21), the wait
-before the logon screen, the credential pipe. Win+L then goes to the Welcome screen as on XP. *The largest stage; the pipe is
-security-sensitive: SYSTEM only, lengths and offsets checked, the sender's token duplicated from its process.*
+| Case | Result |
+|---|---|
+| Nobody logged on, client closed at the logon dialog | no session left behind (ARM64) |
+| Same user, console and remote, both directions | passes; from a locked session on ARM64 |
+| Another user at the console: yes, no, no answer (30 s, counts as yes) | passes; "no" on ARM64 |
+| Line cut, client reconnects by itself (XP's `mstsc`) | passes (ARM64 as the server) |
+| Switch User, Win+L, to a user with and without a session; the first user then comes back remotely | passes |
+| Design 0, classic dialog: takeover, "This computer is in use", back at the console | passes |
+| Slow-line client | passes (ARM64) |
+| Remote Assistance: invitation, view, chat, keyboard and mouse, Esc, end | passes (helper 32-bit, asked for on ARM64) |
+| The three panels | open and list the connection, sessions and users; Remote Desktops connects |
 
-**Stage 4. Single session** (row 13). Needs the pipe of stage 3. Only for domain machines and with switching turned off.
-
-**Stage 5. The rest** (rows 14, 15, 17). Automatic reconnect, visual limits, Remote Assistance. Row 15 is independent of the others
-and can be moved forward if slowness matters more.
-
-Stages 1 and 2 belong in one card: 2 reads the locked state that 1 reports.
-
-## 8. How to test it
-
-Each from the client and at the console, on both ports in QEMU, then once on a board:
-
-1. Connect with nobody logged on; close the client at the logon dialog; `qwinsta` shows no session left behind.
-2. Same user at the console and remotely, both directions; the size of the console after it.
-3. The same with the session locked, and with the screen saver running.
-4. Another user at the console: yes, no, and no answer for 20 seconds.
-5. Pull the line, connect again; the same session, no second one.
-6. Connect while the console is logging on, and while it is logging off.
-7. Switch User to a user with a session, and to one without; Win+L; Win+L over RDP.
-8. Restart and shut down with a second session disconnected.
-9. With `AllowMultipleTSSessions` 0: 2 and 4 again, as administrator and as a limited user.
+Not tested: a real domain; a board; connecting during a logon or logoff at the console; a screen saver with password, then a
+reconnect; an invitation made on the 32-bit port, file transfer and voice in Remote Assistance; changing a setting in
+the panels, and their shortcuts, which only a full installation makes.
 
 ## 9. Not covered
 

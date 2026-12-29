@@ -1668,3 +1668,11 @@ kernel/rtl/arm64/chandler.c
 /SETUP-GAPS.txt
 /INF-AUDIT.txt
 /boot/setup/sources.inc
+ported/termsrv/admtools/tscc/snapin/**
+!ported/termsrv/admtools/tscc/snapin/**/*.ntdiff
+ported/termsrv/admtools/tscc/sdk/xss/lib/**
+!ported/termsrv/admtools/tscc/sdk/xss/lib/**/*.ntdiff
+ported/termsrv/admtools/winutils/tsadmin/**
+!ported/termsrv/admtools/winutils/tsadmin/**/
+!ported/termsrv/admtools/winutils/tsadmin/**/*.ntdiff
+ported/termsrv/common/inc/tarray.h

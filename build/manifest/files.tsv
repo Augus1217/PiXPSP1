@@ -5488,6 +5488,8 @@ mstlsapi.dll	system32	comp:termsrv/license/tlserver/tlsapi/enforce	comp:? (image
 mstsc.chm	Help	cd	cd	
 mstsc.exe	source	comp:termsrv/newclient/clshell/win32	comp:termsrv/newclient/clshell/win32	
 mstscax.dll	source	comp:termsrv/newclient/mstscax/win32	comp:termsrv/newclient/mstscax/win32	
+mstsmhst.dll	system32	comp:termsrv/newclient/tsmmc/multihst/win32	comp:termsrv/newclient/tsmmc/multihst/win32	a Terminal Services panel of Server 2003 (the user, 2026-12-28)
+mstsmmc.dll	system32	comp:termsrv/newclient/tsmmc/snapin/win32	comp:termsrv/newclient/tsmmc/snapin/win32	a Terminal Services panel of Server 2003 (the user, 2026-12-28)
 mstsweb.cat	source	cd	cd	
 msuni11.dll	system32	gap:no source: nothing in XP's or Server 2003's tree builds it (installed by defltwk.inf)	gap:no source: nothing in XP's or Server 2003's tree builds it (installed by defltwk.inf)	
 msutb.dll	system32	comp:windows/advcore/ctf/msutb	comp:windows/advcore/ctf/msutb	
@@ -8048,9 +8050,13 @@ trnsprov.mof	source	comp:admin/wmi/wbem/winmgmt/esscomp/correlation/trnsprov	com
 trusthm.mof	source	gap:not in the lists of this platform	gap:not in setup's lists: on the ARM64 card until card 67 only because its old script copied every file ever staged; setup installed none of them (the installs of cards 67 and 68 have the same files, 2026-12-25)	
 trustmon.dll	source	gap:not in the lists of this platform	gap:not in setup's lists: on the ARM64 card until card 67 only because its old script copied every file ever staged; setup installed none of them (the installs of cards 67 and 68 have the same files, 2026-12-25)	
 trustmon.mof	source	gap:not in the lists of this platform	gap:not in setup's lists: on the ARM64 card until card 67 only because its old script copied every file ever staged; setup installed none of them (the installs of cards 67 and 68 have the same files, 2026-12-25)	
+tsadmin.exe	system32	comp:termsrv/admtools/winutils/tsadmin	comp:termsrv/admtools/winutils/tsadmin	a Terminal Services panel of Server 2003 (the user, 2026-12-28)
 tsappcmp.dll	system32	comp:termsrv/tsappcmp	comp:termsrv/tsappcmp	
 tsbvcap.inf	source	gap:not in the lists of this platform	gap:not in setup's lists: on the ARM64 card until card 67 only because its old script copied every file ever staged; setup installed none of them (the installs of cards 67 and 68 have the same files, 2026-12-25)	
 tsbyuv.dll	system32	comp:drivers/wdm/capture/codec/tsbyuv	comp:drivers/wdm/capture/codec/tsbyuv	
+tscc.dll	system32	comp:termsrv/admtools/tscc/snapin	comp:termsrv/admtools/tscc/snapin	a Terminal Services panel of Server 2003 (the user, 2026-12-28)
+tscc.hlp	Help	comp:termsrv/admtools/tscc/snapin	comp:termsrv/admtools/tscc/snapin	a Terminal Services panel of Server 2003 (the user, 2026-12-28)
+tscc.msc	system32	comp:termsrv/admtools/tscc/snapin	comp:termsrv/admtools/tscc/snapin	a Terminal Services panel of Server 2003 (the user, 2026-12-28)
 tscfgwmi.dll	source	comp:termsrv/wmi/tscfgwmi	comp:termsrv/wmi/tscfgwmi	
 tscfgwmi.mfl	source	comp:termsrv/wmi/tscfgwmi	comp:termsrv/wmi/tscfgwmi	
 tscfgwmi.mof	source	comp:termsrv/wmi/tscfgwmi	comp:termsrv/wmi/tscfgwmi	
@@ -8075,6 +8081,7 @@ tskill.exe	source	comp:termsrv/admtools/tskill	comp:termsrv/admtools/tskill
 tslabels.h	source	comp:termsrv/perfts	comp:termsrv/perfts	
 tslabels.ini	source	comp:termsrv/perfts	comp:termsrv/perfts	
 tslauncher.dll	source	gap:not in the lists of this platform	gap:not in setup's lists: on the ARM64 card until card 67 only because its old script copied every file ever staged; setup installed none of them (the installs of cards 67 and 68 have the same files, 2026-12-25)	
+tsmmc.msc	system32	comp:termsrv/newclient/tsmmc/snapin/win32	comp:termsrv/newclient/tsmmc/snapin/win32	a Terminal Services panel of Server 2003 (the user, 2026-12-28)
 tsoc.dll	system32\Setup	comp:termsrv/setup/dll/unicode	comp:termsrv/setup/dll/unicode	
 tsoc.inf	inf	cd	cd	
 tspl12.gpd	source	gap:printer data: description data of the CD's inbox printers (ntprint.inf); no inbox printers are shipped yet (GAPS.md)	gap:printer data: description data of the CD's inbox printers (ntprint.inf); no inbox printers are shipped yet (GAPS.md)	

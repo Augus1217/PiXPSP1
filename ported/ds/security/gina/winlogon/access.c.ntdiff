@@ -1,4 +1,26 @@
 #ntdiff w2k/private/windows/gina/winlogon/access.c
 #sha256 19551bfa98f8c6679eebb7a14f45b42282909153288f21c197ccb973707258c3
 #crlf
-=1 1 745
+=1 1 696
++    //
++    // XP: with Terminal Services every session has a utility manager of its
++    // own, a process of winlogon's; the service is what Windows without it has
++    //
++
++    if (g_IsTerminalServer)
++    {
++        WCHAR szCommand[MAX_PATH] = L"utilman.exe /debug";
++        STARTUPINFOW si;
++        PROCESS_INFORMATION pi;
++
++        ZeroMemory(&si, sizeof(si));
++        si.cb = sizeof(si);
++        si.wShowWindow = SW_SHOW;
++
++        if (CreateProcessW(NULL, szCommand, NULL, NULL, FALSE, 0, NULL, L".", &si, &pi))
++        {
++            CloseHandle(pi.hProcess);
++            CloseHandle(pi.hThread);
++        }
+=1 741 3 4
+=1 697 49

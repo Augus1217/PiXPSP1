@@ -364,6 +364,13 @@
 +@@:pixptherm.sys = 1,,,,,,,4,0,0     ; PiXP: the sensor driver: the temperatures of the board, the speed of its fan
 +@@:pixptemp.exe = 1,,,,,,,2,0,0     ; PiXP: Sensors: a graph of each
 +@@:pixpdisk.exe = 1,,,,,,,2,0,0     ; PiXP: Disks: partitions, formatting, a disk to an image file and back
++@@:tsadmin.exe  = 1,,,,,,,2,0,0     ; PiXP: Server 2003's Terminal Services panels (the user, 2026-12-28): Terminal Services Manager
++@@:tscc.dll     = 1,,,,,,,2,0,0     ; PiXP: Terminal Services Configuration
++@@:tscc.msc     = 1,,,,,,,2,0,0
+=1 8840 1 -3 @@:
++@@:mstsmmc.dll  = 1,,,,,,,2,0,0     ; PiXP: Remote Desktops, and the control that holds its connections
++@@:mstsmhst.dll = 1,,,,,,,2,0,0
++@@:tsmmc.msc    = 1,,,,,,,2,0,0
 +@@:pixpperf.dll = 1,,,,,,,2,0,0     ; PiXP: the counters of the sensors for Performance Monitor, and their names for lodctr
 +@@:pixpperf.ini = 1,,,,,,,2,0,0
 +@@:pixpperf.h   = 1,,,,,,,2,0,0

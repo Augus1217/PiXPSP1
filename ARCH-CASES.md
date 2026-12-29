@@ -654,3 +654,15 @@ found on card 27:
   stack arguments of a variadic function and it held; on ARM64 it does not hold. `__va_start`, as <stdarg.h>.
   Searched the port's own sources for the same form (2026-12-25): these two files only.
 
+
+## RPC: procedure headers on ARM64, Automation proxies on 32-bit ARM (2026-12-28)
+
+- `com\rpc\ndr20` (ARM64): the extensions of an interpreted procedure's header come in two layouts, told apart by their size
+  byte. The mask of floating arguments was looked for where only the older one has it, so a proxy in the newer layout put
+  its arguments into the wrong registers. `arm64\arm64args.cxx`. A header that is as long as the 64-bit form is not
+  proof of what stands in it: the size byte is.
+- Wine's `rpcndr.h`, `oleaut32`, `dispex` (32-bit ARM): proxies made by widl call `NdrClientCall2` with the arguments
+  themselves after the format, where XP's `rpcrt4` wants the address of the first; and they name a pointer-sized
+  integer `FC_INT3264` or `FC_UINT3264`, codes XP's 32-bit engine does not know (on 32 bits it is `FC_LONG`, `FC_ULONG`).
+  Either stops every Automation call from one thread or process to another. Seen from outside: no toolbar in Help Center, no
+  theme set at a user's first logon. Any other module with proxies from widl needs the same header.

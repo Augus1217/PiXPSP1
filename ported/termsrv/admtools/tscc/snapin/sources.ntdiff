@@ -1,0 +1,7 @@
+#ntdiff ws03/termsrv/admtools/tscc/snapin/sources
+#sha256 587c3dee9ce600decb46fbd63af364636564b7103b79642cfc4588327b87a945
+#crlf
+=1 1 88
++    .\tscc.msc \
++    .\tscc.hlp
+=1 90 2

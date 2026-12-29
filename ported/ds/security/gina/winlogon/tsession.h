@@ -19,6 +19,11 @@ extern BOOL g_fPreReconnectAtLogon;
 extern BOOL g_fConnectAborted;
 
 VOID
+TsTraceDesktop(
+    PCSTR Where
+    );
+
+VOID
 TsTrace(
     PCSTR Format,
     ...
