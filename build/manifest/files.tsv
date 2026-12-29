@@ -7884,6 +7884,7 @@ telnetw.chm	Help	cd	cd
 termcap	system32	comp:net/tcpip/services/telnet/server/common	comp:net/tcpip/services/telnet/server/common	
 termdd.sys	source	comp:termsrv/drivers/termdd	comp:termsrv/drivers/termdd	
 termmgr.dll	system32	comp:net/tapi/skywalker/termmgr	comp:net/tapi/skywalker/termmgr	
+termsrv.chm	Help	ws03cd	ws03cd	help of the Terminal Services panels (the user, 2026-12-29)
 termsrv.dll	source	comp:termsrv/winsta/server	comp:? (image with no owner recorded)	
 testroot.cer	source	card	card	
 texttbl.xsl	source	comp:admin/wmi/wbem/tools/wmic	comp:admin/wmi/wbem/tools/wmic	
@@ -8050,16 +8051,20 @@ trnsprov.mof	source	comp:admin/wmi/wbem/winmgmt/esscomp/correlation/trnsprov	com
 trusthm.mof	source	gap:not in the lists of this platform	gap:not in setup's lists: on the ARM64 card until card 67 only because its old script copied every file ever staged; setup installed none of them (the installs of cards 67 and 68 have the same files, 2026-12-25)	
 trustmon.dll	source	gap:not in the lists of this platform	gap:not in setup's lists: on the ARM64 card until card 67 only because its old script copied every file ever staged; setup installed none of them (the installs of cards 67 and 68 have the same files, 2026-12-25)	
 trustmon.mof	source	gap:not in the lists of this platform	gap:not in setup's lists: on the ARM64 card until card 67 only because its old script copied every file ever staged; setup installed none of them (the installs of cards 67 and 68 have the same files, 2026-12-25)	
+tsadmin.chm	Help	ws03cd	ws03cd	help of the Terminal Services panels (the user, 2026-12-29)
 tsadmin.exe	system32	comp:termsrv/admtools/winutils/tsadmin	comp:termsrv/admtools/winutils/tsadmin	a Terminal Services panel of Server 2003 (the user, 2026-12-28)
+tsadmin.hlp	Help	ws03cd	ws03cd	help of the Terminal Services panels (the user, 2026-12-29)
 tsappcmp.dll	system32	comp:termsrv/tsappcmp	comp:termsrv/tsappcmp	
 tsbvcap.inf	source	gap:not in the lists of this platform	gap:not in setup's lists: on the ARM64 card until card 67 only because its old script copied every file ever staged; setup installed none of them (the installs of cards 67 and 68 have the same files, 2026-12-25)	
 tsbyuv.dll	system32	comp:drivers/wdm/capture/codec/tsbyuv	comp:drivers/wdm/capture/codec/tsbyuv	
+tscc.chm	Help	ws03cd	ws03cd	help of the Terminal Services panels (the user, 2026-12-29)
 tscc.dll	system32	comp:termsrv/admtools/tscc/snapin	comp:termsrv/admtools/tscc/snapin	a Terminal Services panel of Server 2003 (the user, 2026-12-28)
-tscc.hlp	Help	comp:termsrv/admtools/tscc/snapin	comp:termsrv/admtools/tscc/snapin	a Terminal Services panel of Server 2003 (the user, 2026-12-28)
+tscc.hlp	Help	ws03cd	ws03cd	help of the Terminal Services panels (the user, 2026-12-29)
 tscc.msc	system32	comp:termsrv/admtools/tscc/snapin	comp:termsrv/admtools/tscc/snapin	a Terminal Services panel of Server 2003 (the user, 2026-12-28)
 tscfgwmi.dll	source	comp:termsrv/wmi/tscfgwmi	comp:termsrv/wmi/tscfgwmi	
 tscfgwmi.mfl	source	comp:termsrv/wmi/tscfgwmi	comp:termsrv/wmi/tscfgwmi	
 tscfgwmi.mof	source	comp:termsrv/wmi/tscfgwmi	comp:termsrv/wmi/tscfgwmi	
+tscmmc.chm	Help	ws03cd	ws03cd	help of the Terminal Services panels (the user, 2026-12-29)
 tscon.exe	source	comp:termsrv/admtools/connect	comp:termsrv/admtools/connect	
 tscrtadd.exe	source	gap:not in the lists of this platform	gap:not in setup's lists: on the ARM64 card until card 67 only because its old script copied every file ever staged; setup installed none of them (the installs of cards 67 and 68 have the same files, 2026-12-25)	
 tscrtvfy.exe	source	gap:not in the lists of this platform	gap:not in setup's lists: on the ARM64 card until card 67 only because its old script copied every file ever staged; setup installed none of them (the installs of cards 67 and 68 have the same files, 2026-12-25)	
@@ -8133,6 +8138,7 @@ u34v110.bin	source	gap:no source: data of a maker's driver of class image (acers
 u64v119.bin	source	gap:no source: data of a maker's driver of class image (acerscan.inf) that has none	gap:no source: data of a maker's driver of class image (acerscan.inf) that has none	
 u9415470.ppd	source	gap:printer data: description data of the CD's inbox printers (ntprint.inf); no inbox printers are shipped yet (GAPS.md)	gap:printer data: description data of the CD's inbox printers (ntprint.inf); no inbox printers are shipped yet (GAPS.md)	
 u96v121.bin	source	gap:no source: data of a maker's driver of class image (acerscan.inf) that has none	gap:no source: data of a maker's driver of class image (acerscan.inf) that has none	
+uadefs.chm	Help	ws03cd	ws03cd	help of the Terminal Services panels, the picture of its pages; installed as uadef.chm (the user, 2026-12-29)
 udfs.sys	system32\drivers	comp:base/fs/udfs	comp:base/fs/udfs	
 ufat.dll	system32	comp:base/fs/utils/ufat/src/usa	comp:base/fs/utils/ufat/src/usa	
 uihelper.dll	source	comp:inetsrv/iis/admin/common2	comp:inetsrv/iis/admin/common2	

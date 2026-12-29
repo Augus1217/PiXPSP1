@@ -368,6 +368,12 @@
 +@@:tscc.dll     = 1,,,,,,,2,0,0     ; PiXP: Terminal Services Configuration
 +@@:tscc.msc     = 1,,,,,,,2,0,0
 =1 8840 1 -3 @@:
+=1 8835 1 -3 @@:
+=1 8621 1 -3 @@:
++@@:tsadmin.chm  = 1,,,,,,,21,0,0
+=1 8789 1 -3 @@:
++@@:tscmmc.chm   = 1,,,,,,,21,0,0
++@@:uadefs.chm   = 1,,,,,,,21,0,0,uadef.chm
 +@@:mstsmmc.dll  = 1,,,,,,,2,0,0     ; PiXP: Remote Desktops, and the control that holds its connections
 +@@:mstsmhst.dll = 1,,,,,,,2,0,0
 +@@:tsmmc.msc    = 1,,,,,,,2,0,0

@@ -217,6 +217,7 @@ Remote Desktops is only in the right-click menu, as in Server 2003, and the serv
 | Slow-line client | passes (ARM64) |
 | Remote Assistance: invitation, view, chat, keyboard and mouse, Esc, end | passes (helper 32-bit, asked for on ARM64) |
 | The three panels | open and list the connection, sessions and users; Remote Desktops connects |
+| F1 in the panels | opens their help (from the Server 2003 CD, `build/make-ws03help.sh`), on both ports. It ended Terminal Services Manager until `hhctrl.ocx` imported shell32 outright, as XP's does |
 
 Not tested: a real domain; a board; connecting during a logon or logoff at the console; a screen saver with password, then a
 reconnect; an invitation made on the 32-bit port, file transfer and voice in Remote Assistance; changing a setting in

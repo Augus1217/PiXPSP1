@@ -6,6 +6,7 @@
 #   PIXP_BUILD/nt35  nt40/private  nt40/public  pint-system32      of the NT 4.0 port
 #   PIXP_BUILD/wine                      the tree of Wine
 #   PIXP_BUILD/xp-cd.iso                 the CD of XP SP1
+#   PIXP_BUILD/ws03-cd.iso               the CD of Server 2003, if there is one
 #
 # Usage:  build/set-trees.sh             check build/local.conf and make or move the links
 #         build/set-trees.sh -n          check only: say what is there and what would change
@@ -46,5 +47,7 @@ one WINE          wine           dlls/oleaut32
 one MZIMEJA       mzimeja        ime/mzimeja.def
 one REACTOS       reactos        base/system/diskpart/diskpart.c
 one XPISO         xp-cd.iso      ""
+# (not needed: without it the cards have no help for the Terminal Services panels, build/make-ws03help.sh)
+[ -z "${WS03ISO:-}" ] || one WS03ISO ws03-cd.iso ""
 [ $bad = 0 ] || { echo "set-trees: $bad of the paths above are not as they should be"; exit 1; }
 [ -n "$DRY" ] && echo "set-trees: checked (nothing changed: -n)" || echo "set-trees: the links of $PIXP_BUILD are as build/local.conf has them"

@@ -1,0 +1,8 @@
+#ntdiff nt/enduser/stuff/hhctrl/hhctrl/sources
+#sha256 b9f9affaeaec3040196757d76ae792c00c81c1775f41bcd318fd6149f8aceb6c
+#crlf
+=1 1 54
++# PiXP: shell32 and shlwapi are imported outright, as in XP's hhctrl.ocx: util.cpp frees the shell32 it has loaded and
++# goes on calling it, which ended a program without shell32 of its own at F1 (tsadmin.exe)
++DELAYLOAD=wininet.dll;mpr.dll;urlmon.dll
+=1 56 122

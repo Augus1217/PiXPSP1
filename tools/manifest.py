@@ -10,6 +10,8 @@ column:  where the file comes from on that platform, or why it is not there:
          wine:MODULE    a module of third_party/wine/MODULES
          driver:NAME    a driver of the port (drivers/NAME)
          cd             a data file of the XP CD (pixp-build/xpcd/files)
+         ws03cd         a data file of the Server 2003 CD (pixp-build/xpcd/extra, build/make-ws03help.sh); a build without
+                        that CD goes without it
          port:PATH      a file of the repository put on the card as it is (drivers/inf/...)
          card           made by the card stage (catalogs, the lists of setup, loaders, firmware)
          tree           a directory of the card taken whole (the note says of what)
@@ -207,7 +209,15 @@ def stats(args):
 
 
 def wanted(rows, p):
-    return {k: r for k, r in rows.items() if r.get(p, '-') != '-' and not r.get(p, '').startswith('gap:')}
+    extra = os.path.join(os.path.dirname(platforms()[p].get('XPCD', '')), 'extra'); out = {}; without = []
+    for k, r in rows.items():
+        s = r.get(p, '-')
+        if s == '-' or s.startswith('gap:'): continue
+        if s == 'ws03cd' and not os.path.isfile(os.path.join(extra, k)): without.append(k); continue
+        out[k] = r
+    if without and not wanted.__dict__.setdefault('told', False):
+        wanted.told = True; print('%s: without a Server 2003 CD, left out: %s' % (p, ' '.join(sorted(without))))
+    return out
 
 
 def check(args):

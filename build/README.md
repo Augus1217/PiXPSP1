@@ -41,6 +41,7 @@ sentence of each script's own comment. Do not edit it; run the tool after adding
 | `make-mzimeja.sh` | Build MZ-IME Japanese Input (mzimeja, Katayama Hirofumi MZ |
 | `make-winelib.sh` | Build a module of Wine (LGPL |
 | `make-wow64x86.sh` | The x86 files of the ARM64 port's WOW64 (PLAN-ARM64.md, W6), for the setup card |
+| `make-ws03help.sh` | The help files of the Terminal Services panels from the CD of Server 2003, where there is one |
 | `make-xpasms.sh` | The side by side assemblies of the system as XP's build places them for setup |
 | `make-xpcddata.sh` | The data files of the XP SP1 CD that text setup copies on a new install, for the setup card (build/make-card.sh) |
 | `make-xpduiparser.sh` | The parser of DirectUI's markup (windows\advcore\duser\directui\engine\parser |

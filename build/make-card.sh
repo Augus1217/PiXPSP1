@@ -197,7 +197,8 @@ for f in "$D"/files/*; do
     cmp -s "$f" "$I/$e" || { cp "$I/$e" "$S/$b"; m=$((m + 1)); }
 done
 note "$(ls "$D/files" | wc -l) data files of the CD, $m of them the port's own in their place"
-[ ! -f "$D/extra/canyon.mid" ] || cp "$D/extra/canyon.mid" "$S/canyon.mid"
+# (files that are not of this CD: canyon.mid of NT 4, the help of the Terminal Services panels, build/make-ws03help.sh)
+for f in "$D"/extra/*; do [ ! -f "$f" ] || cp "$f" "$S/$(basename "$f" | lc)"; done
 # (the type libraries of OLE Automation itself: files of the CD its lists have under code; without stdole2.tlb
 # no type library that names IDispatch loads its references)
 for f in stdole2.tlb stdole32.tlb; do if [ -f "$D/code/files/$f" ]; then cp "$D/code/files/$f" "$S/$f"; else note "not on the card: $f"; fi; done

@@ -73,7 +73,6 @@ again for it. The dates are those of the last finding.
 **Known limits of what is there**
 
 - Remote Desktop: with switching of users off, a smart card logon is handed to session 0 without the card's name.
-- The Terminal Services panels have no help files (`tsadmin.chm`, `tscc.chm`): F1 finds nothing.
 - `oleaut32` (Wine's) loads no GIF, JPEG or PNG through `OleLoadPicture`. GDI+ has no TIFF, and draws Arabic, Hebrew,
   Indic and Thai text without their shaping.
 - MFC on ARM64 lacks the 64-bit ODBC lengths. DAO does not work on either port.
