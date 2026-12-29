@@ -29,6 +29,12 @@
 +        return TRUE;
 +        }
 +
++    // (as in I_RpcSessionStrictContextHandle)
++    if (RpcpGetThreadPointer() == 0)
++        {
++        return TRUE;
++        }
++
 +    SCall = (SCALL *) RpcpGetThreadContext();
 +
 +    if ((SCall == 0) || SCall->InvalidHandle(OSF_SCALL_TYPE))

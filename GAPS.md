@@ -22,6 +22,7 @@ again for it. The dates are those of the last finding.
 | Remote Desktop, a board | A connection dropped once after about 90 s without input. No timer of XP's explains it | 12-28 |
 | 32-bit, old installations | Users whose first logon was before the RPC fix of 2026-12-28 have no theme settings, and get Windows Classic at logon since 2026-12-29 (before, the Welcome screen's theme). Choosing the Windows XP theme once in Display Properties cures it (tried). New users are fine | 12-29 |
 | x86 programs on ARM64 | No program can open a TCP/IP socket (`socket` fails with 10091): `mswsock`'s setup puts the TCP/IP providers into the 64-bit catalog only, so the one for 32-bit programs holds RSVP alone (`Protocol_Catalog9\Catalog_Entries`). `WSCInstallProvider64_32` writes both. Seen on a test image, not looked for on a card | 12-29 |
+| x86 programs on ARM64 | An access violation is reported at address 0: `ExceptionAddress` and `Eip` are 0 where they should name the instruction, so a program's own crash report or an `__except` filter that looks there is misled. The way back from Box64's code to the x86 address (`CpuResetToConsistentState`, `ported/base/wow64/box64/glue.c`) finds none | 12-29 |
 | ARM64 programs | OpenTTD ends as it starts: its MIDI driver, or the MIDI output under it. `ttd.exe -m null` starts | 12-28 |
 | ARM64, Pi | The time is not kept over a power-off: the HAL has no firmware variables (`halmisc.c`) | 12-12 |
 | ARM64 | A crash dump on the SCSI rig stops with 0xBE inside the dump driver | 12-10 |

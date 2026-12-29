@@ -225,7 +225,7 @@ tier	dll	function	SP3 ordinal	ARM64	ARM	x86	note
 3	winipsec.dll	GetConfigurationVariables	78	no	no	CD file	left out: a service the port does not have (they ask oakley)
 3	winipsec.dll	SetConfigurationVariables	79	no	no	CD file	left out: a service the port does not have (they ask oakley)
 3	winipsec.dll	QuerySpdPolicyState	80	no	no	CD file	left out: a service the port does not have (they ask oakley)
-3	winsta.dll	WinStationRequestSessionsList	60	no	no	CD file	left out: part of the concurrent sessions of SP2, never turned on; no program of SP3 calls it, and its server can disconnect sessions
+3	winsta.dll	WinStationRequestSessionsList	60	no	no	CD file	left out: part of the concurrent sessions of SP2, never turned on; its one caller is a dialog of the winlogon of SP3 that offers sessions to end when two are taken, which ours does not have
 3	wzcsapi.dll	GetEncryptionForAdapter	69	92	92	CD file	
 3	wzcsapi.dll	GetModeForAdapter	70	93	93	CD file	
 3	wzcsapi.dll	GetSSIDForAdapter	71	94	94	CD file	

@@ -55,6 +55,13 @@ build (STOP C0000138 at start). `tools/xpimpname.pl` turns such entries back int
 - **`LsaRegisterAuditEvent` and `AuthzRegisterSecurityEventSource`** now need the audit privilege. The code of SP1 looked
   for it and then lost the answer; SP3 refuses, and so does the port.
 
+## What was tested
+
+In QEMU on 2026-12-29, against the lists of the real SP3: ARM64 and 32-bit ARM natively, and x86 programs on ARM64 for
+the four DLLs that are built for x86. Every line is the same but for those explained above, paths, and things only the
+machine decides (its network, its adapters). On 32-bit ARM also as a limited user, who is refused what SP3 reserves for
+administrators. Not tested: a board, and an ordinary x86 program that needs one of the functions of a "CD file" DLL.
+
 ## Testing again
 
 ```
