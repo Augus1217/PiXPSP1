@@ -228,6 +228,25 @@ Routine Description:
     case FS_PERMISSION_PAGE:
     case FS_ACCESS_FLAG_SECTION:
     case FS_ACCESS_FLAG_PAGE:
+
+        //
+        // An instruction fetched from the shared data page of a program,
+        // which is there and may not be executed: the memory manager knows
+        // nothing of that (its entries have no such bit here), finds the
+        // page valid and has the instruction tried again, without end. The
+        // program gets its access violation here.
+        //
+
+        if (((TrapFrame->FaultAddress & ~(PAGE_SIZE - 1)) == MM_SHARED_USER_DATA_VA) &&
+            (FSR_STATUS(TrapFrame->FaultStatus) == FS_PERMISSION_PAGE)) {
+
+            ExceptionRecord->ExceptionCode = STATUS_ACCESS_VIOLATION;
+            ExceptionRecord->NumberParameters = 2;
+            ExceptionRecord->ExceptionInformation[0] = 0;
+            ExceptionRecord->ExceptionInformation[1] = TrapFrame->FaultAddress;
+            return TRUE;
+        }
+
         return KiMemoryManagementFault(TrapFrame, ExceptionRecord, FALSE);
 
     case FS_DEBUG_EVENT:

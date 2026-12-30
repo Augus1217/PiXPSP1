@@ -1126,7 +1126,7 @@ ChipLogScanResult(
     Rssi = (SHORT)Le16(Bss + 78);
     IeOffset = Le16(Bss + 116);
     IeLength = Le32(Bss + 120);
-    if (IeOffset + IeLength <= BssLength) {
+    if (IeLength <= BssLength && IeOffset <= BssLength - IeLength) {    // (no sum: a length of the chip that wraps it)
         Ie = Bss + IeOffset;
         End = Ie + IeLength;
         while (Ie + 2 <= End && Ie + 2 + Ie[1] <= End) {

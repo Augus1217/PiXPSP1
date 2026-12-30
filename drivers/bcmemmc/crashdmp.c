@@ -48,9 +48,9 @@ typedef struct _BCM_BASIC_INFORMATION {
     ULONG LowestPhysicalPageNumber;
     ULONG HighestPhysicalPageNumber;
     ULONG AllocationGranularity;
-    ULONG MinimumUserModeAddress;
-    ULONG MaximumUserModeAddress;
-    ULONG ActiveProcessorsAffinityMask;
+    ULONG_PTR MinimumUserModeAddress;       // (these three as wide as a pointer: with ULONG the structure was not
+    ULONG_PTR MaximumUserModeAddress;       //  the system's on ARM64, the query failed, and the page file for the
+    ULONG_PTR ActiveProcessorsAffinityMask; //  dump stayed at 64 MB)
     CCHAR NumberOfProcessors;
 } BCM_BASIC_INFORMATION;
 

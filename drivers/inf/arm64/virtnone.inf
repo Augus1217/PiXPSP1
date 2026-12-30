@@ -15,7 +15,7 @@
 ; 2026-12-23, card55): the host's communication device (VMCI), the paravirtual SCSI controller (nothing is
 ; on it; the disk is on NVMe), the UHCI controller (its one base address is for I/O, and the machine has no
 ; I/O space: it cannot work), and the SVGA device (the picture is its frame buffer, through efifb). The
-; sound device (HD Audio) and the SATA controller of the CD drive are not here: they are gaps, GAPS.md.
+; sound device (HD Audio) and the SATA controller of the CD drive are not here: they have drivers (pixphda, pixpahci).
 
 [Version]
 Signature="$Windows NT$"

@@ -123,7 +123,8 @@ KeUpdateSystemTime (
         Time += KeTimeAdjustment;
         SharedUserData->SystemTime.High2Time = (LONG)(Time >> 32);
         KiOrderStores();
-        *(volatile LONG64 *)&SharedUserData->SystemTime = (LONG64)Time;
+        *(LONG64 UNALIGNED *)&SharedUserData->SystemTime = (LONG64)Time;      // (not volatile: inc\arm64.h, KiQuerySystemTime)
+        KiOrderStores();
 
         //
         // (ARM64: the tick count is one 64-bit quantity, read and written

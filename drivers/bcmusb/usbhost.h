@@ -30,7 +30,13 @@ Abstract:
 
 #define USB_MAXIMUM_HIDS        8
 #define USB_MAXIMUM_DEPTH       5
-#define USB_BUFFER_SIZE         1024
+//
+// The transfer buffer of a controller, and with it the longest control
+// transfer: a page. (1024 until 2026-12-30: the configuration descriptor of a
+// camera with several formats is longer, and it was cut and given as whole.)
+//
+
+#define USB_BUFFER_SIZE         4096
 #define USB_DESCRIPTOR_SIZE     512
 #define USB_REPORT_LENGTH       64
 #define USB_KEY_BYTES           32

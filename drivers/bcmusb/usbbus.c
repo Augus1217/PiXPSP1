@@ -104,7 +104,7 @@ int __cdecl swprintf(wchar_t *, const wchar_t *, ...);
 #define BUS_CHILD_SIGNATURE     0x43737542      // "BusC"
 #define BUS_MAXIMUM_CHILDREN    USB_MAXIMUM_DEVICES
 #define BUS_MAXIMUM_PIPES       16
-#define BUS_CONFIGURATION_SIZE  1024
+#define BUS_CONFIGURATION_SIZE  USB_BUFFER_SIZE     // what one control transfer brings
 #define BUS_BOUNCE_SIZE         0x10000         // what one start of a bulk transfer moves
 #define BUS_BOUNCE_ROOM         0x800           // an IN transfer is of whole packets
 #define BUS_BOUNCE_ALLOCATION   (2 * BUS_BOUNCE_SIZE + BUS_BOUNCE_ROOM)
@@ -1101,6 +1101,16 @@ BusBulk (
         Chunk = Length - *Moved;
         if (Chunk > BUS_BOUNCE_SIZE) {
             Chunk = BUS_BOUNCE_SIZE;
+        }
+
+        //
+        // (The controller of the BCM2835 counts the packets of a transfer in
+        // ten bits: 1023 at most, which a full-speed device on the root port,
+        // with packets of 64 bytes and fewer, passed in a piece of 64 KB.)
+        //
+
+        if (!Pipe->Xhci && (Pipe->Pipe.Maximum != 0) && (Chunk > 1023 * (ULONG)Pipe->Pipe.Maximum)) {
+            Chunk = 1023 * (ULONG)Pipe->Pipe.Maximum;
         }
 
         if (!In && Chunk != 0) {
@@ -4374,6 +4384,32 @@ BusCreateChild (
 
     Child->ConfigurationLength = Length > 0 ? (ULONG)Length : 0;
     BusString(Child, Child->Descriptor.iSerialNumber, Child->Serial, sizeof(Child->Serial) / sizeof(WCHAR));
+
+    //
+    // The serial number is the instance of the device, and two devices of a
+    // kind with the same one (memory sticks and card readers with zeros, or
+    // "123456789ABC") were the same device twice to Plug and Play, which
+    // stops the system for that (0xCA). The later one is taken by its port
+    // then, as the hub driver of XP does it.
+    //
+
+    if (Child->Serial[0] != 0) {
+        ULONG Other;
+
+        for (Other = 0; Other < BUS_MAXIMUM_CHILDREN; Other += 1) {
+            PBUS_CHILD Sibling = (BusChildren[Other] != NULL) ? BusChildren[Other]->DeviceExtension : NULL;
+
+            if ((Sibling != NULL) && (Sibling != Child) &&
+                (Sibling->Descriptor.idVendor == Child->Descriptor.idVendor) &&
+                (Sibling->Descriptor.idProduct == Child->Descriptor.idProduct) &&
+                (wcscmp(Sibling->Serial, Child->Serial) == 0)) {
+
+                Child->Serial[0] = 0;
+                break;
+            }
+        }
+    }
+
     BusString(Child, Child->Descriptor.iProduct, Child->Product, sizeof(Child->Product) / sizeof(WCHAR));
     Child->BounceBase = HalAllocateCommonBuffer(BusAdapter, BUS_BOUNCE_ALLOCATION, &Child->BounceBaseLogical, FALSE);
     if (Child->BounceBase != NULL) {

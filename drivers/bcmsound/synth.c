@@ -126,9 +126,8 @@ Return Value:
     while (Length != 0) {
         Count = min(Length / sizeof(SYNTH_DATA), sizeof(Batch) / sizeof(Batch[0]));
         try {
-            if (Irp->RequestorMode != KernelMode &&
-                (ULONG)(Data + Count) > (ULONG)MM_HIGHEST_USER_ADDRESS) {
-                ExRaiseStatus(STATUS_ACCESS_VIOLATION);
+            if (Irp->RequestorMode != KernelMode) {
+                ProbeForRead(Data, Count * sizeof(SYNTH_DATA), sizeof(UCHAR));
             }
 
             RtlCopyMemory(Batch, Data, Count * sizeof(SYNTH_DATA));

@@ -7,7 +7,7 @@ each finding. Line numbers in the reports are those of the day they were written
 | Batch | What | Reports | State |
 |---|---|---|---|
 | 1 | kernel, HAL, loader, firmware | [`batch1-kernel.md`](batch1-kernel.md), [`batch1-hal-boot.md`](batch1-hal-boot.md) | fixed in part, see below |
-| 2 | drivers | `~/pixp-build/logs/review/batch2-drivers.md` until its fixes are in | read: 35 findings, fixes begun |
+| 2 | drivers | [`batch2-drivers.md`](batch2-drivers.md) | fixed in part, see below |
 | 3 | build system, scripts, tools | | not begun |
 | 4 | user mode base: ntdll, kernel32, WOW64, C run-time, setup | | not begun |
 | 5 | the rest of user mode | | not begun |
@@ -36,8 +36,22 @@ One fix was taken out again after its run: a stop in the 32-bit `IoMapTransfer` 
 cannot address (finding 29) stopped the emulated Pi 4 at its first read of the card, because the SCSI port driver
 asks for the addresses of every transfer and bcmemmc does not use them.
 
-A third pass the same day: the whole kernel and both HALs built anew with `-volatile:ms`, the last serial waits
-bounded; both ports run again (desktop, four processors, `traptest`).
+A third pass the same day: the whole kernel built anew with `-volatile:ms`, the last serial waits bounded; both
+ports run again (desktop, four processors, `traptest`). **That pass, commit 1c98b5a2, does not start on a
+Cortex-A72**, and so on no Pi 4 or 5: with the option every access of a volatile object is an ordered load or
+store, which faults on an address that is not aligned, and the 64-bit system time of the shared page is at
+offset 0x14. The emulated Pi 4 showed it (the "max" processor of the virt rig does not fault). Corrected in the
+commit of batch 2: the system time is read and written with ordinary instructions (`inc/arm64.h`,
+`ke/arm64/clock.c`, `ke/miscc.c`), and the option is for the kernel alone, not the HALs. Other accesses of this
+kind, in paths the rigs do not reach, cannot be ruled out by reading; the Pi 4 model is the rig to run a kernel
+on before it goes to a board.
+
+With batch 2 also: the shared data page of a 32-bit program gives an access violation when it is executed,
+whichever way its translation was filled (`ke/arm/trapc.c`, `tbarm.c`); `traptest xn` gave three different
+results before, by the state of the translation.
+
+Seen for batch 3: `scripts/build/lib.sh` reports no failure when `make-xplib.sh` ends on an error of the shell,
+and once gave a library from its cache that lacked a source changed just before (ke, 2026-12-30 13:19).
 
 ### Kernel
 
@@ -51,7 +65,7 @@ bounded; both ports run again (desktop, four processors, `traptest`).
 | 6 | ARM64: time read whole and written in halves | fixed (`ke/arm64/clock.c`, and `KeSetSystemTime` in `ke/miscc.c`) |
 | 7 | 32 bits: breakpoint word read without protection | fixed (`ke/arm/trapc.c`); `traptest bkpt` |
 | 8 | 32 bits: a no-execute fault refilled without end | fixed (`ke/arm/tbarm.c`, `trap.asm`); `traptest xn` |
-| 9 | Non-blocking queue: loads not ordered | fixed: a barrier after each (`ex/nbqueue.c`), and the kernel and both HALs are built with `-volatile:ms` (`build/make-xplib.sh`), which orders every volatile access as the compilers XP was written for did (B5 of `../REVIEW-KERNEL-HAL.md`) |
+| 9 | Non-blocking queue: loads not ordered | fixed: a barrier after each (`ex/nbqueue.c`), and the kernel is built with `-volatile:ms` (`build/make-xplib.sh`), which orders every volatile access as the compilers XP was written for did (B5 of `../REVIEW-KERNEL-HAL.md`) |
 | 10 | 32 bits: exclusive access continues across an exception | fixed: `clrex` on every return (`ke/arm/trap.asm`) |
 | 11 | A user-mode callout copies a service frame that was made a full one | fixed: the new frame is marked a service frame (`ke/arm64/callout.asm`) |
 | 12 | The TEB read at a win32k call has no recovery | fixed on both ports: a fault there completes the service with its status, as one of the argument copy does (`trap.asm`, `trapc.c`). Not run: it needs a paging error |
@@ -97,3 +111,50 @@ as XP SP1 has none on an x86). Not a finding of the review and not changed.
 | 30 | A frame buffer size over 60 MB gets no boot screen | fixed: the size of the mode is mapped (`bootvid/armvid.c`, `haldisp.c`) |
 | 31 | An environment value that does not fit loses the old one | fixed in the firmware and the 32-bit HAL |
 | 23, 29 | `IoMapTransfer`: a shortened length without scatter/gather; a page above 1 GB on the 32-bit internal bus | **open**, to be done with batch 2: map registers with buffers below the limit, the entry "bounce buffers" of `GAPS.md`. (Batch 2 found that on a board the SCSI port driver asks for these addresses only with the `SDDMA` option; in QEMU always) |
+
+## Batch 2: the drivers
+
+35 findings (1 high, 8 medium, 26 low). Built for both ports with no failure. Run in QEMU with the new drivers
+and firmware in the installed disks: both ports to the desktop on their usual rigs (raspi3b; virt), files
+copied to and from each over the network and compared, and both on the emulated Pi 4 (the xHCI's keyboard,
+the card on the EMMC2). **Not run:** anything on a board; the 3D core (no rig has one); a camera; a second
+device with the same serial number; a failing card; NVMe on a Pi 5.
+
+Two facts of the report correct batch 1: the SCSI port driver asks `IoMapTransfer` for the addresses of the SD
+card's transfers only in QEMU and with the `SDDMA` option, not on a Pi 4 in its default mode; and on 64 bits
+the "uncached extension" of a SCSI miniport that takes 64-bit addresses is cached memory.
+
+| # | Finding | State |
+|---|---|---|
+| 1 | 3D: a buffer's pages freed while another process has them mapped (high) | fixed: the process of a view is referenced; a buffer freed from another process while that one lives is taken from the core and kept until the process has ended (`bcmv3d.c`). Not run |
+| 2 | Pi 5: devices on the second RP1 USB controller get no device object | **open**: the bus driver knows one controller; `GAPS.md` |
+| 3 | Control transfers cut at 1024 bytes | fixed in part: the transfer buffer and the child's copy of the configuration are a page (4096). A longer descriptor is still cut |
+| 4 | HID indicator field taken from the device unchecked | fixed (`usbhost.c`, the firmware's too) |
+| 5 | The same serial number twice: 0xCA | fixed: the later device is taken by its port (`usbbus.c`). Not run |
+| 6 | A failed camera request sent again inside its own completion | fixed: not from inside the send (`pixpuvc.c`). Not run |
+| 7 | NVMe: the flush after a read and buffers that share cache lines | fixed in part: the alignment asked for is 64 bytes. **Open:** a buffer that still comes unaligned goes through no buffer of the driver |
+| 8 | NVMe: the zeroed queues never flushed | fixed (`pixpnvme.c`) |
+| 9 | SDHCI: no stop command after a data error | fixed (`bcmemmc.c`). Not run with a failing card |
+| 10 | Bulk packet count overflows with a full-speed device on the root port | fixed (`usbbus.c`) |
+| 11 | A failed SD command waits its whole time-out | fixed (`HostWait`) |
+| 12 | ARM64: crash dump page file sized from a wrong structure | fixed (`crashdmp.c`) |
+| 14 | Older sound driver: user buffer not probed | fixed (`synth.c`) |
+| 15 | The input DPC reads the callback twice | fixed (`bcmusb.c`) |
+| 19 | Ethernet: timer not cancelled at halt, thread creation not checked | fixed (`bcmeth.c`) |
+| 20 | Wireless: a length from the chip | fixed for the scan log (`chip.c`). **Open:** the Pi 5 block is used without a look at the mapped length |
+| 21 | 3D: no limit, the self test, long jobs | fixed: a limit for all buffers together, the self test refused while buffers exist and its changes undone. **Open:** a job can hold the device for up to 30 s; one page table for all programs (as on Linux) |
+| 24 | SD: a block number that wraps | fixed. **Open:** the card's re-initialisation at the level of the device |
+| 26 | USB: a residual of the controller used unchecked | fixed (`xhci.c`). **Open:** what a failed start leaves allocated |
+| 28 | Log file handles that are not kernel handles | fixed. **Open:** `HdmiStart` waits up to 200 ms at dispatch level when the display is gone |
+| 35 | The Remote NDIS INF names no source; a stale comment | fixed (`pixprndis.inf`, `virtnone.inf`); not run |
+| 13 | The sound settings thread rebuilds the output unguarded | **open** |
+| 16 | A device replaced in the same slot within one scan keeps the old device object | **open** |
+| 17 | xHCI: interrupt IN transfers limited to 64 bytes | **open** |
+| 18 | ARM64: the VideoCore alias added in some places and not in others | **open**; no failure on a supported board |
+| 22 | Shared folders: removing a folder that is not empty reports success | **open** |
+| 23 | The camera INF names one device | **open** |
+| 25 | USB bus: races at removal and at the stop of an isochronous pipe | **open** |
+| 27 | Display: state after a remap that failed | **open** |
+| 29, 30, 31 | AHCI, NVMe, e1000e: smaller things in the drivers of virtual machines | **open** |
+| 32 | HD Audio: the timer's DPC and freed objects | **open**: the kernel of XP SP1 has no `KeFlushQueuedDpcs` |
+| 33, 34 | Camera and shared folders: smaller things | **open** |

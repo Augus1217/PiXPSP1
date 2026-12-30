@@ -1383,6 +1383,10 @@ Return Value:
     }
 
     Actual = Length - (Ring->DataCode == CODE_SHORT_PACKET ? Ring->DataResidual : 0);
+    if (Actual > Length) {                      // (a residual of the controller that is longer than the transfer)
+        return XFER_ERROR;
+    }
+
     if (In && Actual != 0) {
         RtlMoveMemory(Data, Host->Buffer, Actual);
     }

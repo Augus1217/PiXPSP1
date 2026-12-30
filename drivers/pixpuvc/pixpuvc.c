@@ -108,6 +108,7 @@ typedef struct _UVC_TRANSFER {
     PURB Urb;
     PUCHAR Buffer;
     BOOLEAN Pending;
+    BOOLEAN Sending;                    // inside the IoCallDriver of UvcSend
 } UVC_TRANSFER, *PUVC_TRANSFER;
 
 typedef struct _UVC_DEVICE {
@@ -906,8 +907,17 @@ Routine Description:
         Device->Failures += 1;
     }
 
+    //
+    // One that failed before it left (the bus completes a request for a
+    // device that is gone inside its dispatch routine, so this runs inside
+    // the IoCallDriver of UvcSend) is not sent again from here: each round
+    // was another five routines on the same stack, up to 64 of them, when a
+    // camera was unplugged while it showed a picture.
+    //
+
     Again = (BOOLEAN)(!Device->Stopping && Irp->IoStatus.Status != STATUS_CANCELLED &&
-                      Device->Failures < UVC_FAILURES);
+                      Device->Failures < UVC_FAILURES &&
+                      (NT_SUCCESS(Irp->IoStatus.Status) || !Transfer->Sending));
     if (!Again) {
         Transfer->Pending = FALSE;
     }
@@ -951,7 +961,9 @@ UvcSend(
     Stack->Parameters.DeviceIoControl.IoControlCode = IOCTL_INTERNAL_USB_SUBMIT_URB;
     Stack->Parameters.Others.Argument1 = Urb;
     IoSetCompletionRoutine(Transfer->Irp, UvcTransferDone, Transfer, TRUE, TRUE, TRUE);
+    Transfer->Sending = TRUE;
     IoCallDriver(Device->Lower, Transfer->Irp);
+    Transfer->Sending = FALSE;
 }
 
 static VOID

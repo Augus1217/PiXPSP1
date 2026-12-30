@@ -38,12 +38,12 @@ Abstract:
 #define XHCI_PORTSC(Port)       (0x400 + ((Port) - 1) * 0x10)
 
 static USB_HOST UsbHost;
-static __declspec(align(64)) UCHAR UsbBuffer[USB_BUFFER_SIZE];
+static __declspec(align(4096)) UCHAR UsbBuffer[USB_BUFFER_SIZE];           // (a page of its own: one piece for a controller)
 static __declspec(align(4096)) UCHAR UsbXhciMemory[XHCI_MEMORY_SIZE];
 #ifdef _ARM64_
 #define HOST_COUNT 2
 static USB_HOST UsbSecond;
-static __declspec(align(64)) UCHAR UsbSecondBuffer[USB_BUFFER_SIZE];
+static __declspec(align(4096)) UCHAR UsbSecondBuffer[USB_BUFFER_SIZE];
 static __declspec(align(4096)) UCHAR UsbSecondMemory[XHCI_MEMORY_SIZE];
 #else
 #define HOST_COUNT 1

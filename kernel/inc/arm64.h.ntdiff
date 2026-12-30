@@ -3,7 +3,6 @@
 #sha256 511a2cd39532fd8e1b6d8e6e217953797367912facddf2661ac98e23e57447e9
 #sha256 9fb23455cb92ff0ae61f8d7ae6c8ac22d577b66962e2bffc04dd14facc0cce4e
 #sha256 c21e1d481de7f6e05df1ffebcd5f4736fdf71fe5add6c87200fbbbd76a91a0ce
-#crlf
 +/*++ BUILD Version: 0001    // Increment this if a change has global effects
 +
 +Copyright (c) Microsoft Corporation. All rights reserved.
@@ -653,8 +652,17 @@
 =3 589 27
 +// Define query system time macro: the time is one quantity of 64 bits, read
 +// at once.
+=2 336 3
++// (The system time is at offset 0x14 of the shared page: its low part and
++// first high part are a 64-bit quantity that is not aligned. It is read and
++// written as one, with an ordinary load or store, through a pointer that is
++// not volatile: the kernel is compiled with -volatile:ms, which makes an
++// access of a volatile object an ordered one (ldar, stlr), and those fault
++// on an address that is not aligned on the processors of the boards. A
++// Cortex-A72 stopped at the first tick, 2026-12-30; the emulated "max"
++// processor does not mind.)
 =3 620 3
-+    (CurrentTime)->QuadPart = *(volatile LONG64 *)&SharedUserData->SystemTime
++    (CurrentTime)->QuadPart = *(LONG64 UNALIGNED *)&SharedUserData->SystemTime
 =1 1118 4
 =1 1139 3
 =1 2230 2

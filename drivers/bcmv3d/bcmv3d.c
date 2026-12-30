@@ -109,6 +109,7 @@ typedef struct _V3D_DEVICE {
     ULONG InterruptStatus;
     ULONG CoreStatus;
     LIST_ENTRY BoList;
+    ULONG BoPages;                                  // of all buffers
     ULONG NextHandle;
     BCMV3D_STATS Stats;
     CM_BCMSOUND_DEVICE_DATA Board;
@@ -718,6 +719,7 @@ Done:
 #define V3D_LAST_PAGE               0x000FFFFF
 #define V3D_PAGE_ALIGN              32              // 128 KB, the granularity of the core's memory protection
 #define V3D_BO_MAXIMUM              (256 * 1024 * 1024)
+#define V3D_PAGES_MAXIMUM           ((768 * 1024 * 1024) >> PAGE_SHIFT)     // of all buffers together
 
 typedef struct _V3D_BO {
     LIST_ENTRY Links;                               // in the order of StartPage
@@ -727,7 +729,7 @@ typedef struct _V3D_BO {
     ULONG StartPage;
     PMDL Mdl;
     PVOID UserAddress;
-    PEPROCESS UserProcess;
+    PEPROCESS UserProcess;                          // referenced while UserAddress is set
 } V3D_BO, *PV3D_BO;
 
 static BOOLEAN
@@ -885,6 +887,62 @@ V3dFindBo (
     return NULL;
 }
 
+static BOOLEAN
+V3dProcessEnded (
+    IN PEPROCESS Process
+    )
+
+/*++
+
+Routine Description:
+
+    Says whether a process (referenced) has ended: its object is signalled
+    when its last thread has gone, which is after its address space.
+
+--*/
+
+{
+    LARGE_INTEGER NoWait;
+
+    NoWait.QuadPart = 0;
+    return (BOOLEAN)(KeWaitForSingleObject(Process, Executive, KernelMode, FALSE, &NoWait) == STATUS_SUCCESS);
+}
+
+static VOID
+V3dFreeBo (
+    IN PV3D_DEVICE Device,
+    IN PV3D_BO Bo
+    );
+
+static VOID
+V3dReapBos (
+    IN PV3D_DEVICE Device
+    )
+
+/*++
+
+Routine Description:
+
+    Frees the buffers that were kept because another process had them mapped
+    (V3dFreeBo) and whose process has ended since. Called with the lock of
+    the device, when a buffer is made and when a file object is closed.
+
+--*/
+
+{
+    PLIST_ENTRY Entry;
+    PLIST_ENTRY Next;
+    PV3D_BO Bo;
+
+    for (Entry = Device->BoList.Flink; Entry != &Device->BoList; Entry = Next) {
+        Next = Entry->Flink;
+        Bo = CONTAINING_RECORD(Entry, V3D_BO, Links);
+        if ((Bo->Owner == NULL) && (Bo->UserAddress != NULL) && V3dProcessEnded(Bo->UserProcess)) {
+            V3dFreeBo(Device, Bo);
+        }
+    }
+}
+
 static VOID
 V3dFreeBo (
     IN PV3D_DEVICE Device,
@@ -904,16 +962,46 @@ Routine Description:
 {
     ULONG Page;
 
-    if (Bo->UserAddress != NULL && Bo->UserProcess == PsGetCurrentProcess()) {
-        MmUnmapLockedPages(Bo->UserAddress, Bo->Mdl);
+    //
+    // A buffer belongs to a file object, and a file object can be in two
+    // processes (a handle given to another, or inherited): the one that frees
+    // need not be the one the buffer is mapped in. The pages are never freed
+    // under a view. Freed in the process of the view, the view goes first.
+    // Freed from another while that process lives, the buffer is taken from
+    // the core and from its owner and kept, pages and view (Owner NULL), until
+    // the process has ended, when V3dReapBos frees it. Until 2026-12-30 the
+    // pages were freed in every case, and the first process kept a view of
+    // memory that was given to somebody else next.
+    //
+
+    if (Bo->Owner != NULL) {
+        for (Page = 0; Page < Bo->Pages; Page += 1) {
+            Device->PageTable[Bo->StartPage + Page] = 0;
+        }
+
+        V3dMmuFlush(Device);
     }
 
-    for (Page = 0; Page < Bo->Pages; Page += 1) {
-        Device->PageTable[Bo->StartPage + Page] = 0;
+    if (Bo->UserAddress != NULL) {
+        if (Bo->UserProcess == PsGetCurrentProcess()) {
+            MmUnmapLockedPages(Bo->UserAddress, Bo->Mdl);
+
+        } else if (!V3dProcessEnded(Bo->UserProcess)) {
+            Bo->Owner = NULL;
+            return;
+        }
+
+        //
+        // (A process that has ended has no views: its address space went
+        // with it.)
+        //
+
+        ObDereferenceObject(Bo->UserProcess);
+        Bo->UserAddress = NULL;
     }
 
-    V3dMmuFlush(Device);
     RemoveEntryList(&Bo->Links);
+    Device->BoPages -= Bo->Pages;
     MmFreePagesFromMdl(Bo->Mdl);
     ExFreePool(Bo->Mdl);
     ExFreePool(Bo);
@@ -956,7 +1044,17 @@ Routine Description:
         return STATUS_INVALID_PARAMETER;
     }
 
+    V3dReapBos(Device);
     Pages = (Size + PAGE_SIZE - 1) >> PAGE_SHIFT;
+
+    //
+    // The buffers are locked memory: all of them together have a limit.
+    //
+
+    if (Device->BoPages + Pages > V3D_PAGES_MAXIMUM) {
+        return STATUS_QUOTA_EXCEEDED;
+    }
+
     Bo = ExAllocatePoolWithTag(NonPagedPool, sizeof(V3D_BO), 'oB3V');
     if (Bo == NULL) {
         return STATUS_INSUFFICIENT_RESOURCES;
@@ -1006,6 +1104,7 @@ Routine Description:
     }
 
     V3dMmuFlush(Device);
+    Device->BoPages += Pages;
     Device->Stats.Buffers += 1;
     Device->Stats.BuffersMade += 1;
     *Handle = Bo->Handle;
@@ -1051,6 +1150,7 @@ Routine Description:
     }
 
     Bo->UserProcess = PsGetCurrentProcess();
+    ObReferenceObject(Bo->UserProcess);             // (its address is compared later, and must not be another process's by then)
     *Address = Bo->UserAddress;
     return STATUS_SUCCESS;
 }
@@ -1783,6 +1883,8 @@ Routine Description:
         }
     }
 
+    V3dReapBos(Device);
+
     ExReleaseFastMutex(&Device->Lock);
     Irp->IoStatus.Status = STATUS_SUCCESS;
     Irp->IoStatus.Information = 0;
@@ -1842,6 +1944,19 @@ V3dDeviceControl (
         }
 
         ExAcquireFastMutex(&Device->Lock);
+
+        //
+        // The test uses the core and its page table for itself: not while a
+        // program has buffers there, and what it changed of the translation
+        // and the interrupt masks is set again after it.
+        //
+
+        if (!IsListEmpty(&Device->BoList)) {
+            ExReleaseFastMutex(&Device->Lock);
+            Status = STATUS_DEVICE_BUSY;
+            break;
+        }
+
         if (Device->Info.Status != BCMV3D_READY || !Device->Probed) {
             RtlZeroMemory(&Device->Info, sizeof(BCMV3D_INFO));
             V3dProbe(Device);
@@ -1849,6 +1964,17 @@ V3dDeviceControl (
         }
 
         V3dSelfTest(Device, (PBCMV3D_TEST)Irp->AssociatedIrp.SystemBuffer);
+        if (Device->Started) {
+            V3D_WRITE(Device->Core, V3D_CTL_INT_MSK_SET, 0xFFFFFFFF);
+            V3D_WRITE(Device->Hub, V3D_HUB_INT_MSK_SET, 0xFFFFFFFF);
+            V3D_WRITE(Device->Hub, V3D_MMU_PT_PA_BASE, Device->PageTablePhysical >> V3D_MMU_PAGE_SHIFT);
+            V3D_WRITE(Device->Hub, V3D_MMU_CTL, V3D_MMU_CTL_SETUP);
+            V3D_WRITE(Device->Hub, V3D_MMU_ILLEGAL_ADDR,
+                      (Device->ScratchPhysical >> V3D_MMU_PAGE_SHIFT) | V3D_MMU_ILLEGAL_ADDR_ENABLE);
+            V3D_WRITE(Device->Hub, V3D_MMUC_CONTROL, V3D_MMUC_CONTROL_ENABLE);
+            V3dMmuFlush(Device);
+        }
+
         ExReleaseFastMutex(&Device->Lock);
         Information = sizeof(BCMV3D_TEST);
         Status = STATUS_SUCCESS;

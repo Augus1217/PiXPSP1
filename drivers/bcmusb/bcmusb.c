@@ -65,7 +65,7 @@ Environment:
 //
 
 #define PROPERTY_OFFSET         USB_BUFFER_SIZE
-#define COMMON_BUFFER_SIZE      PAGE_SIZE
+#define COMMON_BUFFER_SIZE      (2 * PAGE_SIZE)     // the transfer buffer, and the property buffer behind it
 #define XHCI_COMMON_BUFFER_SIZE (XHCI_MEMORY_SIZE + PAGE_SIZE)
 
 //
@@ -400,6 +400,7 @@ UsbInputDpc(
     PUCHAR Start;
     PUCHAR End;
     ULONG Consumed;
+    CONNECT_DATA Connect;
 
     for (;;) {
         KeAcquireSpinLockAtDpcLevel(&Queue->Lock);
@@ -407,6 +408,8 @@ UsbInputDpc(
             KeReleaseSpinLockFromDpcLevel(&Queue->Lock);
             return;
         }
+
+        Connect = Queue->ConnectData;       // (read under the lock: the removal of the port zeroes it)
 
         Start = Queue->DataOut;
         End = Start + Queue->Count * Queue->RecordSize;
@@ -417,8 +420,8 @@ UsbInputDpc(
         KeReleaseSpinLockFromDpcLevel(&Queue->Lock);
 
         Consumed = 0;
-        (*(PSERVICE_CALLBACK_ROUTINE)Queue->ConnectData.ClassService)(
-            Queue->ConnectData.ClassDeviceObject, Start, End, &Consumed);
+        (*(PSERVICE_CALLBACK_ROUTINE)Connect.ClassService)(
+            Connect.ClassDeviceObject, Start, End, &Consumed);
 
         KeAcquireSpinLockAtDpcLevel(&Queue->Lock);
         Queue->DataOut += Consumed * Queue->RecordSize;

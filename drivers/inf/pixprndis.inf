@@ -10,6 +10,7 @@ Signature="$WINDOWS NT$"
 Class=Net
 ClassGuid={4D36E972-E325-11CE-BFC1-08002BE10318}
 Provider=%Provider%
+LayoutFile=layout.inf
 DriverVer=12/26/2026,5.1.2600.1106
 
 [ControlFlags]

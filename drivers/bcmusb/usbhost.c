@@ -1076,8 +1076,23 @@ UsbParseReport(
         }
     }
 
+    //
+    // The length of the output report and the place of the indicators in it
+    // are the device's word. A report longer than the eight bytes the
+    // indicators are sent in, or indicators beyond its end, and the keyboard
+    // has no indicators here: the length was cut to a byte and the place not
+    // looked at, and UsbHidSetIndicators wrote behind its report.
+    //
+
     if (Hid->LedLength != 0) {
-        Hid->LedLength = (UCHAR)((*UsbReportBits(&Output, Hid->LedId) + 7) / 8);
+        ULONG Length = ((ULONG)*UsbReportBits(&Output, Hid->LedId) + 7) / 8;
+
+        if ((Length == 0) || (Length > 7) || (((ULONG)Hid->LedOffset + 3 + 7) / 8 > Length)) {
+            Hid->LedLength = 0;
+
+        } else {
+            Hid->LedLength = (UCHAR)Length;
+        }
     }
 }
 
@@ -2163,7 +2178,8 @@ Return Value:
     ULONG Offset = Hid->ReportIds ? 8 : 0;
     ULONG Index;
 
-    if ((Hid->Kinds & HID_KEYBOARD) == 0 || Hid->LedLength == 0 || Hid->LedLength >= sizeof(Report)) {
+    if ((Hid->Kinds & HID_KEYBOARD) == 0 || Hid->LedLength == 0 || Hid->LedLength >= sizeof(Report) ||
+        (Offset + Hid->LedOffset + 2) / 8 >= sizeof(Report)) {
         return;
     }
 

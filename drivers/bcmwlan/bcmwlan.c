@@ -131,7 +131,7 @@ WlanOpenLog(
 
     for (Index = 0; Index < 2; Index += 1) {
         RtlInitUnicodeString(&Name, Paths[Index]);
-        InitializeObjectAttributes(&Attributes, &Name, OBJ_CASE_INSENSITIVE, NULL, NULL);
+        InitializeObjectAttributes(&Attributes, &Name, OBJ_CASE_INSENSITIVE | OBJ_KERNEL_HANDLE, NULL, NULL);
         if (NT_SUCCESS(ZwCreateFile(&Adapter->LogFile, FILE_APPEND_DATA | SYNCHRONIZE, &Attributes, &Iosb,
                                     NULL, FILE_ATTRIBUTE_NORMAL, FILE_SHARE_READ, New ? FILE_OVERWRITE_IF : FILE_OPEN_IF,
                                     FILE_SYNCHRONOUS_IO_NONALERT | FILE_NON_DIRECTORY_FILE, NULL, 0))) {

@@ -432,6 +432,15 @@ Return Value:
     }
 
     NvmeZero(Extension->Memory, MEMORY_SIZE);
+
+    //
+    // The zeros go to memory now, before the controller runs: a line of the
+    // completion queue that is still only in a cache when the drive stores
+    // a completion there is written over it by the flush that precedes the
+    // first look at the entry, and the command is never seen to end.
+    //
+
+    NVME_FLUSH(Extension->Memory, MEMORY_SIZE);
     Extension->AdminTail = 0;
     Extension->AdminHead = 0;
     Extension->IoTail = 0;
@@ -1097,7 +1106,16 @@ Return Value:
     ConfigInfo->CachesData = TRUE;
     ConfigInfo->TaggedQueuing = TRUE;
     ConfigInfo->MultipleRequestPerLu = TRUE;
-    ConfigInfo->AlignmentMask = 0x3;
+    //
+    // Buffers on lines of the cache of their own (64 bytes): the flush after
+    // a read writes whole lines back, and a line shared with other data that
+    // was written meanwhile goes back with the bytes the buffer had before.
+    // The file systems and the class driver keep to this mask; a program
+    // that reads without buffering into memory that is not aligned does not,
+    // and nothing here goes through a buffer of the driver for it (open).
+    //
+
+    ConfigInfo->AlignmentMask = 0x3F;
     if (ConfigInfo->Dma64BitAddresses == SCSI_DMA64_SYSTEM_SUPPORTED) {
         ConfigInfo->Dma64BitAddresses = SCSI_DMA64_MINIPORT_SUPPORTED;
     }

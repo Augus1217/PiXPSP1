@@ -602,10 +602,24 @@ HostWait(
     )
 {
     ULONG Time;
+    ULONG Read;
 
     for (Time = 0; Time < TIMEOUT_US; Time += 1) {
-        if ((HostRead(DeviceExtension, Register) & Mask) == Value) {
+        Read = HostRead(DeviceExtension, Register) & Mask;
+        if (Read == Value) {
             return TRUE;
+        }
+
+        //
+        // The error bit of the interrupt register, where the caller waits
+        // for another bit and has the error in its mask: the command has
+        // ended, with an error, and the wait is over. (It went on to the
+        // whole time-out, a second and more at the level of the device for
+        // every command that failed.)
+        //
+
+        if ((Register == INTERRUPT) && ((Read & INT_ERR & ~Value) != 0)) {
+            return FALSE;
         }
 
         ScsiPortStallExecution(1);
@@ -2490,7 +2504,8 @@ HostReadWrite(
         return SRB_STATUS_SUCCESS;
     }
 
-    if (Lba + Count > DeviceExtension->Sectors || Count * SECTOR_SIZE > Srb->DataTransferLength) {
+    if (Lba > DeviceExtension->Sectors || Count > DeviceExtension->Sectors - Lba ||     // (no sum: it can wrap)
+        Count * SECTOR_SIZE > Srb->DataTransferLength) {
         return SRB_STATUS_ERROR;
     }
 
@@ -2804,6 +2819,17 @@ EmmcInterrupt(
     if ((Status & (INT_ERR | INT_ERRORS)) != 0) {
         EmmcWrite(DeviceExtension, INTERRUPT, 0xFFFFFFFF);
         EmmcResetLines(DeviceExtension, C1_SRST_CMD | C1_SRST_DATA);
+
+        //
+        // The card is told that the transfer is over: the stop command the
+        // controller sends by itself comes only at the end of the block
+        // count, and a card left in its data state does not answer the
+        // command that tries the request again. (A card that was not in it
+        // refuses the command, which changes nothing.)
+        //
+
+        EmmcCommand(DeviceExtension, CMD(12) | R1B, 0, 0);
+        EmmcWrite(DeviceExtension, INTERRUPT, 0xFFFFFFFF);
 
         //
         // A transfer by DMA that failed: the rest of this boot moves blocks

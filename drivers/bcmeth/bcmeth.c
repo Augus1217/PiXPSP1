@@ -761,6 +761,11 @@ BcmethLogFailure(
 }
 
 static VOID
+BcmethHalt(
+    IN NDIS_HANDLE MiniportAdapterContext
+    );
+
+static BOOLEAN
 BcmethStartThread(
     IN PBCMETH_ADAPTER Adapter
     )
@@ -775,7 +780,17 @@ BcmethStartThread(
     if (NT_SUCCESS(PsCreateSystemThread(&Thread, THREAD_ALL_ACCESS, NULL, NULL, NULL, BcmethThread, Adapter))) {
         ObReferenceObjectByHandle(Thread, THREAD_ALL_ACCESS, NULL, KernelMode, &Adapter->Thread, NULL);
         ZwClose(Thread);
+        return TRUE;
     }
+
+    //
+    // Without its thread the adapter answers no request (a set of the packet
+    // filter waited for ever, and the binding of TCP/IP with it): the adapter
+    // is taken down again, as a halt does, and does not start.
+    //
+
+    BcmethHalt(Adapter);
+    return FALSE;
 }
 
 //
@@ -818,8 +833,7 @@ BcmethStartGenet(
         return Status;
     }
 
-    BcmethStartThread(Adapter);
-    return NDIS_STATUS_SUCCESS;
+    return BcmethStartThread(Adapter) ? NDIS_STATUS_SUCCESS : NDIS_STATUS_RESOURCES;
 }
 
 //
@@ -861,8 +875,7 @@ BcmethStartGem(
         return Status;
     }
 
-    BcmethStartThread(Adapter);
-    return NDIS_STATUS_SUCCESS;
+    return BcmethStartThread(Adapter) ? NDIS_STATUS_SUCCESS : NDIS_STATUS_RESOURCES;
 }
 
 static NDIS_STATUS
@@ -1060,8 +1073,7 @@ Return Value:
 
     ChipCheckLink(Adapter);
     BcmethStartReceive(Adapter);
-    BcmethStartThread(Adapter);
-    return NDIS_STATUS_SUCCESS;
+    return BcmethStartThread(Adapter) ? NDIS_STATUS_SUCCESS : NDIS_STATUS_RESOURCES;
 }
 
 static VOID
@@ -1076,6 +1088,17 @@ BcmethHalt(
     if (Adapter->Thread != NULL) {
         KeWaitForSingleObject(Adapter->Thread, Executive, KernelMode, FALSE, NULL);
         ObDereferenceObject(Adapter->Thread);
+    }
+
+    //
+    // (The thread may have set the timer as the last thing it did: it does
+    // not run on an adapter that is freed below.)
+    //
+
+    {
+        BOOLEAN Cancelled;
+
+        NdisMCancelTimer(&Adapter->RequestTimer, &Cancelled);
     }
 
     if (Adapter->Chip == CHIP_GEM) {

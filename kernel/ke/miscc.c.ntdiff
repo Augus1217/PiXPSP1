@@ -9,7 +9,8 @@
 +    // makes it: the time is read as one quantity on this machine.)
 +    //
 +
-+    *(volatile LONG64 *)&SharedUserData->SystemTime = NewTime->QuadPart;
++    *(LONG64 UNALIGNED *)&SharedUserData->SystemTime = NewTime->QuadPart;     // (not volatile: inc\arm64.h)
++    KeMemoryBarrier();
 =1 729 3
 =1 408 3
 +#endif

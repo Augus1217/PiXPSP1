@@ -779,6 +779,16 @@ Routine Description:
     }
 
     //
+    // The shared data page of a program is not code, by whichever way its
+    // translation comes (KiFillTb makes it itself; the memory manager fills
+    // it from its own entry, through here, when it was the one asked).
+    //
+
+    if ((VirtualAddress & ~(PAGE_SIZE - 1)) == MM_SHARED_USER_DATA_VA) {
+        Descriptor |= L2_XN;
+    }
+
+    //
     // The TB is invalidated for the address only where the descriptor
     // replaces another. A descriptor that is zero is in no TB: a translation
     // fault is never cached, and whoever zeroes a descriptor or removes a
