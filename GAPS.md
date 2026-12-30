@@ -1,6 +1,6 @@
 # Gaps
 
-What is open in PiXPSP1, as of 2026-12-29. Remove an entry when it is closed; git keeps the history.
+What is open in PiXPSP1, as of 2026-12-30. Remove an entry when it is closed; git keeps the history.
 
 - What XP has that a card does not, file by file, and what was left out on purpose:
   [`MISSING-COMPONENTS.md`](MISSING-COMPONENTS.md).
@@ -25,6 +25,8 @@ again for it. The dates are those of the last finding.
 | ARM64 programs | OpenTTD ends as it starts: its MIDI driver, or the MIDI output under it. `ttd.exe -m null` starts | 12-28 |
 | ARM64, Pi | The time is not kept over a power-off: the HAL has no firmware variables (`halmisc.c`) | 12-12 |
 | ARM64 | A crash dump on the SCSI rig stops with 0xBE inside the dump driver | 12-10 |
+| ARM64 | Safe mode (`/safeboot:minimal` in `BOOT.INI`) stops with C000021A, the Session Manager ending with C0000034. Seen once in QEMU, on a disk that had not been shut down before; not looked into | 12-30 |
+| Installer | `MsiEnumProductsEx` for all users (S-1-1-0) goes by the users that have installed products. A caller with only advertised products of his own and nothing installed is left out. What SP3 does there was not tried | 12-30 |
 | ARM64 | Interfaces that pass an address or handle as `__int3264` between two native processes cut it to 32 bits. One was corrected (`shpriv.idl`); the others were not searched for | 12-22 |
 | ARM64 | Drivers that reach device registers through a plain structure pointer can be miscompiled. One was corrected (e100bex); the rest were not searched | 12-11 |
 | ARM64 | COM calls through the interceptors lose `float` and `double` arguments | 12-06 |

@@ -82,6 +82,28 @@ function they import. A full installation of each card gave the same answers, `I
 included, whose zone setting Setup writes, and x86 programs opened sockets. The firewall was off on the 32-bit one, and on
 after `[Homenet]` in `winnt.sif` on the ARM64 one: nothing from outside was answered. Not tested: a board.
 
+### After the review (2026-12-30)
+
+The branch was read against `main` before it was handed over for the boards, and what was found corrected (the commit
+of that day names each). Tested again in QEMU, on both rig guests and then on a full installation of each card (ARM64
+with the firewall on, 32-bit without):
+
+- The lists are as on 2026-12-29, native and x86.
+- `msitest` has 901 lines now: a patch that was removed, all media sources cleared (SP3 deletes `DiskPrompt` and
+  `MediaPackagePath` with the disks; so do we), and two products with the same two patches, the second of which takes
+  the place of the first. The same as on SP3 on both ports but for the shared file above.
+- `dhcppipe` writes to the DHCP client's pipe what the functions of `dhcpcsvc.dll` never would: every such request is
+  refused, and the service still has its lease.
+- The ARM64 installation with the firewall on did not get past "welcome" at its first logon, and not past "Applying
+  computer settings" at the start after it. Not a fault of the branch's code, but only the firewall's service shows it:
+  `ipnathlp.dll` loads a type library in its `DllMain`, with the loader lock, and the port's `oleaut32` (Wine's) asked
+  for a function of `ntdll.dll` inside the lock of its string cache the first time a module looked at a debug channel
+  (`winecrt0`). Two threads, each with the lock the other wanted; the Themes service is in the same process. Corrected
+  in `third_party/wine/dlls/winecrt0/debug.c`, every module of Wine built again; `bstrlock` shows it (DEADLOCK before,
+  on either port). With them in place the same installation started three times of three with four processors.
+
+Not compared with SP3: `MsiEnumProductsEx` for all users, where the caller has only advertised products (`GAPS.md`).
+
 ## Testing again
 
 ```
@@ -92,6 +114,8 @@ scripts/sp3/x86cl.sh FILE.c                           builds a test for x86
 scripts/sp3/x86cmp.py [NAME...]                        an x86 DLL of ours against those of the SP1 and SP3 CDs
 tools/tests/sp3test.c LETTER, sp3more.c LETTER        the tests; each letter is a group of functions
 tools/tests/msitest.c DIRECTORY                       Windows Installer 3
+tools/tests/dhcppipe.c                                requests to the DHCP client's pipe that no function sends (the port alone)
+tools/tests/bstrlock.c                                the loader lock against oleaut32's string cache (the port alone)
 ```
 
 A swapped kernel runs only from the second restart on, and `ntdll.dll` cannot be replaced while the system starts: rename

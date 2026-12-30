@@ -45,16 +45,17 @@ static int options_size;
 static struct __wine_debug_channel *debug_options;
 static DWORD partial_line_tid;  /* id of the last thread to output a partial line */
 
+/* PiXP: the ntdll.dll here is Windows' own and has none of these functions, so the one of this file is taken
+ * without asking for the other. Asking (GetModuleHandle, GetProcAddress) takes the loader lock, and the first
+ * debug channel a module looks at may be looked at inside a lock of its own: oleaut32's SysFreeString has
+ * WARN_ON(heap) inside cs_bstr_cache. A thread that holds the loader lock and wants that lock (the DllMain of
+ * ipnathlp.dll loads a type library, which allocates a BSTR) then waits for this one for good, and everything
+ * that needs the loader lock of the process behind it: the first start of a system with the firewall on stayed
+ * at "welcome", the Themes service being in the same process (2026-12-30). */
 static void load_func( void **func, const char *name, void *def )
 {
-    if (!*func)
-    {
-        DWORD err = GetLastError();
-        HMODULE module = GetModuleHandleW( L"ntdll.dll" );
-        void *proc = GetProcAddress( module, name );
-        InterlockedExchangePointer( func, proc ? proc : def );
-        SetLastError( err );
-    }
+    (void)name;
+    if (!*func) InterlockedExchangePointer( func, def );
 }
 #define LOAD_FUNC(name) load_func( (void **)&p ## name, #name, fallback ## name )
 
