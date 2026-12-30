@@ -27,7 +27,7 @@
 +    FALSE - there is a trailer and the call is not the one it describes.
 +    TRUE - otherwise.
 =1 64 3
-+    SEC_VT_COMMAND *Command;
++    SEC_VT_COMMAND UNALIGNED *Command;      // where the client put it
 +    unsigned char *Data;
 +    unsigned char *Next;
 +    RPC_SYNTAX_IDENTIFIER *TransferSyntax;
@@ -60,7 +60,7 @@
 +
 +    do
 +        {
-+        Command = (SEC_VT_COMMAND *) Next;
++        Command = (SEC_VT_COMMAND UNALIGNED *) Next;
 +        Data = Next + sizeof(SEC_VT_COMMAND);
 +
 +        if (Data > BufferEnd)

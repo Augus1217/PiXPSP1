@@ -2,13 +2,28 @@
 #sha256 64997ca8039c812f379913f46170632e7e301ddd037b078f43be98566e547682
 #crlf
 =1 1 2589
++    //
++    // (the port) A service that does not know these three (MAX_REQTYPES) answers
++    // nothing at all, and the caller would read its own request as the result:
++    // each has "not supported" there until the service writes its own.
++    //
++
 +    case REQTYPE_REFRESHKERBCREDS:
 =1 2822 3
++        ((REQTYPECAST *)
++        pbTemp->RB_Buffer)->RefreshKerbCreds.retcode = ERROR_NOT_SUPPORTED;
++
 +        ((REQTYPECAST *)
 +        pbTemp->RB_Buffer)->RefreshKerbCreds.conn = va_arg(ap, HCONN);
 =1 2154 4
 +    case REQTYPE_STARTPPPRENEGOTIATION:
 =1 2822 3
++        //
++        // (no room for a preset result here: the message begins where the
++        // result is read. A service that is built for the port has to answer
++        // request types it does not know, rasman\request.c.)
++        //
++
 +        ((REQTYPECAST *)
 +        pbTemp->RB_Buffer)->PppEMsg.dwMsgId = 21;   // a new negotiation
 +
@@ -17,6 +32,9 @@
 =1 2154 4
 +    case REQTYPE_NAPSTATE:
 =1 2822 3
++        ((REQTYPECAST *)
++        pbTemp->RB_Buffer)->NapState.retcode = ERROR_NOT_SUPPORTED;
++
 +        ((REQTYPECAST *)
 +        pbTemp->RB_Buffer)->NapState.fSet = va_arg(ap, BOOL);
 +

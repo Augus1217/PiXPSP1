@@ -1539,7 +1539,7 @@ fi
 # import these names by name)
 ORDF=/work/RASPI/sdk/defs/sp1/$(echo $NAME | tr A-Z a-z).ord
 rm -f $DIR/$NAME.nonum.def
-if [ -n "${DEFA:-}" ] && [ -f $ORDF ]; then cp $DIR/$NAME.def $DIR/$NAME.nonum.def; perl /work/RASPI/tools/xpdeford.pl $ORDF $DIR/$NAME.def $(for x in $WA $OL; do echo ${x#-wholearchive:}; done) || echo ">> xpdeford FAILED"; fi
+if [ -n "${DEFA:-}" ] && [ -f $ORDF ]; then cp $DIR/$NAME.def $DIR/$NAME.nonum.def; perl /work/RASPI/tools/xpdeford.pl $ORDF $DIR/$NAME.def $(for x in $WA $OL; do echo ${x#-wholearchive:}; done) || { echo ">> $COMP: tools/xpdeford.pl failed: the exports of $NAME would not have the numbers of SP1"; exit 1; }; fi
 # (exports SP1 has by number alone and SP3 by name too, at the same number, sdk/defs/sp1/NAME.named: SHGetImageList
 # of shell32. The image alone is given the names; what links it goes on importing the number, as the DLLs of SP3 do)
 NAMEDF=/work/RASPI/sdk/defs/sp1/$(echo $NAME | tr A-Z a-z).named

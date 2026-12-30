@@ -834,6 +834,11 @@ UINT CSequencer3::AddInstalled(const CWho3& rWho, const ICHAR* szSquid)
 		{
 			CText strPackage;
 			UINT ui = PatchInfo3(rWho, szPatch, szSquid, L"LocalPackage", strPackage);
+			// One that is only kept and whose package is not known any more can never be applied again: it does
+			// not stand in the way of every other patch of the product. (Until 2026-12-30 the removal of another
+			// product took the package of a patch this one kept, execute.cpp, PatchHasClients.)
+			if (ui != ERROR_SUCCESS && iPass == 1)
+				continue;
 			if (ui != ERROR_SUCCESS)
 				return ui;
 			CEntry3* p = m_entries.Add();
@@ -1705,10 +1710,16 @@ static UINT ApplyMultiplePatches(const ICHAR* szPatches, const ICHAR* szProduct,
 		for (DWORD j = 0; j < cInfo; j++)       // the engine finds the order itself
 		{
 			CAPITempBuffer<ICHAR, cchExpectedMaxPath + 1> rgchPath;
-			if (rgInfo[j].dwOrder == (DWORD)-1)
+			// Not one that cannot be applied to this product. One that has no place only because another has
+			// taken it (no error) is given to the engine with the rest: it is kept with the product as that,
+			// with its package, and is applied when the other goes, as by Service Pack 3 (msitest, t1 and t2).
+			if (rgInfo[j].dwOrder == (DWORD)-1 && rgInfo[j].uStatus != ERROR_SUCCESS)
 				continue;
 			if (!ExpandPath(rgInfo[j].szPatchData, rgchPath))
-				ui = ERROR_INVALID_PARAMETER;
+			{
+				ui = ERROR_INVALID_PARAMETER;   // (and nothing is in rgchPath)
+				break;
+			}
 			if (fAny)
 				strCommand.Add(L";");
 			strCommand.Add(rgchPath);
@@ -2329,6 +2340,9 @@ public:
 			m_rgText[i].Set(arg ? (const ICHAR*)arg : L"");
 			m_rgInfo[i].szPatchData = arg ? (const ICHAR*)m_rgText[i] : 0;
 			m_rgInfo[i].ePatchDataType = rg[i].ePatchDataType;
+			// (what the caller has there goes back to him unchanged when nothing is worked out, in a custom action)
+			m_rgInfo[i].dwOrder = rg[i].dwOrder;
+			m_rgInfo[i].uStatus = rg[i].uStatus;
 		}
 	}
 	~CWideInfo()

@@ -16,7 +16,51 @@
 +			if ((pError = m_state.pTargetPath->GetFullFilePath(MsiString(riParams.GetMsiString(1)), *&strSelfRegFile)) == 0)
 +				fIs64Bit = !PixpIsX86Image(strSelfRegFile);
 =1 1824 3
-=1 5150 4661
+=1 5150 4615
++// Whether another product than szSkipProduct keeps the patch: Windows Installer 3 takes a patch others have taken the
++// place of out of the list of the product's patches and keeps it with the installed product alone, with its State (2
++// or 4). Such a product needs the package of the patch as much as one that has it applied: to say where it is, to put
++// new patches in their order, and to have it back when the patch that took its place goes.
++static bool PatchKept3(HKEY hUserData, const ICHAR* szSkipProduct, const ICHAR* szPatch)
++{
++	HKEY hProducts;
++	if(RegOpenKeyAPI(hUserData, szMsiProductsSubKey, 0, KEY_READ, &hProducts) != ERROR_SUCCESS)
++		return false;
++	bool fKept = false;
++	for(DWORD iIndex = 0; !fKept; iIndex++)
++	{
++		ICHAR szProduct[MAX_PATH];
++		DWORD cch = MAX_PATH;
++		LONG lResult = RegEnumKeyEx(hProducts, iIndex, szProduct, &cch, 0, 0, 0, 0);
++		if(lResult == ERROR_MORE_DATA)
++			continue; // no product
+=1 934 1
++			break;
++		if(IStrCompI(szProduct, szSkipProduct) == 0)
++			continue;
++		ICHAR szKey[MAX_PATH * 2];
++		wsprintf(szKey, TEXT("%s\\%s\\%s"), szProduct, szPatchesSubKey, szPatch);
++		HKEY hPatch;
++		if(RegOpenKeyAPI(hProducts, szKey, 0, KEY_READ, &hPatch) != ERROR_SUCCESS)
++			continue;
++		// (a key without a State is what is left of a patch that was removed)
++		DWORD dwType, dwState = 0, cb = sizeof(dwState);
++		if(RegQueryValueEx(hPatch, TEXT("State"), 0, &dwType, (BYTE*)&dwState, &cb) == ERROR_SUCCESS &&
++			dwType == REG_DWORD && dwState != 0)
++			fKept = true;
++		RegCloseKey(hPatch);
++	}
++	RegCloseKey(hProducts);
++	return fKept;
+=1 9763 44
++
++		// and the products that only keep it (the package of the patch is that of this user data key)
++		{
++			CElevate elevate;
++			PMsiRecord pUserDataError = EnsureUserDataKey();
++			if(pUserDataError == 0 && m_hUserDataKey &&
++				PatchKept3(m_hUserDataKey, MsiString(GetPackedGUID(MsiString(GetProductKey()))), strPatchCodeSQUID))
+=1 9803 8
 +// the place of a patch in the list of the patches of a product, -1 for one that is not there
 +static int PatchPlace3(HKEY hRoot, const ICHAR* szProduct, const ICHAR* szPatch)
 +{
@@ -121,6 +165,16 @@
 +			strDisplayName = riParams.GetMsiString(DisplayName);
 +			strMoreInfoURL = riParams.GetMsiString(MoreInfoURL);
 +		}
++		// A value that is to go is named with no text at all: ProcessRegInfo passes one with an empty text by,
++		// when it removes too, and the key of a patch that was removed stayed with what was not a number written
++		// here (MsiGetPatchInfoEx then still knew the patch).
++		const ICHAR* szStateValue         = fRemove ? 0 : (const ICHAR*)strState;
++		const ICHAR* szNewerValue         = fRemove ? 0 : (const ICHAR*)strNewer;
++		const ICHAR* szUninstallableValue = fRemove ? 0 : (const ICHAR*)strUninstallable;
++		const ICHAR* szTypeValue          = fRemove ? 0 : (const ICHAR*)strType;
++		const ICHAR* szLUAValue           = fRemove ? 0 : TEXT("0");
++		const ICHAR* szDisplayNameValue   = fRemove ? 0 : (const ICHAR*)strDisplayName;
++		const ICHAR* szMoreInfoURLValue   = fRemove ? 0 : (const ICHAR*)strMoreInfoURL;
 +		const ICHAR* rgszPatchListData[] =
 +		{
 +			TEXT("%s"), strPatchesKey, 0, 0,
@@ -129,14 +183,14 @@
 +		const ICHAR* rgszPatchData[] =
 +		{
 +			TEXT("%s"), strPatchKey, 0, 0,
-+			TEXT("State"),         strState,         g_szTypeInteger,
-+			TEXT("MSI3"),          strNewer,         g_szTypeInteger,
-+			TEXT("Uninstallable"), strUninstallable, g_szTypeInteger,
-+			TEXT("PatchType"),     strType,          g_szTypeInteger,
-+			TEXT("LUAEnabled"),    TEXT("0"),        g_szTypeInteger,
-+			TEXT("DisplayName"),   strDisplayName,   g_szTypeString,
-+			TEXT("MoreInfoURL"),   strMoreInfoURL,   g_szTypeString,
-+			fKnown ? 0 : TEXT("Installed"), fKnown ? 0 : szDate, g_szTypeString,   // the day stays: two 0 end the list here
++			TEXT("State"),         szStateValue,         g_szTypeInteger,
++			TEXT("MSI3"),          szNewerValue,         g_szTypeInteger,
++			TEXT("Uninstallable"), szUninstallableValue, g_szTypeInteger,
++			TEXT("PatchType"),     szTypeValue,          g_szTypeInteger,
++			TEXT("LUAEnabled"),    szLUAValue,           g_szTypeInteger,
++			TEXT("DisplayName"),   szDisplayNameValue,   g_szTypeString,
++			TEXT("MoreInfoURL"),   szMoreInfoURLValue,   g_szTypeString,
++			fKnown ? 0 : TEXT("Installed"), (fKnown || fRemove) ? 0 : szDate, g_szTypeString,   // the day stays: two 0 end the list here
 =1 11539 4
 +		if((iesRet = ProcessRegInfo(rgszPatchListData, hKey, fRemove, pSecurityDescriptor, 0, ibtCommon)) != iesSuccess ||
 +			(iesRet = ProcessRegInfo(rgszPatchData, hKey, fRemove, pSecurityDescriptor, 0, ibtCommon)) != iesSuccess)

@@ -38,7 +38,10 @@ typedef ULONG MH;
 
 #define PC1 L"{A0000001-1111-4111-8111-000000000001}"
 #define PC2 L"{A0000002-1111-4111-8111-000000000002}"
+#define PC3 L"{A0000003-1111-4111-8111-000000000003}"       /* a second product that the patches t1 and t2 are for too */
 #define PCX L"{A0000009-1111-4111-8111-000000000009}"
+#define PT1 L"{D00000A1-1111-4111-8111-0000000000A1}"
+#define PT2 L"{D00000A2-1111-4111-8111-0000000000A2}"
 #define UC1 L"{B0000001-1111-4111-8111-000000000001}"
 #define CA  L"{C000000A-1111-4111-8111-00000000000A}"
 #define CB  L"{C000000B-1111-4111-8111-00000000000B}"
@@ -110,7 +113,7 @@ static MH package(const WCHAR *file, const WCHAR *product, const WCHAR *version,
     return db;
 }
 
-typedef struct { const WCHAR *name, *code, *obsolete, *from, *fromver, *to, *tover; int what; const WCHAR *family, *seq; int attr, removable, meta; int validate; } PATCH;
+typedef struct { const WCHAR *name, *code, *obsolete, *from, *fromver, *to, *tover; int what; const WCHAR *family, *seq; int attr, removable, meta; int validate; const WCHAR *also; } PATCH;
 /* validation: language 1, product 2, version 0x10 major.minor.update 0x20, equal 0x100 -- ANY: base <=: 0x80; upgrade code 0x800 */
 static const PATCH g_p[] = {
     { L"s1.msp", P(1), L"",   PC1, L"1.0.0", PC1, L"1.0.0", 'A', L"FamA", L"1.0.0", 0, 1, 1, 0x922 },
@@ -122,6 +125,9 @@ static const PATCH g_p[] = {
     { L"s7.msp", P(7), L"",   PC1, L"1.1.0", PC1, L"1.1.0", 'A', L"FamA", L"3.1.0", 0, 1, 1, 0x922 },
     { L"n8.msp", P(8), L"",   PCX, L"1.0.0", PCX, L"1.0.0", 'C', L"FamX", L"1.0.0", 0, 1, 1, 0x922 },
     { L"s9.msp", P(9), L"",   PC1, L"1.0.0", PC1, L"1.0.0", 'C', L"FamB", L"0.9",   0, 1, 1, 0x822 },
+    /* for two products, the second takes the place of the first: what one product does to a patch the other keeps */
+    { L"t1.msp", PT1,  L"",   PC1, L"1.0.0", PC1, L"1.0.0", 'A', L"FamT", L"1.0.0", 0, 1, 1, 0x922, PC3 },
+    { L"t2.msp", PT2,  L"",   PC1, L"1.0.0", PC1, L"1.0.0", 'B', L"FamT", L"2.0",   1, 1, 1, 0x922, PC3 },
 };
 #define NP (sizeof(g_p) / sizeof(g_p[0]))
 
@@ -158,8 +164,22 @@ static void patch(const PATCH *q)
     }
     storage(db, L"T1", t); storage(db, L"#T1", t2);
     wsprintfW(b, L"%s%s", q->code, q->obsolete); sums(db, 9, b); sums(db, 2, L"Patch"); sums(db, 3, L"PiXP patch"); sums(db, 7, q->from); sums(db, 8, L":T1;:#T1"); sumi(db, 15, q->family ? 4 : 1);
+    c1("MsiCloseHandle", o); c1("MsiCloseHandle", n); c1("MsiCloseHandle", n2);
+    if (q->also) {      /* the same for the second product, as a second pair of transforms */
+        o = package(L"old.tmp", q->also, q->fromver, 0); n = package(L"new.tmp", q->also, q->tover, q->what); n2 = package(L"new2.tmp", q->also, q->tover, q->what);
+        sql(n2, L"CREATE TABLE `PatchPackage` (`PatchId` CHAR(38) NOT NULL, `Media_` SHORT NOT NULL PRIMARY KEY `PatchId`)");
+        sql(n2, L"INSERT INTO `PatchPackage` (`PatchId`,`Media_`) VALUES ('%s',%d)", q->code, 100 + (int)(q - g_p));
+        sql(n2, L"INSERT INTO `Media` (`DiskId`,`LastSequence`,`VolumeLabel`) VALUES (%d,%d,'PATCH')", 100 + (int)(q - g_p), 100 + (int)(q - g_p));
+        c1("MsiDatabaseCommit", n2);
+        path(t, L"t3.mst"); path(t2, L"t4.mst"); DeleteFileW(t); DeleteFileW(t2);
+        if ((u = c5("MsiDatabaseGenerateTransformW", n, o, t, 0, 0)) || (u = c5("MsiCreateTransformSummaryInfoW", n, o, t, 0, q->validate))) say("transform 3 %S: %u", q->name, u);
+        if ((u = c5("MsiDatabaseGenerateTransformW", n2, n, t2, 0, 0)) || (u = c5("MsiCreateTransformSummaryInfoW", n2, n, t2, 0x1f, 0))) say("transform 4 %S: %u", q->name, u);
+        storage(db, L"T2", t); storage(db, L"#T2", t2);
+        wsprintfW(b, L"%s;%s", q->from, q->also); sums(db, 7, b); sums(db, 8, L":T1;:#T1;:T2;:#T2");
+        c1("MsiCloseHandle", o); c1("MsiCloseHandle", n); c1("MsiCloseHandle", n2);
+    }
     if ((u = c1("MsiDatabaseCommit", db)) != 0) say("commit %S: %u", q->name, u);
-    c1("MsiCloseHandle", db); c1("MsiCloseHandle", o); c1("MsiCloseHandle", n); c1("MsiCloseHandle", n2);
+    c1("MsiCloseHandle", db);
 }
 
 typedef struct { const WCHAR *data; DWORD type, order; UINT status; } SEQ;
@@ -202,6 +222,25 @@ static void state(const char *when)
         n = 100; pc[0] = tp[0] = sid[0] = 0; c = 0;
         u = c10("MsiEnumPatchesExW", PC1, 0, 4, 15, i, pc, tp, &c, sid, &n); say("  patch %u: %u %S %S %u [%S]", i, u, pc, tp, c, sid); if (u) break;
         for (k = 0; k < 10; k++) { n = 400; w[0] = 0; u = c7("MsiGetPatchInfoExW", pc, tp, 0, 4, pi[k], w, &n); say("    %S: %u [%S]", pi[k], u, u ? L"" : (k == 0 || k == 6) ? (w[0] ? L"some" : L"") : w); }
+    }
+}
+/* a patch that was removed, or whose product was: nothing is known of it any more */
+static void gone(const char *when, const WCHAR *code)
+{
+    static const WCHAR *const pi[] = { L"State", L"DisplayName", L"Uninstallable", L"PatchType" };
+    WCHAR w[400]; DWORD n; UINT u; int k;
+    for (k = 0; k < 4; k++) { n = 400; w[0] = 0; u = c7("MsiGetPatchInfoExW", code, PC1, 0, 4, pi[k], w, &n); say("%s, %S of the patch: %u [%S]", when, pi[k], u, u ? L"" : w); }
+}
+/* the patches of one product, and whether the package of each is known and there */
+static void shared(const char *when, const WCHAR *product)
+{
+    WCHAR w[400], pc[40], tp[40], sid[100]; DWORD i, n, c; UINT u;
+    say("-- %s: product %d", when, c1("MsiQueryProductStateW", product));
+    for (i = 0; i < 6; i++) {
+        n = 100; pc[0] = tp[0] = sid[0] = 0; c = 0;
+        u = c10("MsiEnumPatchesExW", product, 0, 4, 15, i, pc, tp, &c, sid, &n); say("  patch %u: %u %S %u", i, u, pc, c); if (u) break;
+        n = 400; w[0] = 0; u = c7("MsiGetPatchInfoExW", pc, product, 0, 4, L"LocalPackage", w, &n); say("    package: %u, file %d", u, !u && w[0] && GetFileAttributesW(w) != (DWORD)-1);
+        n = 400; w[0] = 0; u = c7("MsiGetPatchInfoExW", pc, product, 0, 4, L"State", w, &n); say("    State: %u [%S]", u, u ? L"" : w);
     }
 }
 static void feature(void)
@@ -280,6 +319,12 @@ static void sources(const WCHAR *code, DWORD o)
     n = 400; w[0] = 0; u = c7("MsiSourceListGetInfoW", code, 0, 4, o, L"LastUsedSource", w, &n); say("last then: %u [%S]", u, w);
     u = c4("MsiSourceListClearAllExW", code, 0, 4, 1 | o); say("clear all: %u", u);
     LIST("clear all")
+    /* all disks gone: and what of the prompt and the path, which are in the same key? */
+    u = c4("MsiSourceListClearAllExW", code, 0, 4, 4 | o); say("clear all media: %u", u);
+    DISKS
+    for (i = 0; i < 2; i++) { n = 400; w[0] = 0; u = c7("MsiSourceListGetInfoW", code, 0, 4, o, pr[i], w, &n); say("get %S, no media: %u [%S]", pr[i], u, u ? L"" : w); }
+    u = c6("MsiSourceListSetInfoW", code, 0, 4, o, L"MediaPackagePath", L"\\sub"); say("set path again: %u", u);
+    u = c6("MsiSourceListSetInfoW", code, 0, 4, o, L"DiskPrompt", L"Give me [1]"); say("set prompt again: %u", u);
     u = c6("MsiSourceListAddSourceExW", code, 0, 4, 1 | o, g_dir, 0); say("add the source: %u", u);
     if (!o) { u = c6("MsiSourceListSetInfoW", code, 0, 4, o, L"PackageName", L"base.msi"); say("set package back: %u", u); }
 }
@@ -295,7 +340,7 @@ void __cdecl start(void)
     lstrcpynW(g_dir, a, 200); for (i = lstrlenW(g_dir); i && g_dir[i - 1] == ' ';) g_dir[--i] = 0;
     CreateDirectoryW(g_dir, NULL); g_msi = LoadLibraryA("msi.dll");
     c2("MsiSetInternalUI", 2, 0); c3("MsiEnableLogW", 0x3fff, path(p, L"log.txt"), 0);
-    c3("MsiConfigureProductW", PC1, 0, 2);   /* left by a run that ended early */
+    c3("MsiConfigureProductW", PC1, 0, 2); c3("MsiConfigureProductW", PC3, 0, 2);   /* left by a run that ended early */
     text(L"a.txt"); text(L"b.txt");
     db = package(L"base.msi", PC1, L"1.0.0", 0); c1("MsiCloseHandle", db);
     for (i = 0; i < NP; i++) { patch(&g_p[i]); path(g_names[i], g_p[i].name); }
@@ -332,13 +377,24 @@ void __cdecl start(void)
     say("remove unknown: %u", c4("MsiRemovePatchesW", P(8), PC1, 2, 0)); say("remove junk: %u", c4("MsiRemovePatchesW", L"junk", PC1, 2, 0)); say("remove type 0: %u", c4("MsiRemovePatchesW", P(1), PC1, 0, 0));
     say("remove nothing: %u", c4("MsiRemovePatchesW", 0, PC1, 2, 0)); say("remove from all: %u", c4("MsiRemovePatchesW", P(1), 0, 2, 0));
     say("remove s3: %u", c4("MsiRemovePatchesW", P(3), PC1, 2, 0)); state("s3 stays");
-    say("remove s1: %u", c4("MsiRemovePatchesW", P(1), PC1, 2, 0)); state("s1 removed"); feature();
+    say("remove s1: %u", c4("MsiRemovePatchesW", P(1), PC1, 2, 0)); state("s1 removed"); gone("s1 removed", P(1)); feature();
     u = c3("MsiApplyMultiplePatchesW", g_names[1], 0, 0); say("apply s2, any product: %u", u); state("s2 and s3");
     say("remove s2 by file: %u", c4("MsiRemovePatchesW", g_names[1], PC1, 2, L"REBOOT=R")); state("s2 removed");
     sources(PC1, 0); u = c4("MsiApplyPatchW", g_names[0], 0, 0, L"REINSTALL=ALL REINSTALLMODE=omus"); say("apply s1 the old way: %u", u); state("s1 again");
     sources(P(1), 0x40000000);
     wsprintfW(q, L"%s;%s", g_names[4], g_names[6]); u = c3("MsiApplyMultiplePatchesW", q, PC1, 0); say("apply m5;s7: %u", u); state("m5 and s7"); sequences(1);
     say("remove m5: %u", c4("MsiRemovePatchesW", P(5), PC1, 2, 0)); state("m5 removed");
-    say("uninstall: %u", c3("MsiConfigureProductW", PC1, 0, 2)); state("uninstalled");
+    say("uninstall: %u", c3("MsiConfigureProductW", PC1, 0, 2)); state("uninstalled"); gone("uninstalled", P(5));
+    /* two products with the same two patches, of which the second has taken the place of the first on both: when one
+       product goes, the other still has the package of the patch it only keeps, and gets that patch back */
+    db = package(L"other.msi", PC3, L"1.0.0", 0); c1("MsiCloseHandle", db);
+    u = c2("MsiInstallProductW", path(p, L"base.msi"), 0); say("install again: %u", u);
+    u = c2("MsiInstallProductW", path(p, L"other.msi"), 0); say("install the other: %u", u);
+    wsprintfW(q, L"%s;%s", g_names[9], g_names[10]); u = c3("MsiApplyMultiplePatchesW", q, 0, 0); say("apply t1;t2 to both: %u", u);
+    shared("both patched, the first", PC1); shared("both patched, the other", PC3);
+    say("uninstall the first: %u", c3("MsiConfigureProductW", PC1, 0, 2)); shared("the first gone, the other", PC3);
+    { SEQ s[1]; s[0].data = g_names[10]; s[0].type = 0; s[0].order = 77; s[0].status = 77; order("sequence of the other", c5("MsiDeterminePatchSequenceW", PC3, 0, 4, 1, s), s, 1); }
+    say("remove t2 from the other: %u", c4("MsiRemovePatchesW", PT2, PC3, 2, 0)); shared("t2 removed from the other", PC3);
+    say("uninstall the other: %u", c3("MsiConfigureProductW", PC3, 0, 2)); shared("the other gone", PC3);
     say("end"); ExitProcess(0);
 }

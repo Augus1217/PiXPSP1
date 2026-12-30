@@ -70,7 +70,19 @@
 +            if (NCM_LAN == pProps->MediaType && !(pProps->dwCharacter & NCCF_BRIDGED) && !fPrivate &&
 +                find(rlistFirewall.begin(), rlistFirewall.end(), pProps->guidId) == rlistFirewall.end())
 +            {
-+                rlistFirewall.push_back(pProps->guidId);
++                // The list is turned into connections by the cached m_spEnum
++                // (GetINetConnectionArray), which gives up all of them for one it does
++                // not know: a connection that came after it was made is left out here,
++                // and the others get their firewall.
++                CComPtr<INetConnection> spKnown;
++
++                if (SUCCEEDED(GetINetConnectionByGuid(&pProps->guidId, &spKnown)))
++                {
++                    rlistFirewall.push_back(pProps->guidId);
+=1 1628 3
++                    TraceTag(ttidError, "%s: a LAN connection the first enumeration lacks gets no firewall",
++                             __FUNCNAME__);
++                }
 +            }
 =1 2667 2 -4
 +    }

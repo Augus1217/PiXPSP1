@@ -720,6 +720,7 @@ Routine Description:
     PDHCP_OPTION Option;
     PDHCP_OPTION_DEF Definition;
     DHCP_OPTION Saved;
+    LPBYTE Counted;
     DWORD Used, Error, i;
 
     if (Operation == 2) {
@@ -750,18 +751,51 @@ Routine Description:
         Option = DhcpFindOption(&DhcpContext->SendOptionsList, Header.Id,
                                 Header.IsVendor, Class, ClassSize, 0);
 
+        //
+        // An option of a class holds a reference to it, which the end of the
+        // list gives back (DhcpDestroyOptionsList): so does this.
+        //
+
         if (Option) {
             Error = DhcpDelOption(Option);
             if (Error != ERROR_SUCCESS) {
                 return Error;
             }
+
+            if (Class) {
+                LOCK_OPTIONS_LIST();
+                DhcpDelClass(&DhcpGlobalClassesList, Class, ClassSize);
+                UNLOCK_OPTIONS_LIST();
+            }
         }
 
         if (Operation == 1) {
+
+            if (Header.Size == (DWORD)-1) {
+                return ERROR_INVALID_PARAMETER;
+            }
+
+            if (Class) {
+                LOCK_OPTIONS_LIST();
+                Counted = DhcpAddClass(&DhcpGlobalClassesList, Class, ClassSize);
+                UNLOCK_OPTIONS_LIST();
+
+                if (Counted == NULL) {
+                    return ERROR_NOT_ENOUGH_MEMORY;
+                }
+            }
+
             Error = DhcpAddOption(&DhcpContext->SendOptionsList, Header.Id,
                                   Header.IsVendor, Class, ClassSize, 0,
                                   Data, Header.Size, 0);
             if (Error != ERROR_SUCCESS) {
+
+                if (Class) {
+                    LOCK_OPTIONS_LIST();
+                    DhcpDelClass(&DhcpGlobalClassesList, Class, ClassSize);
+                    UNLOCK_OPTIONS_LIST();
+                }
+
                 return Error;
             }
         }
@@ -873,7 +907,8 @@ BOOL
 Sp3CheckOptions(
     IN PSP3_REQUEST Request,
     IN LPBYTE Data,
-    IN DWORD Size
+    IN DWORD Size,
+    IN BOOL DataRequired
     )
 
 /*++
@@ -881,6 +916,8 @@ Sp3CheckOptions(
 Routine Description:
 
     A program sends these bytes: see that every length stays inside them.
+    An option that is to be added has data (DataRequired): the size that
+    stands for "none" is no length, and nothing may take it for one.
 
 --*/
 
@@ -905,7 +942,13 @@ Routine Description:
         Data += sizeof(Header);
         Size -= sizeof(Header);
 
-        if (Header.Size != (DWORD)-1) {
+        if (Header.Size == (DWORD)-1) {
+
+            if (DataRequired) {
+                return FALSE;
+            }
+
+        } else {
 
             if (Header.Size > Size) {
                 return FALSE;
@@ -942,7 +985,7 @@ Routine Description:
     PDHCP_CONTEXT DhcpContext;
     LPBYTE Class, Options;
     DWORD Error, Room;
-    BOOL Reconnect;
+    BOOL Reconnect, Adding;
 
     Room = *ReplySize;
     *ReplySize = 0;
@@ -964,7 +1007,23 @@ Routine Description:
 
     Class = Request + Header.NameSize;
 
-    if (!Sp3CheckOptions(&Header, Class, RequestSize - Header.NameSize)) {
+    //
+    // The functions of dhcpcsvc.dll refuse these too, but a program can write
+    // to the pipe without them.
+    //
+
+    Adding = FALSE;
+
+    if (Header.OpCode == Sp3SetSendOptionsOpCode) {
+
+        if (Header.Operation < 1 || Header.Operation > 3) {
+            return ERROR_INVALID_PARAMETER;
+        }
+
+        Adding = (Header.Operation == 1);
+    }
+
+    if (!Sp3CheckOptions(&Header, Class, RequestSize - Header.NameSize, Adding)) {
         return ERROR_INVALID_PARAMETER;
     }
 
@@ -1042,6 +1101,26 @@ Routine Description:
                 }
             }
 
+            //
+            // The options of a class are found by the address of its name,
+            // of which the service keeps one copy and counts who uses it
+            // (DhcpAddClass). The name in the request is not that copy, and
+            // is gone with the request. This reference is for the request;
+            // an option that is added takes its own.
+            //
+
+            if (Class != NULL) {
+
+                LOCK_OPTIONS_LIST();
+                Class = DhcpAddClass(&DhcpGlobalClassesList, Class, Header.ClassSize);
+                UNLOCK_OPTIONS_LIST();
+
+                if (Class == NULL) {
+                    Error = ERROR_NOT_ENOUGH_MEMORY;
+                    goto Unlock;
+                }
+            }
+
             LOCK_RENEW_LIST();
 
             switch (Header.OpCode) {
@@ -1068,7 +1147,15 @@ Routine Description:
             }
 
             UNLOCK_RENEW_LIST();
+
+            if (Class != NULL) {
+                LOCK_OPTIONS_LIST();
+                DhcpDelClass(&DhcpGlobalClassesList, Class, Header.ClassSize);
+                UNLOCK_OPTIONS_LIST();
+            }
         }
+
+Unlock:
 
         UnlockDhcpContext(DhcpContext);
     }
@@ -1290,6 +1377,64 @@ Sp3ServerThread(
 // The functions that programs call
 //
 
+
+BOOL
+Sp3Transact(
+    IN LPVOID Request,
+    IN DWORD RequestSize,
+    OUT LPVOID Reply,
+    IN DWORD ReplySize,
+    OUT LPDWORD Read
+    )
+
+/*++
+
+Routine Description:
+
+    Sends a request to the service and reads its answer, as CallNamedPipe
+    does, but the other end gets to know who calls and no more
+    (SECURITY_IDENTIFICATION): while the service does not run, any program
+    can make a pipe of this name, and must not act as the caller then. The
+    service only asks what the caller may do. The rights asked for are those
+    the pipe gives everybody who may use it.
+
+--*/
+
+{
+    HANDLE Pipe;
+    DWORD Mode, Error;
+    BOOL Done;
+
+    for (;;) {
+
+        Pipe = CreateFileW(SP3_PIPE_NAME,
+                           GENERIC_READ | FILE_WRITE_DATA | FILE_WRITE_ATTRIBUTES,
+                           0, NULL, OPEN_EXISTING,
+                           SECURITY_SQOS_PRESENT | SECURITY_IDENTIFICATION, NULL);
+
+        if (Pipe != INVALID_HANDLE_VALUE) {
+            break;
+        }
+
+        //
+        // The service answers one program at a time.
+        //
+
+        if (GetLastError() != ERROR_PIPE_BUSY ||
+            !WaitNamedPipeW(SP3_PIPE_NAME, NMPWAIT_WAIT_FOREVER)) {
+            return FALSE;
+        }
+    }
+
+    Mode = PIPE_READMODE_MESSAGE;
+    Done = SetNamedPipeHandleState(Pipe, &Mode, NULL, NULL) &&
+           TransactNamedPipe(Pipe, Request, RequestSize, Reply, ReplySize, Read, NULL);
+    Error = GetLastError();
+    CloseHandle(Pipe);
+    SetLastError(Error);
+    return Done;
+}
+
 DWORD
 Sp3Call(
     IN DWORD OpCode,
@@ -1381,8 +1526,7 @@ Routine Description:
             break;
         }
 
-        if (!CallNamedPipeW(SP3_PIPE_NAME, Header, Size, Reply, sizeof(*Reply) + Header->Room,
-                            &Read, NMPWAIT_WAIT_FOREVER)) {
+        if (!Sp3Transact(Header, Size, Reply, sizeof(*Reply) + Header->Room, &Read)) {
 
             Error = GetLastError();
 

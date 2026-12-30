@@ -72,51 +72,51 @@ tier	dll	function	SP3 ordinal	ARM64	ARM	x86	note
 2	dhcpcsvc.dll	DhcpRegisterConnectionStateNotification	23	43	43	43	
 2	dhcpcsvc.dll	DhcpRequestCachedParams	32	44	44	44	
 2	dhcpcsvc.dll	DhcpSetMSFTVendorSpecificOptions	35	45	45	45	
-2	msi.dll	MsiRemovePatchesA	237	282	282	282	open: Windows Installer 3; the port has 2.0, as XP SP1
-2	msi.dll	MsiRemovePatchesW	238	283	283	283	open: Windows Installer 3; the port has 2.0, as XP SP1
-2	msi.dll	MsiApplyMultiplePatchesA	239	284	284	284	open: Windows Installer 3; the port has 2.0, as XP SP1
-2	msi.dll	MsiApplyMultiplePatchesW	240	285	285	285	open: Windows Installer 3; the port has 2.0, as XP SP1
-2	msi.dll	MsiExtractPatchXMLDataA	241	241	241	241	open: Windows Installer 3; the port has 2.0, as XP SP1
-2	msi.dll	MsiExtractPatchXMLDataW	242	242	242	242	open: Windows Installer 3; the port has 2.0, as XP SP1
-2	msi.dll	MsiGetPatchInfoExA	243	243	243	243	open: Windows Installer 3; the port has 2.0, as XP SP1
-2	msi.dll	MsiGetPatchInfoExW	244	244	244	244	open: Windows Installer 3; the port has 2.0, as XP SP1
-2	msi.dll	MsiEnumProductsExA	245	245	245	245	open: Windows Installer 3; the port has 2.0, as XP SP1
-2	msi.dll	MsiEnumProductsExW	246	246	246	246	open: Windows Installer 3; the port has 2.0, as XP SP1
-2	msi.dll	MsiGetProductInfoExA	247	247	247	247	open: Windows Installer 3; the port has 2.0, as XP SP1
-2	msi.dll	MsiGetProductInfoExW	248	248	248	248	open: Windows Installer 3; the port has 2.0, as XP SP1
-2	msi.dll	MsiQueryComponentStateA	249	249	249	249	open: Windows Installer 3; the port has 2.0, as XP SP1
-2	msi.dll	MsiQueryComponentStateW	250	250	250	250	open: Windows Installer 3; the port has 2.0, as XP SP1
-2	msi.dll	MsiQueryFeatureStateExA	251	251	251	251	open: Windows Installer 3; the port has 2.0, as XP SP1
-2	msi.dll	MsiQueryFeatureStateExW	252	252	252	252	open: Windows Installer 3; the port has 2.0, as XP SP1
-2	msi.dll	MsiDeterminePatchSequenceA	253	253	253	253	open: Windows Installer 3; the port has 2.0, as XP SP1
-2	msi.dll	MsiDeterminePatchSequenceW	254	254	254	254	open: Windows Installer 3; the port has 2.0, as XP SP1
-2	msi.dll	MsiSourceListAddSourceExA	255	255	255	255	open: Windows Installer 3; the port has 2.0, as XP SP1
-2	msi.dll	MsiSourceListAddSourceExW	256	256	256	256	open: Windows Installer 3; the port has 2.0, as XP SP1
-2	msi.dll	MsiSourceListClearSourceA	257	257	257	257	open: Windows Installer 3; the port has 2.0, as XP SP1
-2	msi.dll	MsiSourceListClearSourceW	258	258	258	258	open: Windows Installer 3; the port has 2.0, as XP SP1
-2	msi.dll	MsiSourceListClearAllExA	259	259	259	259	open: Windows Installer 3; the port has 2.0, as XP SP1
-2	msi.dll	MsiSourceListClearAllExW	260	260	260	260	open: Windows Installer 3; the port has 2.0, as XP SP1
-2	msi.dll	MsiSourceListForceResolutionExA	261	261	261	261	open: Windows Installer 3; the port has 2.0, as XP SP1
-2	msi.dll	MsiSourceListForceResolutionExW	262	262	262	262	open: Windows Installer 3; the port has 2.0, as XP SP1
-2	msi.dll	MsiSourceListEnumSourcesA	263	263	263	263	open: Windows Installer 3; the port has 2.0, as XP SP1
-2	msi.dll	MsiSourceListEnumSourcesW	264	264	264	264	open: Windows Installer 3; the port has 2.0, as XP SP1
-2	msi.dll	MsiSourceListGetInfoA	265	265	265	265	open: Windows Installer 3; the port has 2.0, as XP SP1
-2	msi.dll	MsiSourceListGetInfoW	266	266	266	266	open: Windows Installer 3; the port has 2.0, as XP SP1
-2	msi.dll	MsiSourceListSetInfoA	267	267	267	267	open: Windows Installer 3; the port has 2.0, as XP SP1
-2	msi.dll	MsiSourceListSetInfoW	268	268	268	268	open: Windows Installer 3; the port has 2.0, as XP SP1
-2	msi.dll	MsiEnumPatchesExA	269	269	269	269	open: Windows Installer 3; the port has 2.0, as XP SP1
-2	msi.dll	MsiEnumPatchesExW	270	270	270	270	open: Windows Installer 3; the port has 2.0, as XP SP1
-2	msi.dll	MsiSourceListEnumMediaDisksA	271	271	271	271	open: Windows Installer 3; the port has 2.0, as XP SP1
-2	msi.dll	MsiSourceListEnumMediaDisksW	272	272	272	272	open: Windows Installer 3; the port has 2.0, as XP SP1
-2	msi.dll	MsiSourceListAddMediaDiskA	273	273	273	273	open: Windows Installer 3; the port has 2.0, as XP SP1
-2	msi.dll	MsiSourceListAddMediaDiskW	274	274	274	274	open: Windows Installer 3; the port has 2.0, as XP SP1
-2	msi.dll	MsiSourceListClearMediaDiskA	275	275	275	275	open: Windows Installer 3; the port has 2.0, as XP SP1
-2	msi.dll	MsiSourceListClearMediaDiskW	276	276	276	276	open: Windows Installer 3; the port has 2.0, as XP SP1
-2	msi.dll	MsiDetermineApplicablePatchesA	277	277	277	277	open: Windows Installer 3; the port has 2.0, as XP SP1
-2	msi.dll	MsiDetermineApplicablePatchesW	278	278	278	278	open: Windows Installer 3; the port has 2.0, as XP SP1
-2	msi.dll	MsiMessageBoxExA	279	279	279	279	open: Windows Installer 3; the port has 2.0, as XP SP1
-2	msi.dll	MsiMessageBoxExW	280	280	280	280	open: Windows Installer 3; the port has 2.0, as XP SP1
-2	msi.dll	MsiSetExternalUIRecord	281	281	281	281	open: Windows Installer 3; the port has 2.0, as XP SP1
+2	msi.dll	MsiRemovePatchesA	237	282	282	282	another number than in SP3, which has taken one of SP1 for it (SP3-EXPORTS.md, Ordinals)
+2	msi.dll	MsiRemovePatchesW	238	283	283	283	another number than in SP3, which has taken one of SP1 for it (SP3-EXPORTS.md, Ordinals)
+2	msi.dll	MsiApplyMultiplePatchesA	239	284	284	284	another number than in SP3, which has taken one of SP1 for it (SP3-EXPORTS.md, Ordinals)
+2	msi.dll	MsiApplyMultiplePatchesW	240	285	285	285	another number than in SP3, which has taken one of SP1 for it (SP3-EXPORTS.md, Ordinals)
+2	msi.dll	MsiExtractPatchXMLDataA	241	241	241	241	
+2	msi.dll	MsiExtractPatchXMLDataW	242	242	242	242	
+2	msi.dll	MsiGetPatchInfoExA	243	243	243	243	
+2	msi.dll	MsiGetPatchInfoExW	244	244	244	244	
+2	msi.dll	MsiEnumProductsExA	245	245	245	245	
+2	msi.dll	MsiEnumProductsExW	246	246	246	246	
+2	msi.dll	MsiGetProductInfoExA	247	247	247	247	
+2	msi.dll	MsiGetProductInfoExW	248	248	248	248	
+2	msi.dll	MsiQueryComponentStateA	249	249	249	249	
+2	msi.dll	MsiQueryComponentStateW	250	250	250	250	
+2	msi.dll	MsiQueryFeatureStateExA	251	251	251	251	
+2	msi.dll	MsiQueryFeatureStateExW	252	252	252	252	
+2	msi.dll	MsiDeterminePatchSequenceA	253	253	253	253	
+2	msi.dll	MsiDeterminePatchSequenceW	254	254	254	254	
+2	msi.dll	MsiSourceListAddSourceExA	255	255	255	255	
+2	msi.dll	MsiSourceListAddSourceExW	256	256	256	256	
+2	msi.dll	MsiSourceListClearSourceA	257	257	257	257	
+2	msi.dll	MsiSourceListClearSourceW	258	258	258	258	
+2	msi.dll	MsiSourceListClearAllExA	259	259	259	259	
+2	msi.dll	MsiSourceListClearAllExW	260	260	260	260	
+2	msi.dll	MsiSourceListForceResolutionExA	261	261	261	261	
+2	msi.dll	MsiSourceListForceResolutionExW	262	262	262	262	
+2	msi.dll	MsiSourceListEnumSourcesA	263	263	263	263	
+2	msi.dll	MsiSourceListEnumSourcesW	264	264	264	264	
+2	msi.dll	MsiSourceListGetInfoA	265	265	265	265	
+2	msi.dll	MsiSourceListGetInfoW	266	266	266	266	
+2	msi.dll	MsiSourceListSetInfoA	267	267	267	267	
+2	msi.dll	MsiSourceListSetInfoW	268	268	268	268	
+2	msi.dll	MsiEnumPatchesExA	269	269	269	269	
+2	msi.dll	MsiEnumPatchesExW	270	270	270	270	
+2	msi.dll	MsiSourceListEnumMediaDisksA	271	271	271	271	
+2	msi.dll	MsiSourceListEnumMediaDisksW	272	272	272	272	
+2	msi.dll	MsiSourceListAddMediaDiskA	273	273	273	273	
+2	msi.dll	MsiSourceListAddMediaDiskW	274	274	274	274	
+2	msi.dll	MsiSourceListClearMediaDiskA	275	275	275	275	
+2	msi.dll	MsiSourceListClearMediaDiskW	276	276	276	276	
+2	msi.dll	MsiDetermineApplicablePatchesA	277	277	277	277	
+2	msi.dll	MsiDetermineApplicablePatchesW	278	278	278	278	
+2	msi.dll	MsiMessageBoxExA	279	279	279	279	
+2	msi.dll	MsiMessageBoxExW	280	280	280	280	
+2	msi.dll	MsiSetExternalUIRecord	281	281	281	281	
 2	netapi32.dll	I_NetWkstaResetDfsCache	98	332	332	332	
 2	netapi32.dll	NetDfsGetFtContainerSecurity	124	333	333	333	
 2	netapi32.dll	NetDfsGetSecurity	126	334	334	334	

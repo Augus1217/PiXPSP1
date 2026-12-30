@@ -4,8 +4,17 @@
 =1 1 41
 +#include "sp3.h"
 =1 42 1335
++    //
++    // (the port) The pipe of the functions of Service Pack 2 and 3 (sp3.c). The
++    // service runs without it too: a program that holds the name of the pipe
++    // while the service is restarted is not to keep the leases from being
++    // renewed. Those functions then fail until the next start.
++    //
++
 +    Error = DhcpSp3Initialize();
-=1 1372 125
+=1 1372 2
++        DhcpPrint(( DEBUG_ERRORS, "DhcpSp3Initialize failed, %ld: no pipe for the newer functions\n", Error ));
+=1 1375 122
 +        DhcpSp3Stop();
 =1 1518 3
 =1 1497 217

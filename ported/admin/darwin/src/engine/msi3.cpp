@@ -441,13 +441,15 @@ UINT CSourceList3::Load(ICHAR chType, bool fWrite)
 		return ERROR_SUCCESS;
 	if (lError != ERROR_SUCCESS)
 		return ERROR_FUNCTION_FAILED;
+	// The Installer numbers a list from 1 without a gap. One that was changed by hand or by another tool may have
+	// one: what comes after it is still a source (Windows Installer 2 went by the values that are there), and
+	// Store, which writes the list anew, must not take it for the end and delete the rest.
 	for (DWORD i = 1; i <= cMaxSources3; i++)
 	{
 		ICHAR szIndex[12];
 		wsprintfW(szIndex, L"%d", i);
-		if (SourceValue(m_keyType, szIndex, m_rgstr[i]) != ERROR_SUCCESS)
-			break;
-		m_c = i;
+		if (SourceValue(m_keyType, szIndex, m_rgstr[m_c + 1]) == ERROR_SUCCESS)
+			m_c++;
 	}
 	return ERROR_SUCCESS;
 }
@@ -464,11 +466,11 @@ UINT CSourceList3::Store()
 		if (m_keyType.SetText(szIndex, m_rgstr[i], REG_EXPAND_SZ) != ERROR_SUCCESS)
 			return ERROR_FUNCTION_FAILED;
 	}
+	// (every number above: the list that was read may have had gaps)
 	for (; i <= cMaxSources3; i++)
 	{
 		wsprintfW(szIndex, L"%d", i);
-		if (RegDeleteValueW(m_keyType, szIndex) != ERROR_SUCCESS)
-			break;
+		RegDeleteValueW(m_keyType, szIndex);
 	}
 	return ERROR_SUCCESS;
 }
@@ -787,6 +789,8 @@ static UINT SourceArgs(const ICHAR* szCode, const ICHAR* szSid, DWORD dwContext,
 	return ui;
 }
 
+static bool TextFits(const ICHAR* sz) { return *sz && lstrlenW(sz) <= cchSource3; }
+
 // the work of the service for a change, with the caller's rights
 UINT SourceListChange3(const ICHAR* szCode, const ICHAR* szSid, DWORD dwContext, DWORD dwOptions, int op, DWORD dwDiskOrIndex, const ICHAR* szText, const ICHAR* szPrompt)
 {
@@ -796,6 +800,24 @@ UINT SourceListChange3(const ICHAR* szCode, const ICHAR* szSid, DWORD dwContext,
 	UINT ui = SourceArgs(szCode, szSid, dwContext, dwOptions, szSquid, who, fPatch, chType);
 	if (ui != ERROR_SUCCESS)
 		return ui;
+	// What the functions of msi.dll look at before they call is looked at here again: a program can call the
+	// service without them. No kind of source would be taken for a disk, and a text of any length stored.
+	if (op != srcopResolve && !chType)
+		return ERROR_INVALID_PARAMETER;
+	switch (op)
+	{
+	case srcopAdd:
+	case srcopAddAt:
+	case srcopClear:
+		if (chType == chMediaSource)
+		{
+			if ((szText && !TextFits(szText)) || (szPrompt && !TextFits(szPrompt)))
+				return ERROR_INVALID_PARAMETER;
+		}
+		else if (!szText || !TextFits(szText))
+			return ERROR_INVALID_PARAMETER;
+		break;
+	}
 	CSourceList3 list;
 	if ((ui = list.Open(who, szSquid, fPatch, true)) != ERROR_SUCCESS)
 		return ui;
@@ -879,7 +901,6 @@ static UINT AskSourceListChange(const ICHAR* szCode, const ICHAR* szSid, DWORD d
 	return server->SourceListChange(szCode, szSid, dwContext, dwOptions, op, dwDiskOrIndex, szText, szPrompt);
 }
 
-static bool TextFits(const ICHAR* sz) { return *sz && lstrlenW(sz) <= cchSource3; }
 
 static UINT AddSourceEx(const ICHAR* szCode, const ICHAR* szSid, DWORD dwContext, DWORD dwOptions, const ICHAR* szSource, DWORD iIndex)
 {
