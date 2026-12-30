@@ -12,7 +12,7 @@
 PIXP_SCRIPTS=$(cd "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")" && pwd)
 PIXP_REPO=$(cd "$PIXP_SCRIPTS/.." && pwd)
 [ -f "$PIXP_REPO/build/local.conf" ] && . "$PIXP_REPO/build/local.conf"
-PIXP_BUILD=${PIXP_BUILD:-$HOME/pixp-build}
+PIXP_BUILD=${PIXP_BUILD:-$HOME/pixp-build}; export PIXP_BUILD      # (exported: build/platforms/*.conf and tools/manifest.py read it)
 PIXP_LOGS=${PIXP_LOGS:-$PIXP_BUILD/logs}
 PIXP_TMP=${PIXP_TMP:-$PIXP_BUILD/tmp/scripts}
 PIXP_NTROOT=${PIXP_NTROOT:-$PIXP_BUILD/ntroot}
@@ -33,8 +33,19 @@ pixp_sync() {
     local w; w=$(pixp_mirror "$1") || return 1
     # (once a run: build/pixp.sh says which tree it has brought up to date, and the scripts it calls leave it)
     [ "${PIXP_SYNCED:-}" != "$1" ] || return 0
-    bash "$PIXP_SCRIPTS/build/nd.sh" sync > /dev/null 2>&1
-    (cd "$PIXP_REPO" && git ls-files -co --exclude-standard | grep -vx "SETUP-GAPS.txt\|BUILD-STATUS.txt" | rsync -a --files-from=- . "$w/")
+    # (a patch that cannot be written is said and ends the sync: it was hidden, and the build was of the old file)
+    local out lst new f
+    out=$(bash "$PIXP_SCRIPTS/build/nd.sh" sync 2>&1) || { echo "pixp_sync: a patch was not written (scripts/build/nd.sh sync):" >&2; echo "$out" | tail -5 >&2; return 1; }
+    mkdir -p "$w/build-state"; lst=$w/build-state/synced.lst; new=$(mktemp)
+    (cd "$PIXP_REPO" && git ls-files -co --exclude-standard | grep -vx "SETUP-GAPS.txt\|BUILD-STATUS.txt" > "$new" && rsync -a --files-from="$new" . "$w/") || { rm -f "$new"; return 1; }
+    # (what the sync before this one put there and the repository no longer has is taken away again: a file
+    # deleted from the port stayed in the mirror, and in the build. Nothing else of the mirror is touched.)
+    if [ -f "$lst" ]; then
+        LC_ALL=C comm -23 <(LC_ALL=C sort "$lst") <(LC_ALL=C sort "$new") | while IFS= read -r f; do
+            case $f in obj/*|build-state/*|"") ;; *) [ -e "$PIXP_REPO/$f" ] || rm -f "$w/$f" ;; esac
+        done
+    fi
+    mv "$new" "$lst"
     # (the generated parser of DirectUI, when the obj of the mirror has lost it: build/build-xp.sh, gen_parser)
     [ -f "$w/obj/xp/gen/windows/advcore/duser/directui/engine/parser/parse.cpp" ] || [ ! -d "$w/obj/xp" ] || (cd "$w/build" && bash make-xpduiparser.sh > /dev/null 2>&1) || true
 }

@@ -132,10 +132,20 @@ if [ -z "${ONLY:-}" ] && [ "${KEEP:-0}" != 1 ] && [ "${ARMSTUB:-0}" = 0 ] && mkd
     csum() { sort -z | xargs -0 -r md5sum 2>/dev/null | md5sum | cut -c1-32; }
     XPLIB_RECIPE=2026-11-27
     k_scr=$XPLIB_RECIPE
+    # (an option that changes the code of some components is a recipe of theirs: -volatile:ms, 2026-12-30)
+    case $COMP in base/ntos/*) k_scr="$k_scr volatile-ms" ;; esac
+    # The files of the port the component is made of: its directory, and the plain files of the two above it. A
+    # component whose directory is a variant (up, mp, daytona and the like: the sources file there names
+    # ..\arm\x.c, ..\x.c) is made of its parent, every depth of it: until 2026-12-30 only the plain files of the
+    # parent were read, and no machine source of the kernel (kernel/ke/arm, arm64) was in the key of the component
+    # that compiles it. A change there was "cached", and the line "wrote ..." of the old build printed again.
     k_own=$( (cd "$T" && for d in "ported/$COMP" ${pd:+"$pd"}; do
                  [ -d "$d" ] && find "$d" -type f ! -path "*/obj/*" -print0
-                 for u in "$(dirname "$d")" "$(dirname "$(dirname "$d")")"; do [ -d "$u" ] && find "$u" -maxdepth 1 -type f -print0; done
-             done | csum) )
+                 u=$(dirname "$d"); deep=
+                 case $(basename "$d" | tr A-Z a-z) in up|mp|daytona|daytonam|boot|boot_dbg|user|userlib|kernel|dll|lib|exe|nt|winnt|wks|srv|km|um|ntos|w32|win32|cairo|chicago) deep=1 ;; esac
+                 if [ -d "$u" ]; then if [ -n "$deep" ]; then find "$u" -type f ! -path "*/obj/*" -print0; else find "$u" -maxdepth 1 -type f -print0; fi; fi
+                 u=$(dirname "$u"); [ -d "$u" ] && find "$u" -maxdepth 1 -type f -print0
+             done | sort -zu | csum) )
     # (2026-12-26: the sources and makefiles of the kernel, the loaders, the HAL and the drivers are no longer in
     # the key of every component, only those of the component's own project: a line changed in
     # boot/setup/sources.inc had every component of every project built again, twelve hours on the ARM64
@@ -172,7 +182,7 @@ if [ -z "${ONLY:-}" ] && [ "${KEEP:-0}" != 1 ] && [ "${ARMSTUB:-0}" = 0 ] && mkd
         CACHED=1
         while read -r o; do [ -s "$T/$o" ] || { CACHED=; break; }; done < <(sed -n "s/^O //p" "$CSTAMP")
     fi
-    if [ -n "$CACHED" ]; then echo ">> $COMP${UMAPP:+ ($UMAPP)} (cached: its inputs are those of the build of $(date -r "$CSTAMP" "+%Y-%m-%d %H:%M"))"; sed -n "s/^L //p" "$CSTAMP"; fi
+    if [ -n "$CACHED" ]; then echo ">> $COMP${UMAPP:+ ($UMAPP)} (cached: its inputs are those of the build of $(date -r "$CSTAMP" "+%Y-%m-%d %H:%M"))"; sed -n -e "s/^L \( *wrote .*\)/\1 (cached)/p" -e t -e "s/^L //p" "$CSTAMP"; fi
 fi
 
 # PRIME=1 (build/build-xp.sh prime): no build. A component that has no stamp yet, whose image or library is

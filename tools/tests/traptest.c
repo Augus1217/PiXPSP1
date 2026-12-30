@@ -100,6 +100,7 @@ static int teb(void)
 
     if (wrong != 0) { say("teb: THE KERNEL WROTE WHERE THE PROGRAM'S REGISTER POINTED"); return 1; }
     if (right != 200) { say("teb: no last error was set, nothing is shown"); return 2; }
+    if (g_seen) { other("teb"); return 1; }               /* (an exception nobody expected) */
     say("teb: ok");
     return 0;
 }
@@ -148,6 +149,7 @@ static int probe(void)
         }
     }
 
+    if (g_seen) { other("probe"); return 1; }               /* (an exception nobody expected) */
     say("probe: ok");
     return 0;
 }
@@ -168,6 +170,7 @@ static int clock(void)
     for (i = 0; i < 100; i += 1) Sleep(1);
     QueryPerformanceCounter(&b);
     ms = (ULONG)(((b.QuadPart - a.QuadPart) * 1000) / f.QuadPart);
+    if (g_seen) { other("clock"); return 1; }
     wsprintfA(text, "clock: resolution %lu (100 ns), 100 waits of 1 ms took %lu ms: %s", current, ms,
               ms < 500 ? "ok" : "THE CLOCK IS COARSE");
     say(text);

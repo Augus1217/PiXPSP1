@@ -38,6 +38,18 @@ MANIFEST = os.path.join(REPO, 'build', 'manifest', 'files.tsv')
 CODE = ('.dll', '.exe', '.sys', '.ocx', '.cpl', '.ax', '.drv', '.ime', '.scr', '.tsp', '.acm', '.com', '.ds')
 
 
+def _setting(name):
+    """A setting of the build: the environment's, or the one build/local.conf gives it (NAME=value)."""
+    if os.environ.get(name): return os.environ[name]
+    try:
+        for line in open(os.path.join(REPO, 'build', 'local.conf')):
+            m = re.match(r'\s*(?:export\s+)?' + name + r'=(.*)$', line)
+            if m: return os.path.expandvars(os.path.expanduser(m.group(1).strip().strip('"').strip("'")))
+    except OSError:
+        pass
+    return ''
+
+
 def platforms():
     """The platforms, in the order of their files' names: {name: {KEY: value}} of build/platforms/NAME.conf."""
     d = os.path.join(REPO, 'build', 'platforms'); out = {}
@@ -46,7 +58,11 @@ def platforms():
         c = {}
         for line in open(os.path.join(d, f)):
             m = re.match(r'\s*([A-Z_0-9]+)=(.*)$', line)
-            if m: c[m.group(1)] = os.path.expandvars(os.path.expanduser(m.group(2).strip().strip('"')))
+            if not m: continue
+            # (${NAME:-default}, as the shell reads it: the build directory is PIXP_BUILD of the environment or
+            # of build/local.conf, and the scripts and this program have to mean the same place by it)
+            v = re.sub(r'\$\{([A-Z_0-9]+):-([^}]*)\}', lambda g: _setting(g.group(1)) or g.group(2), m.group(2).strip().strip('"'))
+            c[m.group(1)] = os.path.expandvars(os.path.expanduser(v))
         out[f[:-5]] = c
     return out
 

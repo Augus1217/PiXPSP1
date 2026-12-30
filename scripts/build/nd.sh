@@ -8,5 +8,7 @@ case $op in
 begin) for f; do [ -f $f.ntdiff ] && { rm -f $f; perl tools/ntdiff.pl apply $N $f.ntdiff > /dev/null; chmod u+w $f; }; [ -f $f ] || echo "no $f"; done ;;
 end) for f; do [ -f $f.ntdiff ] && perl tools/ntdiff.pl update $N $f.ntdiff; done ;;
 new) f=$1; shift; perl tools/ntdiff.pl make $N $f "$@"; grep -qx "/$f" .gitignore || echo "/$f" >> .gitignore ;;
-sync) git ls-files -co --exclude-standard '*.ntdiff' | while read d; do f=${d%.ntdiff}; [ -f $f ] && [ $f -nt $d ] && perl tools/ntdiff.pl update $N $d; done ;;
+# (sync ends with 1 when a patch could not be written, a source tree that is not there for one: the edit is then
+# not in the patch, and a build would be of the file as it was)
+sync) rc=0; while read d; do f=${d%.ntdiff}; if [ -f "$f" ] && [ "$f" -nt "$d" ]; then perl tools/ntdiff.pl update $N "$d" || rc=1; fi; done < <(git ls-files -co --exclude-standard '*.ntdiff'); exit $rc ;;
 esac

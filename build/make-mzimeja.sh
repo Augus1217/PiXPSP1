@@ -50,7 +50,7 @@ for part in $PARTS; do
   for s in $SRC; do n=$((n + 1))
     cl $OPTS $X -I/mz/$part -Fo$D/$s.obj /mz/$part/$s.cpp > $D/$s.err 2>&1 || { f=$((f + 1)); echo "   CC FAIL $s.cpp: $(grep -m1 -E "error|fatal" $D/$s.err | cut -c1-200)"; }
   done
-  echo "   $((n - f)) compiled, $f failed"; [ $f = 0 ] || continue
+  echo "   $((n - f)) compiled, $f failed"; [ $f = 0 ] || { bad=1; continue; }
   RES=
   if [ -f /mz/$part/$RCF ]; then
     (cd /mz/$part && rc -nologo -c65001 -DUNICODE=1 -D_UNICODE=1 -I/mz/$part -I/mz -fo $D/res.res $RCF) > $D/rc.err 2>&1 && RES=$D/res.res || echo "   RC FAIL $RCF: $(grep -m1 -iE "error|fatal" $D/rc.err | cut -c1-200)"
@@ -64,6 +64,8 @@ for part in $PARTS; do
     v=; for t in 1 2 3 4 5; do bash /work/RASPI/tools/host.sh pe2img -version 5.01 -misc $D/$OUT > $D/ver.err 2>&1 && { v=1; break; }; done; [ -n "$v" ] || echo "   VERSION STAMP FAILED: $OUT (pe2img)"
     cp $D/$OUT $I/$OUT; cp $D/$OUT.map $I/${OUT%.*}.map 2>/dev/null; cp $D/unresolved $I/${OUT%.*}.unresolved
     echo "   wrote obj/xp/image/$OUT ($(stat -c %s $D/$OUT) bytes); unresolved: $(wc -l < $D/unresolved) $(head -40 $D/unresolved | tr "\n" " " | cut -c1-900)"
-  else echo "   LINK FAILED: $(grep -m3 -E "error|fatal" $D/link.err | cut -c1-240 | tr "\n" " ")"; fi
+  else bad=1; echo "   LINK FAILED: $(grep -m3 -E "error|fatal" $D/link.err | cut -c1-240 | tr "\n" " ")"; fi
 done
+# (a part that did not compile or link ends the script with 1: it was a line of the log, and the stage went on)
+[ -z "${bad:-}" ] || exit 1
 '

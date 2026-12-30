@@ -123,7 +123,9 @@ for f in EULA.TXT SETUPP.INI WIN51IP WIN51IP.SP1; do [ -f "$C/$f" ] || die "no $
 
 # the modules of the Terminal Services stack signed, as XP's post build leaves them (tscert.cmd): a module
 # linked again since the last card has lost its signature, and Remote Desktop does not listen without
-(cd "$B/work/RASPI/build" && TSCERT_DIR="$I" bash make-xptscert.sh) 2>&1 | grep -v "signed already" | sed 's/^/   /' | tee -a "$LOG" || true
+(cd "$B/work/RASPI/build" && TSCERT_DIR="$I" bash make-xptscert.sh) 2>&1 | grep -v "signed already" | sed 's/^/   /' | tee -a "$LOG"
+# (by the status of make-xptscert.sh itself: the grep ends with 1 when every module was signed already)
+[ ${PIPESTATUS[0]} -eq 0 ] || { echo "make-card: a module of Terminal Services was not signed (make-xptscert.sh): Remote Desktop would not listen. No card." | tee -a "$LOG"; exit 1; }
 
 # what setup copies, by the lists of this platform's TXTSETUP.SIF (for arm, build/make-xpcddata.sh has just made
 # them, with the data files of the CD they name; for the others here, from the data files already expanded)

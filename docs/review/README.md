@@ -8,7 +8,7 @@ each finding. Line numbers in the reports are those of the day they were written
 |---|---|---|---|
 | 1 | kernel, HAL, loader, firmware | [`batch1-kernel.md`](batch1-kernel.md), [`batch1-hal-boot.md`](batch1-hal-boot.md) | fixed in part, see below |
 | 2 | drivers | [`batch2-drivers.md`](batch2-drivers.md) | fixed in part, see below |
-| 3 | build system, scripts, tools | | not begun |
+| 3 | build system, scripts, tools | [`batch3-build.md`](batch3-build.md) | fixed in part, see below |
 | 4 | user mode base: ntdll, kernel32, WOW64, C run-time, setup | | not begun |
 | 5 | the rest of user mode | | not begun |
 | 6 | the port's part of third_party, sdk, apps, docs | | not begun |
@@ -158,3 +158,34 @@ the "uncached extension" of a SCSI miniport that takes 64-bit addresses is cache
 | 29, 30, 31 | AHCI, NVMe, e1000e: smaller things in the drivers of virtual machines | **open** |
 | 32 | HD Audio: the timer's DPC and freed objects | **open**: the kernel of XP SP1 has no `KeFlushQueuedDpcs` |
 | 33, 34 | Camera and shared folders: smaller things | **open** |
+
+## Batch 3: the build system, the scripts, the tools
+
+34 findings (5 high, 12 medium, 17 low), and the three things seen on 2026-12-30 traced to their causes. After
+the fixes the kernel, the loaders and the HALs of both ARM mirrors were built anew without the cache through
+the corrected wrappers (which found one thing that had been hidden: the resources of the kernel's `init`
+library never compiled; the image takes them from `make-xpkernel.sh`, so it is a note). Run in QEMU: the 32-bit
+disk on raspi3b with `traptest`, the ARM64 disk on the emulated Pi 4. **Not run:** a full `pixp.sh` build, a
+card, the x86 mirror, the Mesa and IME scripts, the key-stripping tool.
+
+| # | Finding | State |
+|---|---|---|
+| 1 | The cache key leaves out sources in sibling directories | fixed: a component in a variant directory (`up`, `mp`, `daytona`, ...) is keyed on its whole parent (`build/make-xplib.sh`); cached lines say "(cached)". The other components of that kind on all mirrors get a new key and are built again by the next full build |
+| 2 | `lib.sh` drops the status of the build | fixed: status kept and returned, "FAILED" in the result line, arguments checked |
+| 3 | The kernels stage links stale libraries | fixed: `kernel.sh` stops before the link; its list has the two I/O libraries |
+| 4 | An apostrophe in a quoted container script | fixed in part: `tools/quotecheck.pl` finds one, and `pixp.sh` and `lib.sh` run it (`pixp.sh` also `bash -n`) before anything is built. **Open:** the 41 blocks are still inside their scripts |
+| 5 | A first build cannot follow the README | **open** |
+| 6 | Options and makefiles are not in the key | fixed in part: `-volatile:ms` is in the key of the kernel's components. **Open:** the rest |
+| 7 | `.unresolved`, `.map`, `.pdb` shared by images of one base name | **open** |
+| 8 | Two sources for where a platform's tree is | fixed: the platform files and `manifest.py` take `PIXP_BUILD` of the environment or of `local.conf` |
+| 9 | The sync never removes | fixed: what the sync before put there and the repository no longer has is removed (`scripts/common.sh`) |
+| 10 | Failures of the patch tools are hidden | fixed for the sync (`nd.sh sync` has a status, `pixp_sync` says and stops). **Open:** `msvc.sh` and the decision by file times in `ntdiff.pl` |
+| 13 | Exit 0 after a failed link | fixed for Mesa and the IME, and `lib.sh` takes "LINK FAILED" for a failure. **Open:** `make-xplib.sh` itself |
+| 16 | What the audit misses | fixed in part: the five applied files without an ignore entry have one. **Open:** renamed and UTF-16 files, no hook |
+| 17 | A Terminal Services module that could not be signed goes on the card | fixed: no card |
+| 24 | The key-stripping tool says "no product key" for a line it cannot read | fixed: it stops and says the image was not changed |
+| 28 | The emulator's pid file and a restart | fixed: only a process that is an emulator is stopped |
+| 33, 34 | Heads of scripts; the trap test passes over unexpected exceptions | fixed for `lib.sh`, `kernel.sh` and `traptest.c` |
+| 25 | `tools/genkey.pl`, a product key generator, in a public repository | **for the owner to decide** |
+| 11, 12, 14, 15 | The header pass by file times; the card verified by names; one lock, many ways in; the owner's machine in the card | **open** |
+| 18-23, 26, 27, 29-32 | Smaller ones | **open** |

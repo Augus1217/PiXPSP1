@@ -55,6 +55,10 @@ L=$PIXP_LOGS/pixp/$P; mkdir -p "$L"
 M="python3 $PIXP_REPO/tools/manifest.py"
 [ -d "$MIRROR/build" ] || { echo "pixp: no build tree at $MIRROR"; exit 1; }
 exec 9> "$MIRROR/.pixp.lock"; flock -n 9 || { echo "pixp: another run works on $P ($MIRROR/.pixp.lock)"; exit 1; }
+# Before anything is built: the scripts of the build are whole (bash -n), and none has an apostrophe inside a
+# script it gives the container in quotes (tools/quotecheck.pl says what that does).
+for f in "$PIXP_REPO"/build/*.sh "$PIXP_REPO"/scripts/build/*.sh "$PIXP_REPO"/scripts/common.sh; do bash -n "$f" || { echo "pixp: $f does not parse"; exit 1; }; done
+perl "$PIXP_REPO/tools/quotecheck.pl" || { echo "pixp: nothing built (tools/quotecheck.pl)"; exit 1; }
 
 # stage NAME COMMAND...: run with a log, the last lines shown; status of the command
 stage() {
@@ -84,7 +88,8 @@ s_compare() {
     return $st
 }
 s_opengl() { in_tree "bash make-mesalib.sh"; }
-s_drivers() { local d f=0; for d in $DRIVERS; do bash "$PIXP_SCRIPTS/build/lib.sh" "$PIXP_ARCH" drivers/raspi/$d | tee /dev/stderr | grep -q "wrote obj" || f=1; done; return $f; }
+# (by the status of lib.sh: "wrote obj" in its two lines was also true of a driver whose import library was written and whose link failed)
+s_drivers() { local d f=0; for d in $DRIVERS; do bash "$PIXP_SCRIPTS/build/lib.sh" "$PIXP_ARCH" drivers/raspi/$d; [ $? -eq 0 ] || f=1; done; return $f; }
 
 # The build tree is brought up to the repository before the first stage that reads it, whatever the stages
 # asked for: a stage never runs on scripts or sources older than the repository's (the owner, 2026-12-24: "we

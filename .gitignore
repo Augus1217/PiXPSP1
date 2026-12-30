@@ -1843,3 +1843,8 @@ ported/termsrv/common/inc/tarray.h
 /ported/net/config/shell/netsetup/netsetup.cpp
 /ported/net/rras/ip/nathlp/natsvc/svcmain.cpp
 /ported/net/rras/ip/nathlp/natsvc/natconn.cpp
+/kernel/ps/psdelete.c
+/ported/base/fs/utils/rosdpart/makefile
+/ported/sdktools/pixpdisk/makefile
+/ported/sdktools/pixpperf/makefile
+/ported/sdktools/pixptemp/makefile

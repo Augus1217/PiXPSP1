@@ -44,8 +44,17 @@ for d in arm64 arm i386; do
 done
 [ -n "$SIF" ] || { say "   no winnt.sif in \\arm64, \\arm or \\i386 of the first partition: not a PiXP setup card?"; exit 1; }
 KEY=$(tr -d '\r' < "$T/winnt.sif" | sed -n 's/^[[:space:]]*ProductKey[[:space:]]*=[[:space:]]*"\{0,1\}\([A-Za-z0-9]\{5\}\(-[A-Za-z0-9]\{5\}\)\{4\}\)"\{0,1\}[[:space:]]*$/\1/p' | head -1)
+# (a ProductKey line that is not a comment and not of the form read above, a remark behind the key say: the key
+# is not known then, so nothing can be looked for in the image. That is said, and is an error: until 2026-12-31
+# the script answered "holds no product key" and "done: no product key" for such a file.)
+LINES=$(tr -d '\r' < "$T/winnt.sif" | grep -ci '^[[:space:]]*ProductKey[[:space:]]*=')
 shred -u "$T/winnt.sif" 2>/dev/null
 case $KEY in XXXXX-XXXXX-XXXXX-XXXXX-XXXXX) KEY= ;; esac
+if [ -z "$KEY" ] && [ "${LINES:-0}" != 0 ]; then
+    say "   $SIF has a ProductKey line this script cannot read (not KEY alone on the line, in quotes or without)."
+    say "   NOTHING WAS CHANGED AND NOTHING WAS LOOKED FOR: do not give this image away; edit the line by hand first."
+    exit 1
+fi
 
 # 2. the ProductKey line becomes a comment with a placeholder
 cat > "$T/edit.sh" <<'EOF'

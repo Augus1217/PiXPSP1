@@ -100,4 +100,7 @@ link -nologo -dll -machine:arm -release -nodefaultlib -force -opt:ref -subsystem
     $IL/msvcrt.lib $IL/kernel32.lib $IL/user32.lib $IL/gdi32.lib $IL/advapi32.lib $IL/ntdll.lib $IL/version.lib > $IMG/pixpgl.link.err 2>&1
 grep -o "unresolved external symbol [^ ]*" $IMG/pixpgl.link.err | sed "s/unresolved external symbol //" | sort -u > $IMG/pixpgl.unresolved
 echo "   wrote obj/xp/image/pixpgl.dll ($(stat -c %s $IMG/pixpgl.dll 2>/dev/null || echo 0) bytes), $(wc -l < $IMG/pixpgl.unresolved) names unresolved"
+# (a source that did not compile, or no image, is a failure of the stage: the link is forced, and what there was
+# of objects was linked and called written, with 0 bytes if need be)
+[ "$fail" = 0 ] && [ -s $IMG/pixpgl.dll ] || { echo "   FAILED: $fail sources of Mesa did not compile, or the link left no image"; exit 1; }
 '
