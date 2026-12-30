@@ -54,3 +54,8 @@ kernel32 WideCharToMultiByte 32
 kernel32 CompareStringA 24
 user32 wvsprintfW 12
 user32 wsprintfW 8 c
+kernel32 lstrcmpiW 8
+kernel32 lstrcpyW 8
+advapi32 RegOpenKeyExW 20
+advapi32 RegEnumKeyExW 32
+advapi32 RegEnumValueW 32

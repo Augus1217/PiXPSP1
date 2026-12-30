@@ -25,6 +25,8 @@
 #include <stdlib.h>
 #include "windef.h"
 #include "winbase.h"
+#include "winnls.h"
+#include "winternl.h"
 #include "wine/debug.h"
 
 WINE_DECLARE_DEBUG_CHANNEL(pid);
@@ -196,8 +198,14 @@ static void open_log(void)
         if (!lstrcmpiA( path, "con" )) lstrcpyA( path, "CONOUT$" );
         log_file = CreateFileA( path, FILE_APPEND_DATA, FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE,
                                 NULL, OPEN_ALWAYS, FILE_ATTRIBUTE_NORMAL, NULL );
+        /* (the name of the program from the parameters of the process, not by GetModuleFileName: that takes the
+         * loader lock, and the first message of a module may be written inside a lock of its own, see load_func) */
         image[0] = 0;
-        GetModuleFileNameA( NULL, image, sizeof(image) );
+        {
+            UNICODE_STRING *path_name = &NtCurrentTeb()->Peb->ProcessParameters->ImagePathName;
+            WideCharToMultiByte( CP_ACP, 0, path_name->Buffer, path_name->Length / sizeof(WCHAR),
+                                 image, sizeof(image) - 1, NULL, NULL );
+        }
         image[sizeof(image) - 1] = 0;
         name = strrchr( image, '\\' );
         lstrcpynA( log_process, name ? name + 1 : image, sizeof(log_process) );

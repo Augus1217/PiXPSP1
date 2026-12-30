@@ -102,7 +102,14 @@ with the firewall on, 32-bit without):
   in `third_party/wine/dlls/winecrt0/debug.c`, every module of Wine built again; `bstrlock` shows it (DEADLOCK before,
   on either port). With them in place the same installation started three times of three with four processors.
 
-Not compared with SP3: `MsiEnumProductsEx` for all users, where the caller has only advertised products (`GAPS.md`).
+`MsiEnumProductsEx` for all users (S-1-1-0) left out a product that is only advertised to the caller; SP3 lists it, and
+now so do we (`msitest`, "advertised", 915 lines with it). SP3 finds it by a key it writes when a product is published
+and we do not, so the same product of another user is still missed (`GAPS.md`).
+
+On the way: safe mode did not start on ARM64, the display drivers of the port not being among those safe mode may load
+(`hivesys.inx`, for both ports; on 32-bit it could not be chosen in the emulator, `GAPS.md`). The service of rasman answers a request it does not know. The log of the
+Wine modules (`PIXP_WINELOG`) no longer takes the loader lock either. The two x86 DLLs setup cannot register on ARM64
+are in the log of an installation from before this branch as well (`GAPS.md`).
 
 ## Testing again
 

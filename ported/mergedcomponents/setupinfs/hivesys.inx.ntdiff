@@ -7,7 +7,16 @@
 +; host took longer: the WMI service was marked as not started while it ran, every later start of it
 +; ended at once, and setup spent most of an hour retrying its 104 connections to it.)
 +HKLM,"SYSTEM\CurrentControlSet\Control","ServicesPipeTimeout",0x00010001,180000
-=1 11 237
+=1 11 32
++; (PiXP: the display drivers of the port. Safe mode starts no driver that is not named here, and the two above, which
++; are the display of safe mode on a PC, are not in the port: with no display at all the window system did not start
++; and the system stopped with C000021A, the Session Manager ending with C0000034. Found 2026-12-30.)
++HKLM,"SYSTEM\CurrentControlSet\Control\SafeBoot\Minimal\bcmvideo.sys","",0x00000000,"Driver"
++HKLM,"SYSTEM\CurrentControlSet\Control\SafeBoot\Minimal\efifb.sys","",0x00000000,"Driver"
+=1 43 40
++HKLM,"SYSTEM\CurrentControlSet\Control\SafeBoot\Network\bcmvideo.sys","",0x00000000,"Driver"
++HKLM,"SYSTEM\CurrentControlSet\Control\SafeBoot\Network\efifb.sys","",0x00000000,"Driver"
+=1 83 165
 +@@:@r:HKLM,"SYSTEM\CurrentControlSet\Control\CriticalDeviceDatabase\arc#scsiadapter",Service,0x00000000,bcmemmc
 +@@:@r:HKLM,"SYSTEM\CurrentControlSet\Control\CriticalDeviceDatabase\arc#scsiadapter",ClassGUID,0x00000000,{4D36E97B-E325-11CE-BFC1-08002BE10318}
 +@@:@r:HKLM,"SYSTEM\CurrentControlSet\Services\bcmemmc\Parameters\PnpInterface","0",0x00010001,1

@@ -1093,13 +1093,24 @@ static bool NextUser(const ICHAR* szSid, bool fEveryone, const ICHAR* szMe, DWOR
 	}
 	else
 	{
+		// The users are those with a key of their own under the machine's. A user who has products that are
+		// advertised to him and nothing installed has none under UserData: his products are in his own part of
+		// the registry alone, which is at hand for the caller and for nobody else. So the caller comes after
+		// the others if he was not among them: SP3 lists such a product for S-1-1-0 (msitest, "advertised").
 		CKey3 key;
-		if (key.Open(HKEY_LOCAL_MACHINE, dwContext == MSIINSTALLCONTEXT_USERMANAGED ? szManaged3 : szUserData3) != ERROR_SUCCESS)
-			return false;
+		bool fKey = key.Open(HKEY_LOCAL_MACHINE, dwContext == MSIINSTALLCONTEXT_USERMANAGED ? szManaged3 : szUserData3) == ERROR_SUCCESS;
+		bool fMeSeen = false;
 		for (DWORD i = 0; ; i++)
 		{
-			if (!key.EnumKey(i, rWho.szSid, cchMaxSID))
-				return false;
+			if (!fKey || !key.EnumKey(i, rWho.szSid, cchMaxSID))
+			{
+				if (dwContext != MSIINSTALLCONTEXT_USERUNMANAGED || fMeSeen || !szMe || !*szMe || iUser)
+					return false;
+				IStrCopy(rWho.szSid, szMe);
+				break;
+			}
+			if (!lstrcmpiW(rWho.szSid, szMe))
+				fMeSeen = true;
 			if (lstrcmpiW(rWho.szSid, szLocalSystemSID) && !iUser--)
 				break;
 		}

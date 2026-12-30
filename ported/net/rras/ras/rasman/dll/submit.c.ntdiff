@@ -20,8 +20,8 @@
 =1 2822 3
 +        //
 +        // (no room for a preset result here: the message begins where the
-+        // result is read. A service that is built for the port has to answer
-+        // request types it does not know, rasman\request.c.)
++        // result is read. The service of the port answers a request type it
++        // does not know with "not supported", rasman\request.c.)
 +        //
 +
 +        ((REQTYPECAST *)

@@ -39,6 +39,7 @@ typedef ULONG MH;
 #define PC1 L"{A0000001-1111-4111-8111-000000000001}"
 #define PC2 L"{A0000002-1111-4111-8111-000000000002}"
 #define PC3 L"{A0000003-1111-4111-8111-000000000003}"       /* a second product that the patches t1 and t2 are for too */
+#define PC4 L"{A0000004-1111-4111-8111-000000000004}"       /* advertised to the user alone, never installed */
 #define PCX L"{A0000009-1111-4111-8111-000000000009}"
 #define PT1 L"{D00000A1-1111-4111-8111-0000000000A1}"
 #define PT2 L"{D00000A2-1111-4111-8111-0000000000A2}"
@@ -82,7 +83,14 @@ static MH package(const WCHAR *file, const WCHAR *product, const WCHAR *version,
     for (i = 0; i < sizeof(seq) / sizeof(seq[0]); i++) sql(db, L"INSERT INTO `InstallExecuteSequence` (`Action`,`Sequence`) VALUES ('%s',%d)", seq[i].a, seq[i].n);
 #define PR(n, v) sql(db, L"INSERT INTO `Property` (`Property`,`Value`) VALUES ('%s','%s')", n, v)
     PR(L"ProductCode", product); PR(L"ProductVersion", version); PR(L"UpgradeCode", UC1); PR(L"ProductLanguage", L"1033"); PR(L"ProductName", L"PiXP test"); PR(L"Manufacturer", L"PiXP");
-    PR(L"ALLUSERS", L"1"); PR(L"ARPCONTACT", L"nobody"); PR(L"ARPHELPLINK", L"http://localhost/help"); PR(L"DiskPrompt", L"Disk [1]");
+    if (what != 'U') PR(L"ALLUSERS", L"1");
+    else {      /* what advertising runs */
+        static const struct { const WCHAR *a; int n; } adv[] = { { L"CostInitialize", 800 }, { L"CostFinalize", 1000 }, { L"InstallValidate", 1400 }, { L"InstallInitialize", 1500 },
+            { L"PublishFeatures", 6300 }, { L"PublishProduct", 6400 }, { L"InstallFinalize", 6600 } };
+        sql(db, L"CREATE TABLE `AdvtExecuteSequence` (`Action` CHAR(72) NOT NULL, `Condition` CHAR(255), `Sequence` SHORT PRIMARY KEY `Action`)");
+        for (i = 0; i < sizeof(adv) / sizeof(adv[0]); i++) sql(db, L"INSERT INTO `AdvtExecuteSequence` (`Action`,`Sequence`) VALUES ('%s',%d)", adv[i].a, adv[i].n);
+    }
+    PR(L"ARPCONTACT", L"nobody"); PR(L"ARPHELPLINK", L"http://localhost/help"); PR(L"DiskPrompt", L"Disk [1]");
     sql(db, L"INSERT INTO `Directory` (`Directory`,`DefaultDir`) VALUES ('TARGETDIR','SourceDir')");
     sql(db, L"INSERT INTO `Directory` (`Directory`,`Directory_Parent`,`DefaultDir`) VALUES ('WindowsFolder','TARGETDIR','.')");
     sql(db, L"INSERT INTO `Directory` (`Directory`,`Directory_Parent`,`DefaultDir`) VALUES ('INSTALLDIR','WindowsFolder','msitest:.')");
@@ -243,6 +251,43 @@ static void shared(const char *when, const WCHAR *product)
         n = 400; w[0] = 0; u = c7("MsiGetPatchInfoExW", pc, product, 0, 4, L"State", w, &n); say("    State: %u [%S]", u, u ? L"" : w);
     }
 }
+/* a product of the user that is advertised and no more: is it among those of everyone? */
+static void advertised(void)
+{
+    static const struct { const WCHAR *sid; DWORD ctx; const char *what; } q[] = { { 0, 7, "mine, any context" }, { 0, 2, "mine, unmanaged" }, { 0, 4, "mine, machine" },
+        { L"S-1-1-0", 7, "everyone, any context" }, { L"S-1-1-0", 2, "everyone, unmanaged" }, { L"S-1-1-0", 1, "everyone, managed" } };
+    WCHAR p[400], pc[40], sid[100], mine[100], key[300]; DWORD i, n, x; UINT u; int k, found; HKEY h; MH db;
+    db = package(L"adv.msi", PC4, L"1.0.0", 'U'); c1("MsiCloseHandle", db);
+    u = c4("MsiAdvertiseProductW", path(p, L"adv.msi"), 1, 0, 0); say("advertise to the user: %u, state %d", u, c1("MsiQueryProductStateW", PC4));
+    mine[0] = 0;
+    for (k = 0; k < sizeof(q) / sizeof(q[0]); k++) {
+        found = 0; x = 77; sid[0] = 0;
+        for (i = 0; i < 500; i++) {
+            n = 100; pc[0] = 0; u = c8("MsiEnumProductsExW", 0, q[k].sid, q[k].ctx, i, pc, &x, sid, &n); if (u) break;
+            if (!lstrcmpiW(pc, PC4)) { found = 1; if (sid[0] && !mine[0]) lstrcpyW(mine, sid); break; }
+        }
+        say("  %s: %s, context %u, a user named %d, the same user %d; ended with %u", q[k].what, found ? "there" : "not there", found ? x : 0, found && sid[0] != 0, found && mine[0] && !lstrcmpiW(sid, mine), found ? 0 : u);
+    }
+    n = 100; x = 77; sid[0] = 0; u = c8("MsiEnumProductsExW", PC4, L"S-1-1-0", 7, 0, pc, &x, sid, &n); say("  asked for by its code, everyone: %u, context %u, a user named %d", u, u ? 0 : x, !u && sid[0] != 0);
+    /* (what the answers may hang on: whether this user has installed anything of his own before) */
+    wsprintfW(key, L"SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Installer\\UserData\\%s", mine);
+    k = mine[0] && !RegOpenKeyExW(HKEY_LOCAL_MACHINE, key, 0, KEY_READ | 0x100, &h); if (k) RegCloseKey(h);
+    say("  the user has a key of installed products: %d", k);
+    /* (and the product one in it: {A0000004-1111-4111-8111-000000000004} as the Installer writes a code) */
+    lstrcatW(key, L"\\Products\\4000000A111111141811000000000040");
+    k = mine[0] && !RegOpenKeyExW(HKEY_LOCAL_MACHINE, key, 0, KEY_READ | 0x100, &h); if (k) RegCloseKey(h);
+    say("  the advertised product has a key there: %d", k);
+    if (!RegOpenKeyExW(HKEY_LOCAL_MACHINE, key, 0, KEY_READ | 0x100, &h)) {     /* what is in it, two levels */
+        HKEY h2; WCHAR nm[100], nm2[100]; DWORD j;
+        for (i = 0; i < 8; i++) { n = 100; if (RegEnumKeyExW(h, i, nm, &n, 0, 0, 0, 0)) break; say("    key %S", nm);
+            if (!RegOpenKeyExW(h, nm, 0, KEY_READ | 0x100, &h2)) {
+                for (j = 0; j < 6; j++) { n = 100; if (RegEnumValueW(h2, j, nm2, &n, 0, 0, 0, 0)) break; say("      value %S", nm2); }
+                for (j = 0; j < 6; j++) { n = 100; if (RegEnumKeyExW(h2, j, nm2, &n, 0, 0, 0, 0)) break; say("      key %S", nm2); }
+                RegCloseKey(h2); } }
+        RegCloseKey(h);
+    }
+    u = c3("MsiConfigureProductW", PC4, 0, 2); say("take the advertisement away: %u, state %d", u, c1("MsiQueryProductStateW", PC4));
+}
 static void feature(void)
 {
     int s = 77; UINT u = c5("MsiQueryFeatureStateExW", PC1, 0, 4, L"Main", &s); say("feature Main: %u %d", u, s);
@@ -340,7 +385,7 @@ void __cdecl start(void)
     lstrcpynW(g_dir, a, 200); for (i = lstrlenW(g_dir); i && g_dir[i - 1] == ' ';) g_dir[--i] = 0;
     CreateDirectoryW(g_dir, NULL); g_msi = LoadLibraryA("msi.dll");
     c2("MsiSetInternalUI", 2, 0); c3("MsiEnableLogW", 0x3fff, path(p, L"log.txt"), 0);
-    c3("MsiConfigureProductW", PC1, 0, 2); c3("MsiConfigureProductW", PC3, 0, 2);   /* left by a run that ended early */
+    c3("MsiConfigureProductW", PC1, 0, 2); c3("MsiConfigureProductW", PC3, 0, 2); c3("MsiConfigureProductW", PC4, 0, 2);   /* left by a run that ended early */
     text(L"a.txt"); text(L"b.txt");
     db = package(L"base.msi", PC1, L"1.0.0", 0); c1("MsiCloseHandle", db);
     for (i = 0; i < NP; i++) { patch(&g_p[i]); path(g_names[i], g_p[i].name); }
@@ -396,5 +441,6 @@ void __cdecl start(void)
     { SEQ s[1]; s[0].data = g_names[10]; s[0].type = 0; s[0].order = 77; s[0].status = 77; order("sequence of the other", c5("MsiDeterminePatchSequenceW", PC3, 0, 4, 1, s), s, 1); }
     say("remove t2 from the other: %u", c4("MsiRemovePatchesW", PT2, PC3, 2, 0)); shared("t2 removed from the other", PC3);
     say("uninstall the other: %u", c3("MsiConfigureProductW", PC3, 0, 2)); shared("the other gone", PC3);
+    advertised();
     say("end"); ExitProcess(0);
 }
