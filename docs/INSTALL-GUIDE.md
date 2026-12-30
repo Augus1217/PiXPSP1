@@ -46,6 +46,9 @@ Setup lists each disk and what is on it. This is a 64 GB disk, with the right li
 
 On a Pi 5 with an NVMe drive there are two disks in the list. Pick the unpartitioned space of the one you want Windows on.
 
+If Setup says that the partition does not have enough free space, the first partition was still highlighted: press
+**Esc**, then **Down**. Do not press C there, which would reformat the card.
+
 If there is no large unpartitioned space, the disk was not made larger. Press F3 to quit, and see
 [Make the disk](../README.md#1-make-the-disk).
 

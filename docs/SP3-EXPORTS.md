@@ -78,9 +78,9 @@ the whole x86 set. Every line is the same but for those explained above, paths, 
 network, its adapters). The x86 programs answer line for line as the native ones. The Installer test (`msitest`, 834
 lines: packages, patches, advertising, source lists) is the same as on SP3 on all three but for the file above. On 32-bit
 ARM also as a limited user, who is refused what SP3 reserves for administrators. All 2092 x86 files of the set find every
-function they import. A full installation of the 32-bit card gave the same answers, `IsFeatureEnabledForUrl` for feature 6
-included, whose zone setting Setup writes; the firewall was installed and off. Not tested: a full installation of the
-ARM64 card (the one of that day failed for want of disk space, since corrected), and a board.
+function they import. A full installation of each card gave the same answers, `IsFeatureEnabledForUrl` for feature 6
+included, whose zone setting Setup writes, and x86 programs opened sockets. The firewall was off on the 32-bit one, and on
+after `[Homenet]` in `winnt.sif` on the ARM64 one: nothing from outside was answered. Not tested: a board.
 
 ## Testing again
 

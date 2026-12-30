@@ -115,9 +115,9 @@ done
 # which the ARM64 port does not run yet. ARCH-CASES.md.)
 if [ "${PIXP_ARCH:-arm}" = arm64 ]; then
     # The room Windows needs (WinDirSpace, by the size of a cluster; 1.06 GB with 4 KB): 650000 KB more here. The system
-    # takes 1.0 GB with its x86 programs, and setup its own files and the page file besides. On 2026-12-29 setup took the
-    # partition of the card with 1.2 GB free, ran it full while it expanded the x86 files, and the first start stopped
-    # with C0000221 (the x86 wldap32.dll, cut off).
+    # takes 1.0 GB with its x86 programs, and setup its own files and the page file besides. With the
+    # partition of the card chosen (1.2 GB free), setup ran it full while it expanded the x86 files, and the first start
+    # stopped with C0000221 (the x86 wldap32.dll, cut off). Now it says that the partition is too small (2026-12-29).
     perl -pi -e "s/^(WinDirSpace\d+K? *= *)(\d+)/\$1 . (\$2 + 650000)/e" $O/txtsetup.sif
     grep -q "^WinDirSpace4K *= *1[67][0-9]\{5\}" $O/txtsetup.sif || { echo "make-xptxtsetup: WinDirSpace of txtsetup.sif is not raised"; exit 1; }
     for f in layout.inf txtsetup.sif; do
