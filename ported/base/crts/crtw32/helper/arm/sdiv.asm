@@ -7,7 +7,7 @@
 ; Abstract:
 ;
 ;    __rt_sdiv, the signed 32-bit division Microsoft C for ARM calls: r0 divisor,
-;    r1 dividend -> r0 quotient, r1 remainder. The caller traps a zero divisor.
+;    r1 dividend -> r0 quotient, r1 remainder. A zero divisor raises the exception here.
 ;
 ;--
 
@@ -16,11 +16,23 @@
 
         TEXTAREA
 
+        IMPORT  __helper_divide_by_0
+
+;
+; A divisor of zero: the instruction gives 0 for it and does not trap, and
+; the helper of Microsoft's own run-time raises the exception itself. So does
+; this one (__helper_divide_by_0, the instruction the kernel makes
+; STATUS_INTEGER_DIVIDE_BY_ZERO of): until 2026-12-31 a division by zero went
+; on with 0.
+;
+
         LEAF_ENTRY __rt_sdiv
+        cbz     r0, %F10
         sdiv    r2, r1, r0
         mls     r1, r2, r0, r1
         mov     r0, r2
         bx      lr
+10      b       __helper_divide_by_0
         LEAF_END __rt_sdiv
 
         END

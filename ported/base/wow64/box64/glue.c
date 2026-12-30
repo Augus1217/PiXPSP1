@@ -622,7 +622,9 @@ VOID CpuResetToConsistentState(PEXCEPTION_POINTERS ptrs)
     if (rec->ExceptionCode == EXCEPTION_ACCESS_VIOLATION) {
         void* addr = NULL;
 
-        if (rec->NumberParameters == 2 && rec->ExceptionInformation[0] == 1)
+        /* (an address above 4 GB is not an x86 page: cut to 32 bits it could be taken for one that was protected,
+           "repaired" and the fault taken again without end) */
+        if (rec->NumberParameters == 2 && rec->ExceptionInformation[0] == 1 && (rec->ExceptionInformation[1] >> 32) == 0)
             addr = ULongToPtr(rec->ExceptionInformation[1]);
 
         /* only a page Box64 protected itself, as its Linux signal handler checks: any other write goes to the x86 handlers */

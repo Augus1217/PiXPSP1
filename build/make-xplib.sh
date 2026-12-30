@@ -153,7 +153,15 @@ if [ -z "${ONLY:-}" ] && [ "${KEEP:-0}" != 1 ] && [ "${ARMSTUB:-0}" = 0 ] && mkd
     # headers and what is read like one, not every file: a generated .c written again there did the same.)
     hx='-name *.h -o -name *.hxx -o -name *.hpp -o -name *.inc -o -name *.idl -o -name *.w -o -name *.x -o -name *.mc -o -name *.def -o -name *.src'
     k_hdr=$( (cd "$T" && { set -f
-                           find kernel boot hal ported/public obj/xp/gen obj/xp/ks -type f \( $hx \) ! -name "sources*" ! -name "makefil*" ! -path "*/obj/arm/*" -print0 2>/dev/null
+                           # (the headers of the kernel, the loaders and the HALs only for their own components and for
+                           # one whose sources name a directory of theirs (ntdll, csrss, win32k, the debugger
+                           # extensions: 106 of 2,647 components, 2026-12-31). They were in the key of every component:
+                           # a line changed in kernel/inc/arm64.h had all of user mode built again, nine hours a port.)
+                           kh=; case $COMP in base/ntos/*|base/hals/*|base/boot/*|drivers/raspi/*) kh=1 ;;
+                                *) cat "$W/../XPSP1/$COMP/sources" "$W/../XPSP1/$COMP/../sources.inc" "$W/../XPSP1/$COMP/../../sources.inc" "ported/$COMP/sources" "ported/$COMP/../sources.inc" 2>/dev/null |
+                                       tr -d "\r" | grep -qiE "ntos[\\/]|hals[\\/]|boot[\\/]inc|NTOS_INC|HALKIT" && kh=1 ;; esac
+                           [ -z "$kh" ] || find kernel boot hal -type f \( $hx \) ! -name "sources*" ! -name "makefil*" ! -path "*/obj/arm/*" -print0 2>/dev/null
+                           find ported/public obj/xp/gen obj/xp/ks -type f \( $hx \) ! -name "sources*" ! -name "makefil*" ! -path "*/obj/arm/*" -print0 2>/dev/null
                            # (the headers of the port's drivers only for a driver of the port and for a component
                            # whose sources file names their directory: a prototype added to bcmusb.h had every
                            # component of the tree built again, 2026-12-26)

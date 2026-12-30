@@ -1,6 +1,5 @@
 #ntdiff nt/base/ntsetup/textmode/kernel/spboot.c
 #sha256 0505e5b091bea681a57cc9b40dbf894aee10aac7f7428517dcee0b2c88fff162
-#crlf
 =1 1 287
 +#if defined(_ARM64_)
 +
@@ -36,11 +35,19 @@
 +    //
 +
 +    Text = SpMemAlloc(8192);
-+    Length = (ULONG)sprintf(Text,
-+                            "[boot loader]\r\ntimeout=%u\r\ndefault=%ws%ws\r\n[operating systems]\r\n",
-+                            Timeout,
-+                            BootVars[OSLOADPARTITION][0],
-+                            BootVars[OSLOADFILENAME][0]);
++    //
++    // (the strings are the boot variables, which may come from a BOOT.INI of the card: each piece is written with
++    // what is left of the 8 KB as its limit, and a selection that would not fit ends the list)
++    //
++
++    Text[8191] = 0;
++    _snprintf(Text,
++              8191,
++              "[boot loader]\r\ntimeout=%u\r\ndefault=%ws%ws\r\n[operating systems]\r\n",
++              Timeout,
++              BootVars[OSLOADPARTITION][0],
++              BootVars[OSLOADFILENAME][0]);
++    Length = (ULONG)strlen(Text);
 +
 +    for (Component = 0;
 +         (BootVars[OSLOADPARTITION][Component] != NULL) &&
@@ -48,6 +55,14 @@
 +         (Length < 8192 - 1024);
 +         Component += 1) {
 +
++        if (Length +
++            wcslen(BootVars[OSLOADPARTITION][Component]) +
++            wcslen(BootVars[OSLOADFILENAME][Component]) +
++            (((BootVars[LOADIDENTIFIER] != NULL) && (BootVars[LOADIDENTIFIER][Component] != NULL)) ?
++                 wcslen(BootVars[LOADIDENTIFIER][Component]) : 8) +
++            (((BootVars[OSLOADOPTIONS] != NULL) && (BootVars[OSLOADOPTIONS][Component] != NULL)) ?
++                 wcslen(BootVars[OSLOADOPTIONS][Component]) : 0) + 16 >= 8192) {
+=1 490 3
 +        Length += (ULONG)sprintf(Text + Length,
 +                                 "%ws%ws=\"%ws\"",
 +                                 BootVars[OSLOADPARTITION][Component],

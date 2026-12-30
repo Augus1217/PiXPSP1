@@ -1,14 +1,17 @@
 #ntdiff nt/base/pnp/setupapi/infflist.c
 #sha256 1d29218c326dda3ad7db7c68d041b7adc338b71f76ef5a21e885e6c0a5802c04
-#crlf
 =1 1 175
 +            case PROCESSOR_ARCHITECTURE_ARM :   // PiXP: the port's own platform, named as an alternate one
 +                PlatformName = pszArmSrcDiskSuffix;
++                break;      // (PiXP: it fell into the next case, and ARM was ARM64)
++
 +            case PROCESSOR_ARCHITECTURE_ARM64 :
 +                PlatformName = pszArm64SrcDiskSuffix;
 =1 174 563
 +                case PROCESSOR_ARCHITECTURE_ARM :   // PiXP: the port's own platform, named as an alternate one
 +                    PlatformName = pszArmSrcDiskSuffix;
++                    break;      // (PiXP: it fell into the next case, and ARM was ARM64)
++
 +                case PROCESSOR_ARCHITECTURE_ARM64 :
 +                    PlatformName = pszArm64SrcDiskSuffix;
 =1 735 1758

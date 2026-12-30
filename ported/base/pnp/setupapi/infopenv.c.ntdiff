@@ -1,6 +1,5 @@
 #ntdiff nt/base/pnp/setupapi/infopenv.c
 #sha256 0bb455e45d882c5d5022478d5cdd2c8b5ef92052a959bad8791a3f9cf4a24e34
-#crlf
 =1 1 872
 +               (AlternatePlatformInfo->ProcessorArchitecture != PROCESSOR_ARCHITECTURE_AMD64) &&
 +               (AlternatePlatformInfo->ProcessorArchitecture != PROCESSOR_ARCHITECTURE_ARM) &&
@@ -8,6 +7,8 @@
 =1 874 2049
 +            case PROCESSOR_ARCHITECTURE_ARM:   // PiXP: the port's own platform, named as an alternate one
 +                NtPlatformSuffixToUse = pszNtArmSuffix;
++                break;      // (PiXP: it fell into the next case, and ARM was ARM64)
++
 +            case PROCESSOR_ARCHITECTURE_ARM64:
 +                NtPlatformSuffixToUse = pszNtArm64Suffix;
 =1 2921 84

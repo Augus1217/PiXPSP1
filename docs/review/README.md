@@ -9,7 +9,7 @@ each finding. Line numbers in the reports are those of the day they were written
 | 1 | kernel, HAL, loader, firmware | [`batch1-kernel.md`](batch1-kernel.md), [`batch1-hal-boot.md`](batch1-hal-boot.md) | fixed in part, see below |
 | 2 | drivers | [`batch2-drivers.md`](batch2-drivers.md) | fixed in part, see below |
 | 3 | build system, scripts, tools | [`batch3-build.md`](batch3-build.md) | fixed in part, see below |
-| 4 | user mode base: ntdll, kernel32, WOW64, C run-time, setup | | not begun |
+| 4 | user mode base: ntdll, kernel32, WOW64, C run-time, setup | [`batch4-usermode-base.md`](batch4-usermode-base.md) | fixed in part, see below |
 | 5 | the rest of user mode | | not begun |
 | 6 | the port's part of third_party, sdk, apps, docs | | not begun |
 
@@ -196,3 +196,34 @@ with their changes), the x86 mirror, the Mesa and IME scripts, the key-stripping
 | 29 | Paths and a program name of one machine | fixed for the two named |
 | 33, 34 | Heads of scripts; the trap test passes over unexpected exceptions | fixed for `lib.sh`, `kernel.sh` and `traptest.c` |
 | 18, 21-23, 26, 27, 30-32 | Smaller ones | **open** |
+
+## Batch 4: the user-mode base
+
+14 findings (1 high, 3 medium, 10 low). Built for both ports; the rebuilt ntdll and the other changed files
+put into the installed disks and run in QEMU (raspi3b; virt). Two new tests: `tools/tests/tlstest.c` (with
+`tlsdll.c`) dies on the systems as they were, on both ports, and says "ok" with the new ntdll; `traptest div`
+says "ok" before and after (the compiler tests the divisor itself, so finding 2 had no effect on compiled
+code). **Not run:** the x86 side of WOW64 (its ntdll is not rebuilt yet), text setup, an x86 program that starts
+a native one, a printer's additional drivers.
+
+**Not read by this batch**, so nothing is known of them: the exFAT driver (`ported/base/fs`, 5,200 lines, a kernel
+driver batch 2 did not cover either), `pixpsetup.c` as code (3,440 lines; searched for keys, logs, deletions and
+partitions only), the Box86 adapter (`arm32/cpu`), `pidgen/lib/shortsig`, the `fusion` patches, and the C++
+frame handler beyond a skim. They go to batch 5.
+
+| # | Finding | State |
+|---|---|---|
+| 1 | Thread storage of a DLL that is unloaded stays in the loader's list (high) | fixed: the entry has a copy of the first values on the heap, is marked free at unload and taken over by the next such DLL (`ntdll/ldrinit.c`, `ldrapi.c`); `tlstest` |
+| 2 | An integer division by zero raises nothing in the 32-bit helpers | fixed in the helpers (`crts/crtw32/helper/arm`); the compiler tests the divisor itself, `traptest div` |
+| 3 | A native program started by an x86 program has a misaligned stack (32 bits) | fixed (`arm32/dll/thunk.c`); not run |
+| 4 | The registers of another x86 thread are stale or refused | **open**: `GAPS.md` |
+| 5 | The added thread storage reads and writes other threads' TEBs unguarded | fixed: inside a `try`, and a thread's pointer is cleared when its vector is freed |
+| 6 | Five `case` labels for ARM without `break` in setupapi | fixed |
+| 7 | The stack pointer a 32-bit creator gives a new thread is dropped (ARM64) | fixed (`wow64/arm64/misc.c`); not run |
+| 10 | `BOOT.INI` composed with no bound on one entry | fixed (`spboot.c`); not run |
+| 11 | A fault address above 4 GB cut to 32 bits | fixed (`wow64/box64/glue.c`); not run |
+| 12 | The user-mode context restore has no code after its system call (32 bits) | fixed: the status is raised |
+| 13 | Removing the x86 files follows a junction | fixed (`a32setup.c`); not run |
+| 8 | The x86 layer's 256 KB stack has no guard page (32 bits) | **open** |
+| 9 | FIXBOOT of the Recovery Console writes to disk 0 | **open** |
+| 14 | Thunks of the 32-bit x86 layer read the program's pointers with no protection | **open** |

@@ -16,6 +16,7 @@
 
 #if !defined(NTOS_KERNEL_RUNTIME)
         IMPORT  ZwContinue
+        IMPORT  RtlRaiseStatus
 #endif
 
         TEXTAREA
@@ -123,6 +124,16 @@
 
         movs    r1, #0                          ; do not test alert
         bl      ZwContinue
+
+;
+; The service returns only when the kernel refused the record: the status is
+; raised, again if that returns (it ran on into the next function).
+;
+
+        mov     r4, r0
+10      mov     r0, r4
+        bl      RtlRaiseStatus
+        b       %B10
 #else
 
 ;

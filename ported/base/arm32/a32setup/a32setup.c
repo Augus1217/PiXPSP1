@@ -358,6 +358,18 @@ RemoveTree (
             }
             _snwprintf(Name, MAX_PATH - 1, L"%s\\%s", Directory, Find.cFileName);
             Name[MAX_PATH - 1] = 0;
+            //
+            // (a junction is taken away as the entry it is, and not gone into: the files behind it are somewhere
+            // else, and are not the x86 files this removes)
+            //
+
+            if ((Find.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) && (Find.dwFileAttributes & FILE_ATTRIBUTE_REPARSE_POINT)) {
+                if (!RemoveDirectoryW(Name)) {
+                    Failed += 1;
+                }
+                continue;
+            }
+
             if (Find.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) {
                 Failed += RemoveTree(Name);
                 continue;

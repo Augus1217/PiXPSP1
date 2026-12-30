@@ -379,7 +379,16 @@ A32CreateThread (
         // (ldrinit.c: LdrpX86CreatorContext), told which by R11.
         //
 
+        //
+        // The stack pointer of an x86 thread is its stack's base less the 4 bytes of a return
+        // address. A thread of this machine has its stack pointer on 8 bytes: with the x86 value
+        // the first thread of every program of this machine that an x86 program started ran 4 off
+        // for its whole life, and what reads an 8-byte argument from a variable list (printf of a
+        // double or an __int64) read the wrong words.
+        //
+
         A32FindKernel32();
+        Context.Sp = X86->Esp & ~7;
         Context.R12 = A32_START_NATIVE;
         if (A32BaseProcessStartThunk != 0 && X86->Eip == A32BaseProcessStartThunk) {
             Context.R11 = A32_START_NATIVE_PROCESS;

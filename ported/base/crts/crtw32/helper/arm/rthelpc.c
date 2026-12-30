@@ -21,6 +21,8 @@ typedef __int64 LONGLONG;
 unsigned int _CountLeadingZeros(unsigned long);
 #pragma intrinsic(_CountLeadingZeros)
 
+void __helper_divide_by_0(void);            // divby0.asm: raises STATUS_INTEGER_DIVIDE_BY_ZERO
+
 static int
 Clz64 (
     ULONGLONG Value
@@ -42,6 +44,15 @@ RtlpDivideUnsigned64 (
     ULONGLONG Quotient = 0;
     ULONGLONG Bit;
     int Shift;
+
+    //
+    // (a divisor of zero raises the exception, as the 32-bit helpers do:
+    // this went on to a quotient of 0, or of set bits)
+    //
+
+    if (Divisor == 0) {
+        __helper_divide_by_0();
+    }
 
     if (Divisor > Dividend) {
         *Remainder = Dividend;

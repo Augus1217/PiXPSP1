@@ -2,7 +2,7 @@
 # pre-commit: what must not be committed to this repository, looked for in the files a commit adds or changes.
 # The repository holds the port's own files, and its changes to files of Microsoft's trees as edit scripts
 # (X.ntdiff), never such a file whole.
-#   1. every X.ntdiff staged has its file X ignored (/X in .gitignore): otherwise "git add -A" after
+#   1. every X.ntdiff staged has its file X ignored (by a line or a pattern of .gitignore): otherwise "git add -A" after
 #      "nd.sh begin X" commits the file of the tree with the port's changes in it;
 #   2. no staged file is a file of a source tree or near one (tools/srcaudit.pl audit).
 # To use it:  git config core.hooksPath scripts/hooks      (once, in this checkout)
@@ -10,7 +10,7 @@
 R=$(git rev-parse --show-toplevel) || exit 1; cd "$R" || exit 1
 bad=0
 while IFS= read -r f; do
-    case $f in *.ntdiff) x=${f%.ntdiff}; grep -qxF "/$x" .gitignore || { echo "pre-commit: $f is staged and /$x is not in .gitignore"; bad=1; }
+    case $f in *.ntdiff) x=${f%.ntdiff}; git check-ignore -q "$x" || { echo "pre-commit: $f is staged and its file $x is not ignored (.gitignore)"; bad=1; }
                          git ls-files --error-unmatch "$x" > /dev/null 2>&1 && { echo "pre-commit: $x is tracked beside its script $f"; bad=1; } ;; esac
 done < <(git diff --cached --name-only --diff-filter=ACMR)
 [ $bad -eq 0 ] || exit 1

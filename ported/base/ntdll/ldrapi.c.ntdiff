@@ -1,11 +1,13 @@
 #ntdiff nt/base/ntdll/ldrapi.c
 #sha256 b658a7a7f1aa13c72b879d0d212e49ec1fcad6d63feeffda437660e6afea65bc
-#crlf
 =1 1 24
 +
 +NTSTATUS
 +LdrpAddDynamicTlsModules (
-+    VOID
+=1 94 3
++VOID
++LdrpReleaseDynamicTls (
++    IN PLDR_DATA_TABLE_ENTRY Entry
 +    );
 =1 25 415
 +                // (PiXP: thread local storage for the DLL and those loaded with it,
@@ -84,4 +86,5 @@
 +#if defined(_AMD64_) || defined(_ARM64_) // || defined(_IA64_)
 =1 1150 27
 +            LdrpRecordUnloadEvent(LdrDataTableEntry);
++            LdrpReleaseDynamicTls(LdrDataTableEntry);   // (PiXP: ldrinit.c)
 =1 1176 1688

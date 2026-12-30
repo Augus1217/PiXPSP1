@@ -120,6 +120,7 @@ Return Value:
     Context64->Pc = (ULONG64)Context32->Eip;        // the 32-bit start routine
     Context64->X0 = (ULONG64)Context32->Eax;        // InitialPc
     Context64->X1 = (ULONG64)Context32->Ebx;        // Parameter
+    Context64->X2 = (ULONG64)Context32->Esp;        // the stack pointer the creator gave (init.c reads it there)
 }
 
 NTSTATUS

@@ -22,6 +22,9 @@
  *                   millisecond: about 200 ms with it, 1000 to 2000 with the ten milliseconds the ARM64 HAL had
  *                   alone until 2026-12-30. Says what it measured, and "ok" below 500.
  *
+ *   traptest div    an integer division by zero: the program has to get the exception for it (C0000094). On 32
+ *                   bits the division is a helper of the run-time, which went on with 0 until 2026-12-31.
+ *
  * Each says "ok" or what went wrong. No C run-time.
  */
 #include <windows.h>
@@ -177,6 +180,22 @@ static int clock(void)
     return ms < 500 ? 0 : 1;
 }
 
+static volatile int g_zero, g_ten = 10;
+
+static DWORD WINAPI divide(void *p) { g_ten = g_ten / g_zero; return 0; }
+
+static int divz(void)
+{
+    HANDLE t = CreateThread(NULL, 0, divide, NULL, 0, NULL);
+
+    /* (the handler continues at the link register of the fault, which inside a helper is in the routine that
+       divides: it may divide again. One exception is enough to see; the thread is left to itself.) */
+    WaitForSingleObject(t, 3000);
+    if (g_seen >= 1 && g_code == (LONG)0xC0000094) { say("div: ok"); return 0; }
+    if (g_seen) other("div"); else say("div: NO EXCEPTION, THE DIVISION WENT ON");
+    return 1;
+}
+
 static int xn(void)
 {
 #if defined(_M_ARM64)
@@ -206,6 +225,7 @@ void entry(void)
     else if ((c[0] | 0x20) == 'x') r = xn();
     else if ((c[0] | 0x20) == 'p') r = probe();
     else if ((c[0] | 0x20) == 'c') r = clock();
-    else say("usage: traptest teb|bkpt|xn|probe|clock");
+    else if ((c[0] | 0x20) == 'd') r = divz();
+    else say("usage: traptest teb|bkpt|xn|probe|clock|div");
     ExitProcess(r);
 }
