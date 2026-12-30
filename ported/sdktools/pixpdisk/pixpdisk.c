@@ -102,6 +102,7 @@ typedef struct _DISK {
     WCHAR Bus[12];
     PDRIVE_LAYOUT_INFORMATION_EX Layout;
     ULONG LayoutBytes;
+    PDRIVE_LAYOUT_INFORMATION_EX Shown;     // the layout as the scan read it, which the window shows (StillAsShown)
     REGION Regions[MAXIMUM_REGIONS];
     int RegionCount;
     LONGLONG ExtendedOffset;            // the extended partition, the box its logical drives lie in
@@ -670,6 +671,10 @@ Routine Description:
         if (Disks[Index].Layout != NULL) {
             free(Disks[Index].Layout);
         }
+
+        if (Disks[Index].Shown != NULL) {
+            free(Disks[Index].Shown);
+        }
     }
 
     ZeroMemory(Disks, sizeof(Disks));
@@ -730,6 +735,10 @@ Routine Description:
         if (Disk->Layout != NULL) {
             if (DeviceIoControl(Handle, IOCTL_DISK_GET_DRIVE_LAYOUT_EX, NULL, 0, Disk->Layout, Disk->LayoutBytes, &Returned, NULL)) {
                 Disk->Style = Disk->Layout->PartitionStyle;
+                Disk->Shown = malloc(Disk->LayoutBytes);
+                if (Disk->Shown != NULL) {
+                    CopyMemory(Disk->Shown, Disk->Layout, Disk->LayoutBytes);
+                }
             } else {
                 free(Disk->Layout);
                 Disk->Layout = NULL;
@@ -1494,6 +1503,92 @@ Failed (
     MessageBoxW(Main, Text, Title, MB_OK | MB_ICONERROR);
 }
 
+static VOID
+Refresh (
+    VOID
+    );
+
+static BOOLEAN
+StillAsShown (
+    PDISK Disk
+    )
+
+/*++
+
+Routine Description:
+
+    Before anything is written to a disk: the disk of that number is read
+    again and compared with what the window shows of it (its size, its kind of
+    partition table, every entry of the table). The window shows the scan of
+    the last "Refresh", and a disk may have been taken out and another put in
+    since, or its table changed by another program: until 2026-12-31 the
+    table of that scan was written all the same, or an image onto whatever
+    had the number by then. If it differs, that is said, the window is brought
+    up to date, and nothing is written: FALSE.
+
+    The disks are scanned again by a FALSE answer: the caller's pointers to
+    a disk and a region are no longer good, and it returns at once.
+
+--*/
+
+{
+    HANDLE Handle;
+    GET_LENGTH_INFORMATION LengthInformation;
+    PDRIVE_LAYOUT_INFORMATION_EX Now = NULL;
+    DWORD Returned;
+    BOOLEAN Same = FALSE;
+    ULONG Bytes = sizeof(DRIVE_LAYOUT_INFORMATION_EX) + 128 * sizeof(PARTITION_INFORMATION_EX);
+    ULONG Index;
+
+    Handle = OpenDisk(Disk->Number, FALSE);
+    if (Handle != INVALID_HANDLE_VALUE) {
+        if (DeviceIoControl(Handle, IOCTL_DISK_GET_LENGTH_INFO, NULL, 0, &LengthInformation, sizeof(LengthInformation), &Returned, NULL) &&
+            LengthInformation.Length.QuadPart == Disk->Size) {
+
+            Now = malloc(Bytes);
+            if (Now != NULL && DeviceIoControl(Handle, IOCTL_DISK_GET_DRIVE_LAYOUT_EX, NULL, 0, Now, Bytes, &Returned, NULL)) {
+                if (Disk->Shown != NULL &&
+                    Now->PartitionStyle == Disk->Shown->PartitionStyle &&
+                    Now->PartitionCount == Disk->Shown->PartitionCount &&
+                    (Now->PartitionStyle != PARTITION_STYLE_MBR || Now->Mbr.Signature == Disk->Shown->Mbr.Signature)) {
+
+                    Same = TRUE;
+                    for (Index = 0; Index < Now->PartitionCount; Index += 1) {
+                        if (Now->PartitionEntry[Index].StartingOffset.QuadPart != Disk->Shown->PartitionEntry[Index].StartingOffset.QuadPart ||
+                            Now->PartitionEntry[Index].PartitionLength.QuadPart != Disk->Shown->PartitionEntry[Index].PartitionLength.QuadPart ||
+                            (Now->PartitionStyle == PARTITION_STYLE_MBR &&
+                             (Now->PartitionEntry[Index].Mbr.PartitionType != Disk->Shown->PartitionEntry[Index].Mbr.PartitionType ||
+                              Now->PartitionEntry[Index].Mbr.BootIndicator != Disk->Shown->PartitionEntry[Index].Mbr.BootIndicator))) {
+
+                            Same = FALSE;
+                            break;
+                        }
+                    }
+                }
+            } else if (Disk->Shown == NULL) {
+                Same = TRUE;                    // (no table that can be read, then and now)
+            }
+        }
+
+        CloseHandle(Handle);
+    }
+
+    if (Now != NULL) {
+        free(Now);
+    }
+
+    if (!Same) {
+        Log(L"disk %lu is not as it was shown: nothing written", Disk->Number);
+        MessageBoxW(Main,
+                    L"This disk is no longer as the window shows it: it was exchanged, or its partitions were changed by another program.\n\n"
+                    L"Nothing was changed. The window now shows the disks as they are; look again and repeat what you wanted.",
+                    Title, MB_OK | MB_ICONWARNING);
+        Refresh();
+    }
+
+    return Same;
+}
+
 static BOOLEAN
 LockAndDismount (
     const WCHAR *Volume,
@@ -1551,6 +1646,10 @@ Routine Description:
     DWORD Error;
     ULONG Bytes;
 
+    if (!StillAsShown(Disk)) {
+        return FALSE;
+    }
+
     Handle = OpenDisk(Disk->Number, TRUE);
     if (Handle == INVALID_HANDLE_VALUE) {
         Failed(What, GetLastError());
@@ -1583,6 +1682,10 @@ InitializeDisk (
     WCHAR What[80];
 
     wsprintfW(What, L"Initialize disk %lu (an empty MBR partition table)", Disk->Number);
+    if (!StillAsShown(Disk)) {
+        return FALSE;
+    }
+
     Handle = OpenDisk(Disk->Number, TRUE);
     if (Handle == INVALID_HANDLE_VALUE) {
         Failed(What, GetLastError());
@@ -2130,6 +2233,18 @@ NewPartition (
     Offset = Region->Offset;
     Length = (LONGLONG)Choices.SizeMb * MEGABYTE;
     if (Disk->Style == PARTITION_STYLE_RAW) {
+
+        //
+        // (the question of the "Initialize" button: a disk without a table
+        // Windows knows may hold data all the same, and this writes its
+        // first sector. It was written here without a word.)
+        //
+
+        if (!Confirm(L"Disk %lu (%s) has no partition table. Give it an empty one and make the partition?\n\n"
+                     L"If it held data in a form Windows does not know, that data is lost.", Disk->Number, Disk->Model)) {
+            return;
+        }
+
         if (!InitializeDisk(Disk)) {
             return;
         }
@@ -2223,6 +2338,15 @@ DeletePartition (
         return;
     }
 
+    //
+    // (before the drive letter is taken away and the volume dismounted:
+    // a disk that is no longer the one shown is not touched at all)
+    //
+
+    if (!StillAsShown(Disk)) {
+        return;
+    }
+
     wsprintfW(What, L"Delete %s", Name);
     Log(L"start: %s", What);
     if (Region->Volume[0] != 0) {
@@ -2263,7 +2387,7 @@ FormatPartition (
     PDISK Disk = CurrentDisk();
     PREGION Region = CurrentRegion();
     CHOICES Choices;
-    WCHAR Name[200];
+    WCHAR Name[200], Volume[64];
 
     if (Disk == NULL || Region == NULL || Region->Volume[0] == 0 || Region->System) {
         return;
@@ -2281,7 +2405,12 @@ FormatPartition (
         return;
     }
 
-    StartFormat(Region->Volume, &Choices, Name);
+    lstrcpynW(Volume, Region->Volume, sizeof(Volume) / sizeof(Volume[0]));
+    if (!StillAsShown(Disk)) {
+        return;
+    }
+
+    StartFormat(Volume, &Choices, Name);
 }
 
 static VOID
@@ -2427,6 +2556,7 @@ StartBackup (
     WCHAR File[MAX_PATH], Name[200], Text[500], Root[8], FileSystem[16];
     LONGLONG Offset, Length;
     int r;
+    BOOLEAN Mounted;
 
     if (!ComboChoice(IDC_B_SOURCE, &Disk, &Region)) {
         MessageBoxW(Main, L"Choose what to save.", Title, MB_OK | MB_ICONINFORMATION);
@@ -2481,6 +2611,34 @@ StartBackup (
         return;
     }
 
+    //
+    // What is saved is read from the disk as it is at each moment. A volume
+    // of it that Windows has mounted, the one Windows runs from above all,
+    // is written to meanwhile: its files are first brought to the disk, and
+    // that the image may hold a file system caught in the middle of a change
+    // is said. (It was read without either.)
+    //
+
+    Mounted = FALSE;
+    for (r = 0; r < Disk->RegionCount; r += 1) {
+        if (Disk->Regions[r].Volume[0] != 0 && (Region == NULL || Region == &Disk->Regions[r])) {
+            HANDLE VolumeHandle = OpenVolume(Disk->Regions[r].Volume, TRUE);
+
+            Mounted = TRUE;
+            if (VolumeHandle != INVALID_HANDLE_VALUE) {
+                FlushFileBuffers(VolumeHandle);
+                CloseHandle(VolumeHandle);
+            }
+        }
+    }
+
+    if (Mounted &&
+        !Confirm(L"%s is in use by Windows while it is saved.\n\nWhat programs write to it meanwhile may be in the image half done: "
+                 L"Windows checks such a volume when it is first used after a restore. For an exact image, save a disk that Windows does not run from "
+                 L"and that no program has files open on.\n\nSave it now?", Name)) {
+        return;
+    }
+
     ZeroMemory(&Job, sizeof(Job));
     Job.Kind = JOB_BACKUP;
     Job.DiskNumber = Disk->Number;
@@ -2503,7 +2661,7 @@ StartRestore (
     HANDLE Handle;
     LARGE_INTEGER FileSize;
     LONGLONG Room;
-    int r;
+    int r, Volumes;
 
     GetDlgItemTextW(Main, IDC_R_FILE, File, MAX_PATH);
     if (File[0] == 0) {
@@ -2547,6 +2705,32 @@ StartRestore (
     }
 
     if (!Confirm(L"Write the image %s (%s) onto %s?\n\nEVERYTHING THERE WILL BE LOST.", File, Size, Name)) {
+        return;
+    }
+
+    //
+    // (the volumes of the target are locked and dismounted for the write,
+    // and the job has room for eight of them: with more, some would be
+    // written under a file system that is mounted)
+    //
+
+    for (r = 0, Volumes = 0; r < Disk->RegionCount; r += 1) {
+        if (Disk->Regions[r].Volume[0] != 0 && (Region == NULL || Region == &Disk->Regions[r])) {
+            Volumes += 1;
+        }
+    }
+
+    if (Volumes > 8) {
+        MessageBoxW(Main, L"The disk has more than eight volumes: write the image onto its partitions one at a time.", Title, MB_OK | MB_ICONINFORMATION);
+        return;
+    }
+
+    //
+    // (the pointers are of the scan: what the job needs is taken before the
+    // disk is compared, and nothing of them is used after a FALSE)
+    //
+
+    if (!StillAsShown(Disk)) {
         return;
     }
 
@@ -2827,6 +3011,18 @@ MainProcedure (
         }
 
         return 0;
+
+    //
+    // A disk came or went: the window is brought up to date, unless a job
+    // runs (its end does that).
+    //
+
+    case WM_DEVICECHANGE:
+        if (WordParameter == 0x0007 && !IsWindowVisible(Progress)) {       // DBT_DEVNODES_CHANGED
+            Refresh();
+        }
+
+        return TRUE;
 
     case WM_JOB_PROGRESS:
         SendMessageW(Progress, PBM_SETPOS, WordParameter, 0);

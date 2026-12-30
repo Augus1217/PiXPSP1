@@ -693,7 +693,8 @@ Return Value:
         break;
 
     case T_HINFO:
-        if (DataLength >= 2 && 1 + Data[0] < DataLength) {
+        if (DataLength >= 2 && 1 + Data[0] < DataLength &&
+            2 + Data[0] + Data[1 + Data[0]] <= DataLength) {       // (the second string too lies inside the answer)
             printf("\tHINFO CPU = %.*s", Data[0], Data + 1);
             printf("\tOS = %.*s\n", Data[1 + Data[0]], Data + 2 + Data[0]);
         }

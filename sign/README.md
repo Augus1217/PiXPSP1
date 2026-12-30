@@ -19,3 +19,17 @@ are not part of the port there is a second key, equally public, in `sdk/driversi
 files and the drivers of others stay distinguishable by their signer.
 
 RSA 2048 with SHA-1 (XP SP1 knows no SHA-2), valid 2000 to 2049.
+
+## What the roots are trusted for
+
+Since 2026-12-31 GUI setup gives *PiXP Test Root* and the developer test root of `sdk/driversign` three usages in
+the machine's root store, and no other: code signing, Windows hardware driver verification and Windows system
+component verification, the usages their signers have (`ported/base/ntsetup/syssetup/cmdline.c`,
+`PixpRestrictTestRoots`). Before that they were roots for every purpose, and since their private keys are in
+this repository, anybody could issue a certificate that an installed system accepted for any HTTPS site, signed
+download or signed mail.
+
+What remains, and cannot be helped while the keys are public: a catalog, a driver or a program signed under
+these roots says nothing of who made it. A system installed from an earlier card keeps the roots unrestricted
+until it is installed again, or until the usages are set on the two certificates by hand (the Certificates
+console, the properties of each, "Enable only the following purposes").

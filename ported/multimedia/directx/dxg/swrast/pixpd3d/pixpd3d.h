@@ -98,6 +98,19 @@ extern PFN_glBlitFramebuffer p_glBlitFramebuffer;       // optional (OpenGL 3.0)
 extern BOOL g_ShowByGl;
 
 BOOL GlStart(void);         // the context of the device, made at the first use, current in this thread after
+void GlDone(void);          // the end of an entry that took it: the context is given up
+
+// An entry of the device that uses the context, for its length: "GlUse Gl; if (... || !Gl.Ok)". The one context
+// is current in one thread at a time, and until 2026-12-31 it stayed with the first thread for ever: a program
+// that made its device in one thread and drew or presented in another drew nothing. It is given up at the end of
+// every entry (a thread that keeps it "while nobody waits" may be one that never comes back: the main thread
+// that drew a loading screen before the drawing thread began), and an entry waits a little for a context another
+// thread has at that moment. What the two calls an entry cost has not been measured on a board.
+struct GlUse {
+    BOOL Ok;
+    GlUse() : Ok(GlStart()) {}
+    ~GlUse() { if (Ok) GlDone(); }
+};
 void GlStop(void);
 BOOL GlToWindow(HWND Window, HDC *Dc);  // the context current on a window of the program, to show a frame in it
 void GlFromWindow(HWND Window, HDC Dc); // and back on the device's own

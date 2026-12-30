@@ -18,7 +18,8 @@ CTX *CtxFromHandle(ULONG_PTR Handle)
 
 DWORD APIENTRY PixpContextCreate(LPD3DHAL_CONTEXTCREATEDATA Data)
 {
-    if (!GlStart()) {
+    GlUse Gl;
+    if (!Gl.Ok) {
         Data->ddrval = D3DERR_NOTAVAILABLE;
         return DDHAL_DRIVER_HANDLED;
     }
@@ -304,7 +305,8 @@ static void LegacyState(CTX *Ctx, DWORD State, DWORD Value)
 DWORD APIENTRY PixpDrawPrimitives2(LPD3DHAL_DRAWPRIMITIVES2DATA Data)
 {
     CTX *Ctx = CtxFromHandle(Data->dwhContext);
-    if (Ctx == NULL || Data->lpDDCommands == NULL || !GlStart()) {
+    GlUse Gl;
+    if (Ctx == NULL || Data->lpDDCommands == NULL || !Gl.Ok) {
         Data->ddrval = D3DHAL_CONTEXT_BAD;
         return DDHAL_DRIVER_HANDLED;
     }

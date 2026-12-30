@@ -1,6 +1,5 @@
 #ntdiff nt/base/ntsetup/syssetup/cmdline.c
 #sha256 6d183bb35c3ba9825bc24800f42e2e78f051e0bd3d2051ac0517291c7b5abb35
-#crlf
 =1 1 1620
 +
 +    case PROCESSOR_ARCHITECTURE_ARM:
@@ -15,7 +14,59 @@
 +        ProcessorName = L"ARM64";
 +        PlatformName = L"arm64";
 +        PrinterPlatform = L"w32arm64";
-=1 1620 609
+=1 1620 397
++//
++// PiXP: the test roots of the port are roots for signed code and for nothing
++// else. Setup puts testroot.cer and pixpdev.cer among the roots of the machine
++// as they are, and their private keys are in the repository of the port, for
++// everybody: a certificate under one of them says nothing of who made it. As
++// roots for every purpose they made every installed system accept such a
++// certificate for any HTTPS site, signed download or signed mail, without a
++// warning. Each is given the usages the signers under it have (code signing,
++// driver verification, the system's own components), which the chain engine
++// then applies to every chain that ends in it.
++//
++
++static
++VOID
++PixpRestrictTestRoots(
++    VOID
++    )
++{
++    static LPSTR Usages[] = {
++        "1.3.6.1.5.5.7.3.3",            // code signing
++        "1.3.6.1.4.1.311.10.3.5",       // Windows hardware driver verification
++        "1.3.6.1.4.1.311.10.3.6"        // Windows system component verification
++        };
++    static const WCHAR * const Roots[] = { L"PiXP Test Root", L"PiXP Developer Test Root" };
++    CERT_ENHKEY_USAGE Usage;
++    PCCERT_CONTEXT Cert = NULL;
++    HCERTSTORE Store;
++    WCHAR Name[128];
++    UINT i;
++
++    Store = CertOpenStore(CERT_STORE_PROV_SYSTEM_W,
++                          0,
++                          (HCRYPTPROV)0,
++                          CERT_SYSTEM_STORE_LOCAL_MACHINE,
++                          L"ROOT");
++
++    if(Store == NULL) {
++        SetupDebugPrint1(L"SETUP: PixpRestrictTestRoots: the root store did not open. Error = %d \n", GetLastError());
+=1 1690 3
++    Usage.cUsageIdentifier = sizeof(Usages) / sizeof(Usages[0]);
++    Usage.rgpszUsageIdentifier = Usages;
++    while((Cert = CertEnumCertificatesInStore(Store, Cert)) != NULL) {
++        Name[0] = 0;
++        CertGetNameStringW(Cert, CERT_NAME_SIMPLE_DISPLAY_TYPE, 0, NULL, Name, sizeof(Name) / sizeof(Name[0]));
++        for(i = 0; i < sizeof(Roots) / sizeof(Roots[0]); i++) {
++            if(_wcsnicmp(Name, Roots[i], lstrlenW(Roots[i])) == 0) {
++                if(!CertSetEnhancedKeyUsage(Cert, &Usage)) {
++                    SetupDebugPrint2(L"SETUP: PixpRestrictTestRoots: %s was not restricted. Error = %d \n", Name, GetLastError());
+=1 230 5
++    CertCloseStore(Store, 0);
+=1 2582 3
+=1 2018 211
 +    // PiXP: the developer test root (sdk\driversign), when the source lists
 +    // it (pixpdev.cer in layout.inf): a second root, whose key is public, for
 +    // the catalogs of drivers that are not the port's own. Its absence or a
@@ -25,4 +76,9 @@
 +        DWORD DevErr = SetupAddOrRemoveTestCertificate(L"pixpdev.cer", SyssetupInf);
 +        if(DevErr != NO_ERROR) {
 +            SetupDebugPrint1(L"SETUP: SetupAddOrRemoveTestCertificate(pixpdev.cer) failed. Error = %d \n", DevErr );
-=1 2225 1350
+=1 232 4
++    // PiXP: the two test roots are roots for signed code and drivers, and for
++    // nothing else (PixpRestrictTestRoots, above).
++    //
++    PixpRestrictTestRoots();
+=1 2227 1348

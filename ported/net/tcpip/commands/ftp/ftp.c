@@ -1326,8 +1326,19 @@ LastPart (
     PCSTR Slash = strrchr(Name, '/');
     PCSTR Back = strrchr(Name, '\\');
 
+    PCSTR Colon = strrchr(Name, ':');
+
     if (Back != NULL && (Slash == NULL || Back > Slash)) {
         Slash = Back;
+    }
+
+    //
+    // (a name the server gives may begin with a drive, "D:name": the local
+    // file is the part behind it, in the directory the user is in)
+    //
+
+    if (Colon != NULL && (Slash == NULL || Colon > Slash)) {
+        Slash = Colon;
     }
 
     return Slash != NULL ? Slash + 1 : Name;

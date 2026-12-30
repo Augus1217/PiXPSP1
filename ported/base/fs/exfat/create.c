@@ -196,7 +196,9 @@ ExfCreate(PEXF_VCB Vcb, PIRP Irp)
         ExReleaseResourceLite(&Vcb->Lock);
         return STATUS_VOLUME_DISMOUNTED;
     }
-    if ((Vcb->Flags & VCB_LOCKED) && Vcb->LockOwner != Related) {
+    // (a lock without an owner, the one of a removal that is asked for, refuses every open: NULL was "the owner"
+    // of an open that is relative to nothing, and it was let through)
+    if ((Vcb->Flags & VCB_LOCKED) && (Vcb->LockOwner == NULL || Vcb->LockOwner != Related)) {
         ExReleaseResourceLite(&Vcb->Lock);
         return STATUS_ACCESS_DENIED;
     }
@@ -607,6 +609,7 @@ ExfClose(PEXF_VCB Vcb, PIRP Irp)
         ExAcquireResourceExclusiveLite(&Vcb->Meta, TRUE);
         ExfFatFlush(Vcb);
         ExReleaseResourceLite(&Vcb->Meta);
+        ExfDeviceFlush(Vcb);            /* what the clean mark vouches for is on the medium before the mark is */
         ExfMarkVolume(Vcb, FALSE);
     }
 

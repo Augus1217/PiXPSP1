@@ -319,8 +319,12 @@ static PROGRAM *ProgramFor(const KEY *Key, const PSHADER *Ps)
     p_glDeleteShader(Fragment);
     free(Src);
 
-    // (the table full: it starts again; the programs made stay in OpenGL, 64 combinations are rare)
+    // (the table full: it starts again, and the programs it held are deleted. They were left in OpenGL, each
+    // start of the table 64 more)
     if (g_ProgramCount == MAX_PROGRAMS) {
+        for (int i = 0; i < MAX_PROGRAMS; i++) {
+            p_glDeleteProgram(g_Programs[i].Id);
+        }
         g_ProgramCount = 0;
     }
     PROGRAM *Program = &g_Programs[g_ProgramCount++];

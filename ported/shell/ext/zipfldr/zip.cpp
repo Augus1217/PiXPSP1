@@ -352,6 +352,9 @@ HRESULT ZipWriter::Finish()
         if (!WriteAll(_h, c, 46) || !WriteAll(_h, r.name, r.len)) { HRESULT hr = LastError(); Abandon(); return hr; }
         size += 46 + r.len;
     }
+    // (the end record counts the entries in 16 bits, and this writer makes no archive of the larger form: more
+    // than 65,535 is an error, where the count was cut and the archive listed a part of what was put in)
+    if (_n > 0xFFFF) { Abandon(); return HRESULT_FROM_WIN32(ERROR_TOO_MANY_OPEN_FILES); }
     BYTE e[22]; ZeroMemory(e, sizeof(e));
     wr32(e, 0x06054b50); wr16(e + 8, (WORD)_n); wr16(e + 10, (WORD)_n); wr32(e + 12, size); wr32(e + 16, start);
     if (!WriteAll(_h, e, 22)) { HRESULT hr = LastError(); Abandon(); return hr; }

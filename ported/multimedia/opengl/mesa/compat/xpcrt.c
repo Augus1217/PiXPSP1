@@ -239,11 +239,13 @@ char * __cdecl strtok_s(char *Text, const char *Delimiters, char **Context)
 }
 
 //
-// The standard streams of msvcrt.dll, whose FILE is 32 bytes (the new headers ask for them by a call).
+// The standard streams of msvcrt.dll (the new headers ask for them by a call). Its FILE is three pointers and
+// five ints: 32 bytes on a 32-bit machine, 48 on a 64-bit one (with 32 there, stdout and stderr were in the
+// middle of stdin).
 //
 
 __declspec(dllimport) extern char _iob[];
-void * __cdecl __acrt_iob_func(unsigned Index) { return _iob + 32 * Index; }
+void * __cdecl __acrt_iob_func(unsigned Index) { return _iob + (3 * sizeof(void *) + 5 * sizeof(int) + (sizeof(void *) == 8 ? 4 : 0)) * Index; }
 
 //
 // fstat with 64-bit times and a 32-bit size (the st of the new headers), from msvcrt's with a 64-bit size.

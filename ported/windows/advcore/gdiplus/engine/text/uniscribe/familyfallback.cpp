@@ -268,7 +268,7 @@ static void LoadSurrogateFontsTable()
             INT plane = -1;
 
             if (    (    valueNameLength == 6
-                     ||  valueNameLength == 7 && valueName[6] >= '0' && valueName[6] <= '6')
+                     ||  valueNameLength == 7 && digit == '1' && valueName[6] >= '0' && valueName[6] <= '6')
                 &&  digit >= '1' && digit <= '9'
                 &&  lstrcmpiW(valueName, L"plane") == 0)
             {

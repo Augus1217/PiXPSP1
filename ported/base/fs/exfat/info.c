@@ -84,7 +84,14 @@ ExfQueryInformation(PEXF_VCB Vcb, PIRP Irp)
         return STATUS_INVALID_PARAMETER;
     }
 
-    ExAcquireResourceSharedLite(&Vcb->Lock, TRUE);
+    //
+    // The file alone, as fastfat has it: the memory manager asks for the
+    // size of a file while it holds the file to make a section of it, and
+    // every other path takes the volume before the file. With the volume
+    // taken here, after the file, a file being mapped and another handle of
+    // it being closed waited for each other, and the volume with them.
+    //
+
     ExAcquireResourceSharedLite(&Fcb->Main, TRUE);
 
     switch (IrpSp->Parameters.QueryFile.FileInformationClass) {
@@ -197,7 +204,6 @@ ExfQueryInformation(PEXF_VCB Vcb, PIRP Irp)
     }
 
     ExReleaseResourceLite(&Fcb->Main);
-    ExReleaseResourceLite(&Vcb->Lock);
     Irp->IoStatus.Information = Used;
     return Status;
 }
@@ -339,6 +345,17 @@ ExfRename(PEXF_VCB Vcb, PIRP Irp, PEXF_FCB Fcb)
     if (NewDir != OldDir) {
         NewDir->References += 1;
         Fcb->Parent = NewDir;
+
+        //
+        // The list of the volume has a directory before what is in it, which
+        // the walks of a flush and of a lock count on (they take the next
+        // entry and then let go of this one, and of its directories with
+        // it). The new directory may have come after this file: the file
+        // goes to the end of the list. Nothing is open below it.
+        //
+
+        RemoveEntryList(&Fcb->Link);
+        InsertTailList(&Vcb->Fcbs, &Fcb->Link);
         ExfDereferenceFcb(OldDir);
     }
 

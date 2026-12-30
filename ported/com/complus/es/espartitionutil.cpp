@@ -8,6 +8,10 @@
 
 #define GUID_CCH    38
 
+// (PiXP, 2026-12-31: every part of a key is taken up to the length of a GUID in text, which is what the callers'
+// buffers of three of them and two dashes hold. The binary appends each part whole, and a subscription whose
+// partition ID was put as a longer string wrote behind the buffer of whoever made its key.)
+
 // 76b8cb11
 void EsMakePartitionedID(LPCWSTR pszID, LPCWSTR pszPartitionID, LPCWSTR pszApplicationID,
                          LPWSTR pszOut)
@@ -20,11 +24,11 @@ void EsMakePartitionedID(LPCWSTR pszID, LPCWSTR pszPartitionID, LPCWSTR pszAppli
     LPOLESTR pszNull = NULL;
     StringFromCLSID(GUID_NULL, &pszNull);
     pszOut[0] = L'\0';
-    wcscat(pszOut, pszID);
+    wcsncat(pszOut, pszID, GUID_CCH);
     wcscat(pszOut, L"-");
-    wcscat(pszOut, wcslen(pszPartitionID) > 0 ? pszPartitionID : pszNull);
+    wcsncat(pszOut, wcslen(pszPartitionID) > 0 ? pszPartitionID : pszNull, GUID_CCH);
     wcscat(pszOut, L"-");
-    wcscat(pszOut, wcslen(pszApplicationID) > 0 ? pszApplicationID : pszNull);
+    wcsncat(pszOut, wcslen(pszApplicationID) > 0 ? pszApplicationID : pszNull, GUID_CCH);
     CoTaskMemFree(pszNull);
 }
 
@@ -37,11 +41,11 @@ void EsMakePartitionedIDFromFields(PROPVARIANT varID, PROPVARIANT varPartitionID
     StringFromCLSID(GUID_NULL, &pszNull);
     pszOut[0] = L'\0';
     if (varID.vt != VT_EMPTY)
-        wcscat(pszOut, varID.bstrVal);
+        wcsncat(pszOut, varID.bstrVal, GUID_CCH);
     wcscat(pszOut, L"-");
-    wcscat(pszOut, varPartitionID.vt != VT_EMPTY ? varPartitionID.bstrVal : pszNull);
+    wcsncat(pszOut, varPartitionID.vt != VT_EMPTY ? varPartitionID.bstrVal : pszNull, GUID_CCH);
     wcscat(pszOut, L"-");
-    wcscat(pszOut, varApplicationID.vt != VT_EMPTY ? varApplicationID.bstrVal : pszNull);
+    wcsncat(pszOut, varApplicationID.vt != VT_EMPTY ? varApplicationID.bstrVal : pszNull, GUID_CCH);
     CoTaskMemFree(pszNull);
 }
 

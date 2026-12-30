@@ -17,6 +17,9 @@ static HINSTANCE g_Instance;
 static HWND      g_Window;
 static HDC       g_Dc;
 static HGLRC     g_Rc;
+static CRITICAL_SECTION g_GlLock;       // around who has the context (GlStart, GlDone)
+static volatile LONG g_GlWanted;        // threads that wait for it
+static DWORD     g_GlOwner;             // the thread it is current in, 0 none
 static BOOL      g_GlFailed;
 static int       g_Format;
 static PIXELFORMATDESCRIPTOR g_Pfd;
@@ -56,8 +59,24 @@ void Trace(const char *Format, ...)
 BOOL GlStart(void)
 {
     if (g_Rc != NULL) {
-        // (a thread that cannot have it, because another draws with it now, does without)
-        return wglGetCurrentContext() == g_Rc || wglMakeCurrent(g_Dc, g_Rc);
+        if (wglGetCurrentContext() == g_Rc) {
+            return TRUE;
+        }
+        // (current in another thread, which gives it up at the end of its entry when somebody waits: for a
+        // fifth of a second at most; a thread that cannot have it then does without, as before)
+        BOOL Got = FALSE;
+        InterlockedIncrement(&g_GlWanted);
+        for (int Try = 0; Try < 200 && !Got; Try++) {
+            EnterCriticalSection(&g_GlLock);
+            if (g_GlOwner == 0 && wglMakeCurrent(g_Dc, g_Rc)) {
+                g_GlOwner = GetCurrentThreadId();
+                Got = TRUE;
+            }
+            LeaveCriticalSection(&g_GlLock);
+            if (!Got) Sleep(1);
+        }
+        InterlockedDecrement(&g_GlWanted);
+        return Got;
     }
     if (g_GlFailed) {
         return FALSE;
@@ -97,6 +116,7 @@ BOOL GlStart(void)
         g_Rc = NULL;
         return FALSE;
     }
+    g_GlOwner = GetCurrentThreadId();
 
     BOOL Missing = FALSE;
 #define PIXP_GL_LOAD(r, n, a) \
@@ -142,12 +162,26 @@ BOOL GlStart(void)
     return TRUE;
 }
 
+void GlDone(void)
+{
+    if (g_Rc == NULL) {
+        return;
+    }
+    EnterCriticalSection(&g_GlLock);
+    if (g_GlOwner == GetCurrentThreadId() && wglGetCurrentContext() == g_Rc) {
+        wglMakeCurrent(NULL, NULL);
+        g_GlOwner = 0;
+    }
+    LeaveCriticalSection(&g_GlLock);
+}
+
 void GlStop(void)
 {
     if (g_Rc != NULL) {
         wglMakeCurrent(NULL, NULL);
         wglDeleteContext(g_Rc);
         g_Rc = NULL;
+        g_GlOwner = 0;
     }
     if (g_Window != NULL) {
         ReleaseDC(g_Window, g_Dc);
@@ -351,6 +385,7 @@ BOOL WINAPI DllMain(HINSTANCE Instance, DWORD Reason, LPVOID Reserved)
 {
     if (Reason == DLL_PROCESS_ATTACH) {
         g_Instance = Instance;
+        InitializeCriticalSection(&g_GlLock);
         DisableThreadLibraryCalls(Instance);
     } else if (Reason == DLL_PROCESS_DETACH && Reserved == NULL) {
         DirectDrawRegister(FALSE);      // (unloaded: ddraw.dll must not call what is gone)

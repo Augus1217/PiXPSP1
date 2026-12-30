@@ -48,7 +48,8 @@ static DWORD APIENTRY Dx7ContextCreate(LPD3DHAL_CONTEXTCREATEDATA Data)
 {
     LPDDRAWI_DDRAWSURFACE_LCL Color = LclOf(Data->lpDDS), Depth = LclOf(Data->lpDDSZ);
 
-    if (Color == NULL || !GlStart()) {
+    GlUse Gl;
+    if (Color == NULL || !Gl.Ok) {
         Data->ddrval = D3DERR_NOTAVAILABLE;
         return DDHAL_DRIVER_HANDLED;
     }
@@ -81,7 +82,8 @@ static void Drop(SURF *Surf)
 static DWORD APIENTRY Dx7ContextDestroy(LPD3DHAL_CONTEXTDESTROYDATA Data)
 {
     CTX *Ctx = CtxFromHandle(Data->dwhContext);
-    if (Ctx != NULL && GlStart()) {
+    GlUse Gl;
+    if (Ctx != NULL && Gl.Ok) {
         SURF *Rt = Ctx->Rt, *Zb = Ctx->Zb;
         FrameToMemory(Ctx);
         Ctx->Rt = Ctx->Zb = NULL;
@@ -96,7 +98,8 @@ static DWORD APIENTRY Dx7SetRenderTarget(LPD3DHAL_SETRENDERTARGETDATA Data)
     CTX *Ctx = CtxFromHandle(Data->dwhContext);
     LPDDRAWI_DDRAWSURFACE_LCL Color = LclOf(Data->lpDDS), Depth = LclOf(Data->lpDDSZ);
 
-    if (Ctx == NULL || Color == NULL || !GlStart()) {
+    GlUse Gl;
+    if (Ctx == NULL || Color == NULL || !Gl.Ok) {
         Data->ddrval = D3DHAL_CONTEXT_BAD;
         return DDHAL_DRIVER_HANDLED;
     }
@@ -124,7 +127,8 @@ static DWORD APIENTRY Dx7SceneCapture(LPD3DHAL_SCENECAPTUREDATA Data)
 {
     CTX *Ctx = CtxFromHandle(Data->dwhContext);
     Data->ddrval = D3D_OK;
-    if (Ctx != NULL && GlStart()) {
+    GlUse Gl;
+    if (Ctx != NULL && Gl.Ok) {
         Ctx->InScene = Data->dwFlag == D3DHAL_SCENE_CAPTURE_START;
         if (!Ctx->InScene) {
             FrameToMemory(Ctx);     // DirectDraw flips or blits from the memory of the surface next
@@ -136,7 +140,8 @@ static DWORD APIENTRY Dx7SceneCapture(LPD3DHAL_SCENECAPTUREDATA Data)
 static DWORD APIENTRY Dx7Clear2(LPD3DHAL_CLEAR2DATA Data)
 {
     CTX *Ctx = CtxFromHandle(Data->dwhContext);
-    if (Ctx == NULL || !GlStart()) {
+    GlUse Gl;
+    if (Ctx == NULL || !Gl.Ok) {
         Data->ddrval = D3DHAL_CONTEXT_BAD;
         return DDHAL_DRIVER_HANDLED;
     }
@@ -176,7 +181,8 @@ static DWORD APIENTRY Dx7TextureDestroy(LPD3DHAL_TEXTUREDESTROYDATA Data)
 {
     CTX *Ctx = CtxFromHandle(Data->dwhContext);
     Data->ddrval = D3D_OK;
-    if (Ctx != NULL && GlStart()) {
+    GlUse Gl;
+    if (Ctx != NULL && Gl.Ok) {
         Drop(SurfFromHandle(Ctx->Dd, Data->dwHandle));
     }
     return DDHAL_DRIVER_HANDLED;

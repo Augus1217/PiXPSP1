@@ -10,7 +10,7 @@ each finding. Line numbers in the reports are those of the day they were written
 | 2 | drivers | [`batch2-drivers.md`](batch2-drivers.md) | fixed in part, see below |
 | 3 | build system, scripts, tools | [`batch3-build.md`](batch3-build.md) | fixed in part, see below |
 | 4 | user mode base: ntdll, kernel32, WOW64, C run-time, setup | [`batch4-usermode-base.md`](batch4-usermode-base.md) | fixed in part, see below |
-| 5 | the rest of user mode | | not begun |
+| 5 | the rest of user mode | [`batch5a-windows-com.md`](batch5a-windows-com.md), [`batch5b-net-admin.md`](batch5b-net-admin.md) | fixed in part, see below |
 | 6 | the port's part of third_party, sdk, apps, docs | | not begun |
 
 Part B of each report is about what a further processor (RISC-V 64 first; MIPS, Alpha, PowerPC perhaps) would
@@ -227,3 +227,53 @@ frame handler beyond a skim. They go to batch 5.
 | 8 | The x86 layer's 256 KB stack has no guard page (32 bits) | **open** |
 | 9 | FIXBOOT of the Recovery Console writes to disk 0 | **open** |
 | 14 | Thunks of the 32-bit x86 layer read the program's pointers with no protection | **open** |
+
+## Batch 5: the rest of user mode
+
+Two readers, 36 findings (2 high, 9 medium, 25 low). Built for both ports. Run in QEMU with the changed files in
+the installed disks: both to the desktop; `ddtest d3d8hal` on both (32 bits: no call failed; ARM64: the same two
+pixel checks wrong with the Direct3D DLL of before and after, so not of this change; 93 frames in 6 seconds
+after against 106 before in the emulator's software OpenGL, which is the price of giving the context up at
+every entry and has not been measured on a board); the disk tool starts and shows its disks. **Not run:** the
+disk tool's refusals (they need a disk that changes under it), an installation (the restriction of the test
+roots is made by setup), an exFAT volume, a zip of more than 65,535 files, a COM+ subscription.
+
+**Not read**, so nothing is known of them: the COM+ DLLs the port wrote from the CD's binaries
+(`ported/com/complus`, 40,774 lines) and GDI+'s printer drivers and Uniscribe (about 19,600 lines) were
+sampled; of the Installer `msi3*.cpp` and `execute.cpp`, six cipher files of `rsa32`, half of `pixpftp.c` and
+`shadow.c`, and most of `hivesft.inx`.
+
+### 5a: windows, COM, multimedia, shell, the SDK tools
+
+| # | Finding | State |
+|---|---|---|
+| 1 | Disk Management writes by the scan of the last Refresh (high) | fixed: before anything is written the disk is read again and compared with what the window shows (size, kind of table, every entry); on a difference nothing is written and the window is brought up to date; a disk that comes or goes refreshes it (`pixpdisk.c`). Not run |
+| 2 | New Partition on a disk without a table writes an MBR with no question | fixed: the question of the Initialize button |
+| 3 | A backup reads mounted volumes with no flush or warning | fixed: the volumes are flushed and the user is told and asked. No lock: a volume in use cannot be locked |
+| 4 | The Direct3D device's OpenGL context stays with the first thread | fixed: given up at the end of every entry, and an entry waits up to a fifth of a second for it (`pixpd3d`) |
+| 5 | Mesa's standard streams computed with a 32-byte `FILE` on ARM64 | fixed (`xpcrt.c`); Mesa itself is not rebuilt yet |
+| 6 | No check for more than 65,535 entries in a compressed folder | fixed: an error (`zip.cpp`) |
+| 7 | COM+ Events builds its keys with unbounded `wcscat` | fixed: each part up to the length of a GUID (`espartitionutil.cpp`) |
+| 8 | Delete takes the drive letter away before the table is written; a restore locks at most 8 volumes | fixed: the disk is compared first; more than 8 volumes are refused. **Open:** a layout that cannot be read is shown as "No partition table" |
+| 13 | The table of 64 shader programs starts again and never deletes | fixed |
+| 16 | `Plane26` in the registry writes past the table of 16 fallback fonts | fixed |
+| 9, 10 | MFC Automation and NDR argument passing on ARM | **open** (plausible; need test programs) |
+| 11 | An ARM64 compile without `-D_ARM64_` is given `_AMD64_` by `windows.h` | **open**: changed and taken back, since third-party parts built without the define may count on it; to be tried with a full build |
+| 12, 14, 15, 17-20 | Smaller ones | **open** (14, `CheckFullscreen`, is as SP3 has it) |
+
+### 5b: networking, security, admin, and what batch 4 left
+
+| # | Finding | State |
+|---|---|---|
+| 1 | The two test roots, whose keys are public, are roots for every purpose (high) | fixed for new installations: setup gives both the usages of their signers (code signing, driver and system component verification) and no other (`syssetup/cmdline.c`). **Open:** a system installed before keeps them unrestricted until it is installed again or the property is set by hand; not run |
+| 2 | exFAT takes the volume lock after the file's | fixed: the file alone in the query path (`info.c`) |
+| 3 | C++: frames below a catch are unwound a second time when the catch throws | **open**: the handler keeps the frames of a throw on the stack while the catch runs, where the handlers of the other table-driven machines unwind first; to change that is to rewrite the transfer of control of both ports, with `ehtest` extended first. `GAPS.md` |
+| 4 | exFAT: a walk of the volume can meet a freed entry after a move | fixed: a file moved to another directory goes to the end of the list |
+| 6 | exFAT: the lock of a removal does not refuse an open | fixed |
+| 7 | exFAT: the clean mark is written before the device is flushed | fixed. **Open:** a TexFAT volume on its second FAT |
+| 14 | The port's ftp and nslookup: a name with a drive from the server, an unchecked length of an answer | fixed for those two. **Open:** unbounded copies of the user's own arguments (tftp, nslookup) |
+| 5 | exFAT: a truncation frees clusters before the entry stops naming them | **open** |
+| 8, 9 | `uncaught_exception()` always false; leaving a catch inside a catch | **open**, with 3 |
+| 10, 11 | Driver signing policy "Ignore"; the time service may set the clock by any amount | as intended: the port's drivers are signed with public keys and installed without a question, and a board has no clock of its own |
+| 12 | A thread that existed before the feature controls were first asked has all of them off | as SP3 has it (compared on 2026-12-30) |
+| 13, 15, 16 | RSA private key operations slow and not constant in time; the Box86 adapter; pixpsetup | **open** |

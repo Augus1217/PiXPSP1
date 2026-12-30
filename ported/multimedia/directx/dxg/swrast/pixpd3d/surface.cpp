@@ -175,7 +175,8 @@ void SurfForget(SURF *Surf)
         if (Ctx->Vb == Surf) Ctx->Vb = NULL;
         if (Ctx->Ib == Surf) Ctx->Ib = NULL;
     }
-    if ((Surf->Tex != 0 || Surf->Rb != 0) && GlStart()) {
+    GlUse Gl;
+    if ((Surf->Tex != 0 || Surf->Rb != 0) && Gl.Ok) {
         if (Surf->Tex != 0) {
             glDeleteTextures(1, &Surf->Tex);
         }
@@ -767,7 +768,8 @@ DWORD APIENTRY PixpLock(LPDDHAL_LOCKDATA Data)
         return DDHAL_DRIVER_HANDLED;
     }
     Data->ddRVal = DD_OK;
-    if (Surf->Kind == SK_COLOR && Surf->Root == Surf && Surf->GlDirty && GlStart()) {
+    GlUse Gl;
+    if (Surf->Kind == SK_COLOR && Surf->Root == Surf && Surf->GlDirty && Gl.Ok) {
         SurfReadBack(Surf);
     }
     BYTE *Bits = Surf->Bits;
@@ -862,7 +864,8 @@ static BOOL Show(SURF *Surf, HWND Window, const RECT *Src, const RECT *Dst)
 BOOL APIENTRY PixpPresent(LPDDRAWI_DDRAWSURFACE_LCL Lcl, HWND Window, const RECT *Src, const RECT *Dst)
 {
     SURF *Surf = SurfFromLcl(Lcl);
-    if (Surf == NULL || Surf->Kind != SK_COLOR || Surf->Root != Surf || Surf->IsCube || !GlStart()) {
+    GlUse Gl;
+    if (Surf == NULL || Surf->Kind != SK_COLOR || Surf->Root != Surf || Surf->IsCube || !Gl.Ok) {
         return FALSE;
     }
     if (Show(Surf, Window, Src, Dst)) {
@@ -894,7 +897,8 @@ static SURF *SurfOfDirectDraw(LPDDRAWI_DDRAWSURFACE_LCL Lcl)
 static void APIENTRY DirectDrawLock(LPDDRAWI_DDRAWSURFACE_LCL Lcl)
 {
     SURF *Surf = SurfOfDirectDraw(Lcl);
-    if (Surf != NULL && Surf->GlDirty && GlStart()) {
+    GlUse Gl;
+    if (Surf != NULL && Surf->GlDirty && Gl.Ok) {
         SurfReadBack(Surf);
     }
 }
@@ -903,7 +907,8 @@ static BOOL APIENTRY DirectDrawBlt(LPDDRAWI_DDRAWSURFACE_LCL Lcl, HWND Window, c
 {
     SURF *Surf = SurfOfDirectDraw(Lcl);
     // (only what the device drew, or once showed: any other surface is DirectDraw's business)
-    return Surf != NULL && Surf->Tex != 0 && Surf->TexMade && GlStart() && Show(Surf, Window, Src, Dst);
+    GlUse Gl;
+    return Surf != NULL && Surf->Tex != 0 && Surf->TexMade && Gl.Ok && Show(Surf, Window, Src, Dst);
 }
 
 void DirectDrawRegister(BOOL On)
@@ -931,7 +936,8 @@ void APIENTRY PixpSurfaceSync(LPDDRAWI_DDRAWSURFACE_LCL Lcl, BOOL Written)
     if (Surf == NULL || Surf->Kind != SK_COLOR) {
         return;
     }
-    if (Surf->Root == Surf && Surf->GlDirty && GlStart()) {
+    GlUse Gl;
+    if (Surf->Root == Surf && Surf->GlDirty && Gl.Ok) {
         SurfReadBack(Surf);
     }
     if (Written) {
