@@ -85,7 +85,14 @@ Return Value:
     case ASCII_ESC:
         return ESCAPE_KEY;
 
+    //
+    // (The firmware's USB keyboard gives a line feed for Enter, a serial
+    // terminal a carriage return: without the first the advanced options
+    // menu could be moved in and not left.)
+    //
+
     case '\r':
+    case '\n':
         return ENTER_KEY;
 
     case '\b':

@@ -1,6 +1,20 @@
 #ntdiff nt/base/ntos/ex/nbqueue.c
 #sha256 fe4757d61af094008c4837f03abb0887b90a17016037143b72f063fae21a1312
-=1 1 30
+=1 1 27
++// The loads of the two loops below have to be made in the order they are
++// written in: a tail read before a newer head hides that the tail lags, and
++// the node it points to is then freed while the queue still links to it. On
++// an x86 loads are made in order. On the ARM processors they are not, and
++// "volatile" does not order them (the build is /volatile:iso there): a
++// barrier follows each.
++//
++
++#if defined(_ARM_) || defined(_ARM64_)
++#define NBQ_ORDER() KeMemoryBarrier()
++#else
++#define NBQ_ORDER()
+=1 70 3
+=1 28 3
 +#if defined(_AMD64_) || defined(_ARM64_)
 =1 32 10
 +#elif defined(_X86_) || defined(_ARM_)
@@ -8,4 +22,14 @@
 +#if defined(_AMD64_) || defined(_ARM64_)
 =1 87 24
 +#elif defined(_X86_) || defined(_ARM_)
-=1 112 394
+=1 112 227
++            NBQ_ORDER();
+=1 339 2
++            NBQ_ORDER();
+=1 341 103
++        NBQ_ORDER();
+=1 444 1
++        NBQ_ORDER();
+=1 445 2
++        NBQ_ORDER();
+=1 447 59

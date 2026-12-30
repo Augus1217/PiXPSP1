@@ -904,6 +904,15 @@ Return Value:
     //
 
     BOOLEAN Write = (FaultStatus & ((1 << 13) | (1 << 11))) == (1 << 11);
+
+    //
+    // A permission fault of an instruction fetch (the prefetch abort entry
+    // sets the top bit, which the status register does not have) on a page
+    // that is mapped no-execute: filling it again changes nothing, and the
+    // instruction faulted without end. It is the program's fault to take.
+    //
+
+    BOOLEAN NoExecute = ((FaultStatus & 0x80000000) != 0) && (Status == 0x0F);
     BOOLEAN Filled = FALSE;
     BOOLEAN Held;
     PHARDWARE_PTE PageDirectory;
@@ -934,7 +943,7 @@ Return Value:
     //
 
     if ((VirtualAddress & ~(PAGE_SIZE - 1)) == MM_SHARED_USER_DATA_VA) {
-        if (Write == FALSE) {
+        if ((Write == FALSE) && (NoExecute == FALSE)) {
             PageTable = (PHARDWARE_PTE)KiGetL2Table(MM_SHARED_USER_DATA_VA >> 20, TRUE);
             ((PULONG)PageTable)[L2_INDEX(MM_SHARED_USER_DATA_VA)] = (KiSharedDataPage << PAGE_SHIFT) |
                 L2_SMALL | L2_XN | L2_TEX_NORMAL | L2_C | L2_B | L2_SHAREABLE |
@@ -961,7 +970,9 @@ Return Value:
     if (Pde.Valid != 0) {
         PageTable = (PHARDWARE_PTE)KiMapPage(Pde.PageFrameNumber, PAGE_WINDOW_TABLE(Pde.PageFrameNumber));
         Pte = PageTable[PTE_INDEX(VirtualAddress)];
-        if ((Pte.Valid != 0) && ((Write == FALSE) || (Pte.Dirty != 0))) {
+        if ((Pte.Valid != 0) && ((Write == FALSE) || (Pte.Dirty != 0)) &&
+            ((NoExecute == FALSE) || (Pte.CachePolicy != UNCACHED_POLICY))) {
+
             KiInstallTbEntry(VirtualAddress, Pte);
             Filled = TRUE;
         }

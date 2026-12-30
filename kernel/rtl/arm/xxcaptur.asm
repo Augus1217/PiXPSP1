@@ -139,17 +139,29 @@
         vmsr    fpscr, r1
         ldr     r1, [r12, #CxCpsr]
         msr     APSR_nzcvq, r1
+
+;
+; The stack pointer is set after the registers are loaded: the record is in
+; the frames that are left, below the stack pointer of the context, and with
+; that in force an interrupt builds its frame over the record. r12, lr and
+; the continuation go below the new stack pointer first, and lr carries it.
+;
+
         ldr     r1, [r12, #CxSp]
-        sub     r1, r1, #8
+        sub     r1, r1, #12
         ldr     r2, [r12, #CxR12]
+        ldr     r3, [r12, #CxLr]
+        str     r2, [r1]
+        str     r3, [r1, #4]
         ldr     r3, [r12, #CxPc]
         orr     r3, r3, #1                      ; Thumb state
-        strd    r2, r3, [r1]
-        mov     sp, r1
-        ldr     lr, [r12, #CxLr]
+        str     r3, [r1, #8]
+        mov     lr, r1
         add     r12, r12, #CxR0
         ldm     r12, {r0-r11}
-        pop     {r12, pc}
+        mov     sp, lr
+        pop     {r12, lr}
+        pop     {pc}
 #endif
         LEAF_END RtlpRestoreContext
 

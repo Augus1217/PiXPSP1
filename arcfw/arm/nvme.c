@@ -188,6 +188,14 @@ Routine Description:
     Command->Opcode = (Command->Opcode & 0xFFFF) | ((ULONG)NvmeNextId << 16);
     Submission[NvmeTail[Queue]] = *Command;
     NvmeTail[Queue] = (USHORT)((NvmeTail[Queue] + 1) % QUEUE_ENTRIES);
+
+    //
+    // The queue is ordinary memory and the doorbell a device register: the
+    // processor does not order a store to the one with a store to the other,
+    // and the drive could fetch the entry as it was before.
+    //
+
+    __dsb(_ARM_BARRIER_SY);
     NVME_REG(NVME_DOORBELLS + (2 * Queue) * NvmeDoorbellStride) = NvmeTail[Queue];
 
     //
@@ -198,13 +206,14 @@ Routine Description:
 
     Entry = &Completion[NvmeHead[Queue] % QUEUE_ENTRIES];
     Start = FwGetMicroseconds();
-    while ((Entry->Status & 1) != (((NvmeHead[Queue] / QUEUE_ENTRIES) & 1) ^ 1)) {
+    while ((*(volatile USHORT *)&Entry->Status & 1) != (((NvmeHead[Queue] / QUEUE_ENTRIES) & 1) ^ 1)) {
         if (FwGetMicroseconds() - Start >= NVME_TIMEOUT) {
             NvmeNote("NVMe: command %02lx timed out", Command->Opcode & 0xFF);
             return FALSE;
         }
     }
 
+    __dsb(_ARM_BARRIER_SY);                     // the data of the command are read after its completion
     Status = (USHORT)(Entry->Status >> 1);
     NvmeHead[Queue] = (USHORT)((NvmeHead[Queue] + 1) % (2 * QUEUE_ENTRIES));
     NVME_REG(NVME_DOORBELLS + (2 * Queue + 1) * NvmeDoorbellStride) = NvmeHead[Queue] % QUEUE_ENTRIES;
@@ -434,9 +443,18 @@ Routine Description:
             // Whole pages, straight from or to the caller's memory.
             //
 
+
+            //
+            // No more than 128 KB in a command: every drive takes that (a
+            // drive says its limit, down to one page in theory; none in
+            // use is below this, and Windows' own driver sends the same).
+            // With 1 MB a drive of a smaller limit refused the command, and
+            // a large file such as the kernel could not be read.
+            //
+
             Pages = Count / PerPage;
-            if (Pages > 256) {
-                Pages = 256;
+            if (Pages > 32) {
+                Pages = 32;
             }
 
             Sectors = Pages * PerPage;

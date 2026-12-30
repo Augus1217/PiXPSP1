@@ -1,6 +1,29 @@
 #ntdiff nt/base/ntos/mm/wrtfault.c
 #sha256 552f045c93d02155bd060a6d949127bfbe5a376a0c9a3a9aab9e5e7d738e90d1
-=1 1 274
+=1 1 270
++
++#if defined(_ARM_) || defined(_ARM64_)
++
++    //
++    // The copy is a page of physical memory no instruction was fetched from
++    // in this form: what was written to it may be in the data cache only,
++    // and the instruction cache may have what the page held before. Who
++    // writes to code (a debugger's breakpoint, a program that patches a
++    // function) flushes the bytes it wrote and not the page. The page is
++    // written back and invalidated here by its own address, which the
++    // working set mutex keeps valid. (An x86 has nothing to do.)
++    //
++
++#if defined(_ARM64_)
++    if (MI_IS_PTE_EXECUTABLE (&TempPte))
++#endif
++    {
++        KeSweepIcacheRange (TRUE, PAGE_ALIGN (FaultingAddress), PAGE_SIZE);
++    }
++
++#endif
++
+=1 271 4
 +#if !defined(NT_UP) || defined (_IA64_) || defined (_ARM_) || defined (_ARM64_)
 =1 276 95
 +

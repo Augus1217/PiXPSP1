@@ -128,6 +128,19 @@
         stp     x14, x15, [sp, #TrX0 + 112]
         stp     x16, x17, [sp, #TrX0 + 128]
         str     x18, [sp, #TrX18]
+        IF $User == 1
+
+;
+; x18 is NtCurrentTeb in the kernel as in user mode, and user mode can put
+; anything there: win32k copies a caller's string to
+; NtCurrentTeb()->StaticUnicodeBuffer, and a program that had made x18 another
+; address had the kernel write to it. From user mode it is made the TEB of
+; the thread, which the PCR has from the last switch, before any C code runs.
+;
+
+        mrs     x18, TPIDR_EL1
+        ldr     x18, [x18, #PcTeb]
+        ENDIF
         str     x29, [sp, #TrFp]
         str     x30, [sp, #TrLr]
         mrs     x0, ELR_EL1

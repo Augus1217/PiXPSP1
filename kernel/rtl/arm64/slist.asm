@@ -193,6 +193,7 @@ PushRetry
         mov     x10, x8
         SLIST_FIRST x10, PushEmpty              ; previous first entry
         str     x10, [x1]                       ; set next entry to previous first
+        dmb     ishst                           ; before the entry can be found: who pops it reads this
         add     x11, x8, #1                     ; increment depth
         add     x11, x11, #0x10, lsl #12        ; and sequence
         and     x11, x11, #SLIST_SEQUENCE_DEPTH ; isolate sequence and depth
@@ -317,6 +318,7 @@ PushListRetry
         mov     x10, x8
         SLIST_FIRST x10, PushListEmpty          ; previous first entry
         str     x10, [x2]                       ; link old first to last in list
+        dmb     ishst                           ; before the list can be found: who pops it reads this
         add     w11, w8, w3                     ; add length of list to depth
         and     x11, x11, #SLIST_DEPTH          ; wrap depth if overflow
         add     x14, x8, #0x10, lsl #12         ; increment sequence

@@ -438,6 +438,26 @@
         msr     VPIDR_EL2, x9
         mrs     x9, MPIDR_EL1
         msr     VMPIDR_EL2, x9
+
+;
+; An interrupt controller with a system register interface (GICv3): level 1
+; uses the interface and there is no virtual one, as the loader set it for
+; the first processor (boot/efi/arm64/miscs.asm). Without it the first
+; access of level 1 to the interface traps to this level, which has no
+; vectors.
+;
+
+        mrs     x9, ID_AA64PFR0_EL1
+        ubfx    x9, x9, #24, #4
+        cbz     x9, %F5
+        dcd     0xd53cc9a9                      ; mrs x9, ICC_SRE_EL2 (the assembler has no names for these)
+        orr     x9, x9, #0xf                    ; Enable, DIB, DFB, SRE
+        dcd     0xd51cc9a9                      ; msr ICC_SRE_EL2, x9
+        isb
+        mov     x9, #7
+        dcd     0xd518cca9                      ; msr ICC_SRE_EL1, x9
+        dcd     0xd51ccb1f                      ; msr ICH_HCR_EL2, xzr
+5
         mov     x9, #0x0800                     ; SCTLR_EL1: its reset value, translation off
         movk    x9, #0x30d0, lsl #16
         msr     SCTLR_EL1, x9

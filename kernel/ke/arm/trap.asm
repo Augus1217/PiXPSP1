@@ -127,6 +127,14 @@ KiArmVectorTable
         CP_READ r1, 15, 0, 5, 0, 0              ; DFSR
         mrs     r2, spsr                        ; the aborted mode
         bl      KiFillTb
+;
+; No exclusive access continues across an exception: on an ARMv7 processor
+; (the Pi 2) the return does not end one, and a load exclusive that was
+; interrupted, with the same address stored to in between, had its store
+; succeed over the other's. (ARMv8 processors end it themselves.)
+;
+
+        clrex
         cmp     r0, #0
         pop     {r0-r3, r12, lr}
         it      ne
@@ -156,8 +164,10 @@ KiArmVectorTable
         push    {r0-r3, r12, lr}
         CP_READ r0, 15, 0, 6, 0, 2              ; IFAR
         CP_READ r1, 15, 0, 5, 0, 1              ; IFSR
+        orr     r1, r1, #0x80000000             ; (a bit the register has not: this is a fetch)
         mrs     r2, spsr
         bl      KiFillTb
+        clrex
         cmp     r0, #0
         pop     {r0-r3, r12, lr}
         it      ne
@@ -266,6 +276,8 @@ KiArmVectorTable
         and     r3, r1, #MODE_MASK
         cmp     r3, #MODE_USR
         bne     %F30
+        ldr     r3, [r0, #PcTeb]                ; the TEB register is the user's to write: the kernel's
+        CP_WRITE r3, 15, 0, 13, 0, 2            ; NtCurrentTeb reads it, so it is the thread's again
         movs    r2, #UserMode
         cps     #MODE_SYS                       ; the user sp and lr
         mov     r0, sp
@@ -404,6 +416,7 @@ KiExceptionDispatch
         ldm     sp, {r0-r3}
         ldr     sp, [sp, #TrSp]
         sub     sp, sp, #8
+        clrex                                   ; (see KiFillTb's return above)
         rfeia   sp!                             ; resume the trapped kernel code
 
 40      CP_READ r1, 15, 0, 13, 0, 4             ; user mode
@@ -431,6 +444,7 @@ KiExceptionDispatch
         ldr     r12, [sp, #TrR12]
         ldm     sp, {r0-r3}
         add     sp, sp, #TrapFrameLength
+        clrex
         subs    pc, lr, #0                      ; resume user mode
 
 50      add     r0, sp, #TxTrapFrame + TrVolatileD ; save the volatile floating state
@@ -484,6 +498,18 @@ KiExceptionDispatch
         and     r0, r0, #MODE_MASK
         cmp     r0, #MODE_USR
         bne     KiKernelModeSvc
+
+;
+; User mode may write the register NtCurrentTeb reads (TPIDRURW), and the
+; kernel reads it too: win32k copies a caller's string to
+; NtCurrentTeb()->StaticUnicodeBuffer, and a program that had put another
+; address there had the kernel write to it. On every entry from user mode it
+; is made the TEB of the thread again, which the PCR has from the last switch.
+;
+
+        CP_READ r0, 15, 0, 13, 0, 4             ; PCR
+        ldr     r0, [r0, #PcTeb]
+        CP_WRITE r0, 15, 0, 13, 0, 2
         cps     #MODE_SYS                       ; the user sp and lr
         mov     r0, sp
         mov     r1, lr
@@ -763,6 +789,8 @@ KiSystemServiceExit
         and     r3, r3, #MODE_MASK
         cmp     r3, #MODE_USR
         bne     %F30
+        ldr     r2, [r0, #PcTeb]                ; the TEB register, as at a system service
+        CP_WRITE r2, 15, 0, 13, 0, 2
         cps     #MODE_SYS                       ; the user sp and lr
         mov     r0, sp
         mov     r2, lr

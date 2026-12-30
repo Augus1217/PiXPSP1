@@ -391,6 +391,26 @@ WillMemoryBeUsableByOs(
 }
 
 
+static
+BOOLEAN
+BlpInLoaderArena (
+    IN PMEMORY_ALLOCATION_DESCRIPTOR MemoryDescriptor
+    )
+
+/*++
+
+Routine Description:
+
+    Says whether a memory descriptor lies in the memory the loader allocates
+    from (BlUsableBase to BlUsableLimit).
+
+--*/
+
+{
+    return (BOOLEAN)((MemoryDescriptor->BasePage >= BlUsableBase) &&
+                     (MemoryDescriptor->BasePage + MemoryDescriptor->PageCount <= BlUsableLimit));
+}
+
 VOID
 BlpTruncateMemory (
     IN ULONG MaxMemory
@@ -426,6 +446,14 @@ Return Value:
     // counted in pages of memory the system may use, from the lowest up.)
     //
 
+    //
+    // The loader's own memory is at the highest address below 4 GB and not
+    // the lowest, and everything still to load comes from it: its free
+    // pages stay whatever the boundary is (with /MAXMEM=512 on a machine of
+    // 2 GB they were taken away, and the next allocation failed). They are
+    // counted first, the rest is kept from the lowest address up.
+    //
+
     Current = BlLoaderBlock->MemoryDescriptorListHead.Flink;
     while (Current != &BlLoaderBlock->MemoryDescriptorListHead) {
         MemoryDescriptor = CONTAINING_RECORD(Current,
@@ -433,7 +461,23 @@ Return Value:
                                              ListEntry);
         Current = Current->Flink;
 
-        if (WillMemoryBeUsableByOs(MemoryDescriptor->MemoryType)) {
+        if (WillMemoryBeUsableByOs(MemoryDescriptor->MemoryType) &&
+            BlpInLoaderArena(MemoryDescriptor)) {
+
+            MaxPage = (MaxPage > MemoryDescriptor->PageCount) ? (MaxPage - MemoryDescriptor->PageCount) : 0;
+        }
+    }
+
+    Current = BlLoaderBlock->MemoryDescriptorListHead.Flink;
+    while (Current != &BlLoaderBlock->MemoryDescriptorListHead) {
+        MemoryDescriptor = CONTAINING_RECORD(Current,
+                                             MEMORY_ALLOCATION_DESCRIPTOR,
+                                             ListEntry);
+        Current = Current->Flink;
+
+        if (WillMemoryBeUsableByOs(MemoryDescriptor->MemoryType) &&
+            !BlpInLoaderArena(MemoryDescriptor)) {
+
             if (MaxPage == 0) {
                 MemoryDescriptor->MemoryType = MemoryFirmwarePermanent;
             } else if (MemoryDescriptor->PageCount > MaxPage) {

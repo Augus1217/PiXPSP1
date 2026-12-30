@@ -232,7 +232,27 @@ Routine Description:
     case FS_DEBUG_EVENT:
         ExceptionRecord->ExceptionCode = STATUS_BREAKPOINT;
         ExceptionRecord->NumberParameters = 1;
-        ExceptionRecord->ExceptionInformation[0] = *(PULONG)TrapFrame->Pc;
+
+        //
+        // The word at the breakpoint. A breakpoint instruction can be the
+        // last two bytes of a page with nothing mapped behind it: a program
+        // that put one there stopped the system with the read of four. The
+        // halfword then, and nothing if that cannot be read either.
+        //
+
+        ExceptionRecord->ExceptionInformation[0] = 0;
+        try {
+            ExceptionRecord->ExceptionInformation[0] = *(PULONG)TrapFrame->Pc;
+
+        } except (EXCEPTION_EXECUTE_HANDLER) {
+            try {
+                ExceptionRecord->ExceptionInformation[0] = *(PUSHORT)TrapFrame->Pc;
+
+            } except (EXCEPTION_EXECUTE_HANDLER) {
+                NOTHING;
+            }
+        }
+
         return TRUE;
 
     case FS_EXTERNAL_ABORT:

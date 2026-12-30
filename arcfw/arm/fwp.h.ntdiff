@@ -217,7 +217,7 @@
 +    OUT PULONG_PTR Registers
 =1 477 3
 +FwProbeRead (
-+    IN ULONG Address,
++    IN ULONG_PTR Address,
 +    OUT PULONG Value
 +    );
 +

@@ -140,8 +140,13 @@ LARGE_INTEGER
 RtlLargeIntegerDivide (IN LARGE_INTEGER Dividend, IN LARGE_INTEGER Divisor, IN PLARGE_INTEGER Remainder)
 {
     LARGE_INTEGER r;
-    r.QuadPart = Dividend.QuadPart / Divisor.QuadPart;
-    if (Remainder) Remainder->QuadPart = Dividend.QuadPart % Divisor.QuadPart;
+
+    //
+    // Both are unsigned quantities, as in the x86 routine (rtl/i386/divlarge.c).
+    //
+
+    r.QuadPart = (LONGLONG)((ULONGLONG)Dividend.QuadPart / (ULONGLONG)Divisor.QuadPart);
+    if (Remainder) Remainder->QuadPart = (LONGLONG)((ULONGLONG)Dividend.QuadPart % (ULONGLONG)Divisor.QuadPart);
     return r;
 }
 

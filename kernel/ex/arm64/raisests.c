@@ -23,10 +23,10 @@ Environment:
 
 #include "exp.h"
 
-#if defined(ALLOC_PRAGMA)
-#pragma alloc_text(PAGE, ExRaiseException)
-#pragma alloc_text(PAGE, ExRaiseStatus)
-#endif
+//
+// Not pageable, as in the 32-bit file: drivers raise at DISPATCH_LEVEL
+// inside a try, and a raise must not need its own page read.
+//
 
 
 VOID

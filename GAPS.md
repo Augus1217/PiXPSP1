@@ -25,7 +25,7 @@ again for it. The dates are those of the last finding.
 | ARM64 programs | OpenTTD ends as it starts: its MIDI driver, or the MIDI output under it. `ttd.exe -m null` starts | 12-28 |
 | ARM64, Pi | The time is not kept over a power-off: the HAL has no firmware variables (`halmisc.c`) | 12-12 |
 | ARM64 | A crash dump on the SCSI rig stops with 0xBE inside the dump driver | 12-10 |
-| 32-bit loader | In the advanced options menu (F8) the arrow keys move the highlight and Enter chooses nothing. Seen in QEMU (raspi3b, USB keyboard); Esc leaves the menu. So safe mode, whose display driver is on the list since 2026-12-30, was tried on ARM64 alone | 12-30 |
+| Review of 2026-12-30 | Findings of the whole-tree review that are not fixed yet: [`docs/review/README.md`](docs/review/README.md), the rows marked open | 12-30 |
 | Installer | SP3 gives a product its `UserData\<SID>\Products\<code>\Patches` key, with an empty `AllPatches`, when it is published; the port when its first patch is registered. So a product that is only advertised to another user is not among those `MsiEnumProductsEx` lists for S-1-1-0 (the caller's own are, since 2026-12-30) | 12-30 |
 | Setup, ARM64 | Two x86 DLLs do not register during setup, on every card since before the SP3 functions: `activeds.dll` asks the OLE DB root binder of MDAC for its provider mappings before the x86 MDAC is registered (80040154; its own keys are written, and it registers when run again later), and `iasrecst.dll` runs the upgrade of the IAS database, of which the x86 side has none (a C++ exception) | 12-30 |
 | ARM64 | Interfaces that pass an address or handle as `__int3264` between two native processes cut it to 32 bits. One was corrected (`shpriv.idl`); the others were not searched for | 12-22 |

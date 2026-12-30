@@ -151,9 +151,26 @@
         ldr     w1, [x0, #CxCpsr]               ; condition flags
         and     x1, x1, #0xf0000000
         msr     nzcv, x1
+
+;
+; The stack pointer is set last. The record is in the frames that are left
+; (an unwind restores from the dispatcher's own), which is below the stack
+; pointer of the context: with that in force an interrupt builds its frame
+; over the record, and the registers not loaded yet come out of it. In the
+; kernel x16 carries the stack pointer, as x17 the continuation: no code keeps
+; a value in them across a call. (In user mode nothing is put on the stack
+; of a running thread, and x16 is restored as before.)
+;
+
         ldr     x17, [x0, #CxPc]                ; continuation address
+
+#if !defined(NTOS_KERNEL_RUNTIME)
+
         ldr     x1, [x0, #CxSp]                 ; stack pointer
         mov     sp, x1
+
+#endif
+
         ldp     x2, x3, [x0, #CxX0 + 0x10]      ; restore integer registers x2 - x28
         ldp     x4, x5, [x0, #CxX0 + 0x20]
         ldp     x6, x7, [x0, #CxX0 + 0x30]
@@ -179,7 +196,19 @@
         ldp     x26, x27, [x0, #CxX0 + 0xd0]
         ldp     x28, fp, [x0, #CxX0 + 0xe0]     ; and the frame pointer
         ldr     lr, [x0, #CxLr]                 ; link register
+
+#if defined(NTOS_KERNEL_RUNTIME)
+
+        ldr     x16, [x0, #CxSp]                ; the stack pointer, set last
         ldp     x0, x1, [x0, #CxX0]             ; x0 and x1
+        mov     sp, x16
+
+#else
+
+        ldp     x0, x1, [x0, #CxX0]             ; x0 and x1
+
+#endif
+
         br      x17                             ; continue
         LEAF_END RtlpRestoreContext
 

@@ -101,11 +101,17 @@ KeUpdateSystemTime (
     InterruptTime = ((ULONGLONG)(ULONG)SharedUserData->InterruptTime.High1Time << 32) |
                     (ULONGLONG)SharedUserData->InterruptTime.LowPart;
     InterruptTime += TimeIncrement;
+
+    //
+    // The low part and the first high part are written as one quantity: the
+    // 64-bit code of this machine reads them as one (KiQueryInterruptTime),
+    // and between two stores it read a time 429 seconds back at each carry.
+    // The second high part before it, for who reads the three in turn.
+    //
+
     SharedUserData->InterruptTime.High2Time = (LONG)(InterruptTime >> 32);
     KiOrderStores();
-    SharedUserData->InterruptTime.LowPart   = (ULONG)InterruptTime;
-    KiOrderStores();
-    SharedUserData->InterruptTime.High1Time = (LONG)(InterruptTime >> 32);
+    *(volatile LONG64 *)&SharedUserData->InterruptTime = (LONG64)InterruptTime;
 
     Hand = KeTickCount.LowPart;
     KiTickOffset -= TimeIncrement;
@@ -117,9 +123,7 @@ KeUpdateSystemTime (
         Time += KeTimeAdjustment;
         SharedUserData->SystemTime.High2Time = (LONG)(Time >> 32);
         KiOrderStores();
-        SharedUserData->SystemTime.LowPart   = (ULONG)Time;
-        KiOrderStores();
-        SharedUserData->SystemTime.High1Time = (LONG)(Time >> 32);
+        *(volatile LONG64 *)&SharedUserData->SystemTime = (LONG64)Time;
 
         //
         // (ARM64: the tick count is one 64-bit quantity, read and written

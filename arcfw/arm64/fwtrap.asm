@@ -202,7 +202,7 @@ FwFlushCaches4
         ret
 
 ;
-; BOOLEAN FwProbeRead(ULONG Address, PULONG Value)
+; BOOLEAN FwProbeRead(ULONG_PTR Address, PULONG Value)
 ;
 ; Read a word of a device that may not be there: an abort of the read, also
 ; one the core reports after it, returns FALSE (the vectors resume at
@@ -218,8 +218,7 @@ FwProbeRead
         add     x10, x10, FwProbeResume
         adr     x9, FwProbeFail
         str     x9, [x10]
-        mov     w0, w0
-        ldr     w3, [x0]
+        ldr     w3, [x0]                        ; (all of the address: the Pi 5's devices are above 4 GB)
         dsb     sy
         isb
         str     w3, [x1]

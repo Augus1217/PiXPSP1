@@ -386,9 +386,29 @@
 
         LEAF_ENTRY KiFlushSingleTb
 
+;
+; An address of the page tables' own mapping (PTE_BASE to PTE_TOP, one top
+; level entry) is the entry of a page table, and is flushed when a page table
+; page goes. The processor keeps what it has walked of the tables too, for
+; the addresses the table maps and not for the address the table has here:
+; by address it would keep using the page that is freed. All of the address
+; space, then; it is rare.
+;
+
+        lsr     x9, x1, #39
+        mov     x10, #0xFFED
+        movk    x10, #0x1FF, lsl #16            ; PTE_BASE >> 39
+        cmp     x9, x10
+        beq     %F10
         dsb     ishst
         ubfx    x1, x1, #12, #44                ; the page of the address, no address space identifier
         tlbi    vae1is, x1
+        dsb     ish
+        isb
+        ret
+
+10      dsb     ishst
+        tlbi    vmalle1is
         dsb     ish
         isb
         ret
