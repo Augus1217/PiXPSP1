@@ -18,6 +18,7 @@ again for it. The dates are those of the last finding.
 | 32-bit HAL | A DMA scatter/gather list over a chain of buffers is wrong, and its size is counted too small. Corrected on ARM64 only. [Resume prompt](clanker/resumes/scatter-gather-arm32.md) | 12-28 |
 | Pi 5 | One screen size only, the one the boot firmware picked. [Resume prompt](clanker/resumes/pi5-scaler-handover.md) | 12-28 |
 | Pi 5 | The processor clock reads 1500 MHz. Not looked into | 12-28 |
+| x86 programs, 32-bit port | Two exceptions differ from XP: a divide overflow is reported as divide by zero (C0000094, not C0000095), and a failed `xchg` as a read, not a write | 12-29 |
 | Remote Desktop, boards | The console can come back at 640x480. `bcmvideo` now records the mode it was asked for and its answer; the next time it happens, that says why. [Map](clanker/docs/remote-desktop-map.md), section 6 | 12-29 |
 | Remote Desktop, a board | A connection dropped once after about 90 s without input. No timer of XP's explains it | 12-28 |
 | 32-bit, old installations | Users whose first logon was before the RPC fix of 2026-12-28 have no theme settings, and get Windows Classic at logon since 2026-12-29 (before, the Welcome screen's theme). Choosing the Windows XP theme once in Display Properties cures it (tried). New users are fine | 12-29 |
