@@ -1,7 +1,7 @@
 #!/bin/bash
 # sampler.sh LOG [SECONDS] [INTERVAL]: every INTERVAL seconds (default 10) the process each CPU runs, one line
 # with the time: where the time of a long screen goes (the first logon after setup)
-. "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")/../common.sh"
+. "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")/../../common.sh"
 . "$(dirname "$0")/env.sh"
 log=$1; t0=$(date +%s); G=$PIXP_TMP/samp$VM.gdb
 cat > $G <<G

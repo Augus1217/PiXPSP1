@@ -110,6 +110,21 @@ keyboard works as well as the mouse.
 That was the last question. Setup completes the installation, registers components, saves its settings and restarts by
 itself. This was the longest part, about 15 minutes. The time Setup shows is an estimate and jumps.
 
+### The firewall
+
+Windows XP's own firewall (Internet Connection Firewall) is installed and **off**. To have it on from the first start,
+open `winnt.sif` on the card in a text editor before you start setup (it is in the folder `arm64` or `arm`) and take the
+semicolon away in front of its last two lines:
+
+```
+[Homenet]
+InternetConnectionFirewall = *
+```
+
+It is then on for every network connection. Afterwards you can change it for each connection: **Control Panel > Network
+Connections**, the properties of the connection, **Advanced**. It keeps out what others send without being asked, Remote
+Desktop and shared folders included.
+
 ## 4. The first start
 
 Windows starts, shows "Preparing network connections" and "Applying computer settings", and opens the desktop. There is

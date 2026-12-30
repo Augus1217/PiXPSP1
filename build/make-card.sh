@@ -23,6 +23,8 @@
 #   --out FILE        a copy of the card image at FILE (the image itself is CARD_IMAGE of the platform)
 #   --unattended      a card that asks nothing: a test card for the emulators (arm64; the 32-bit rig answers
 #                     the wizard itself)
+#   --firewall        the Internet Connection Firewall on for every network connection of the installed system
+#                     (off without it; the lines are in winnt.sif either way, as a comment that can be taken out)
 #   --disk-mb N       the image made N MB long, the partition as its files need (arm64: room for text setup to
 #                     make the Windows partition after it, in an emulator)
 #   --strip-key       the copy at FILE has no product key (tools/strip-product-key.sh). Needs --out
@@ -35,18 +37,19 @@
 # weeks before. What differs between the platforms is in the "case $P" lines here and nowhere else.
 set -uo pipefail
 . "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")/../scripts/common.sh"
-P=; OUT=; UNATTENDED=0; STRIP=0; VERIFY=1; DISK_MB=; KEEP=0
+P=; OUT=; UNATTENDED=0; STRIP=0; VERIFY=1; DISK_MB=; KEEP=0; FIREWALL=0
 while [ $# -gt 0 ]; do
     case $1 in
     --platform|-p) P=${2:-}; shift 2 ;;
     --platform=*) P=${1#*=}; shift ;;
     --out) OUT=${2:-}; shift 2 ;;
     --unattended) UNATTENDED=1; shift ;;
+    --firewall) FIREWALL=1; shift ;;
     --disk-mb) DISK_MB=${2:-}; shift 2 ;;
     --strip-key) STRIP=1; shift ;;
     --no-verify) VERIFY=0; shift ;;
     --keep-source) KEEP=1; shift ;;
-    -h|--help) sed -n '2,34p' "$0"; exit 0 ;;
+    -h|--help) sed -n '2,36p' "$0"; exit 0 ;;
     *) echo "make-card: no option $1"; exit 2 ;;
     esac
 done
@@ -336,6 +339,10 @@ if [ -f "$KEYFILE" ]; then
 else
     note "no product key (no $KEYFILE): setup asks for it"
 fi
+# XP's own firewall: off, as in SP1, unless the answer file says so (netsetup, net\config\shell\netsetup\icsupgrd.cpp,
+# which reads this section on an attended install too)
+c=';'; [ $FIREWALL = 0 ] || { c=; note "the Internet Connection Firewall is on for all network connections (winnt.sif, [Homenet])"; }
+printf '\r\n; The Internet Connection Firewall for all network connections: it is on with the next two lines, off without them.\r\n%s[Homenet]\r\n%sInternetConnectionFirewall = *\r\n' "$c" "$c" >> "$S/winnt.sif"
 # TXTSETUP.SIF as the card has it: a file the source lacks is marked not to be copied, and listed
 rm -f "$S/txtsetup.sif"
 perl "$R/tools/xpsetupgaps.pl" "$O/setup/txtsetup.sif" "$S" "$D/report/code-components2.txt" "$S/txtsetup.sif" "$MIRROR/SETUP-GAPS.txt" 2>&1 | sed 's/^/   /' | tee -a "$LOG"

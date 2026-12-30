@@ -700,3 +700,5 @@ found on card 27:
   32-bit systems alone, and says so with `_WIN64` in `ncperms.cpp`, `edc.cpp` and `netsetup.cpp`. ARM64 is let through there.
 - x86 programs: a library made from a `.def` has no argument sizes, and an x86 import by name needs `_Name@N`.
   `scripts/build/x86deps.py` takes the sizes from the objects that ask.
+- The free space text setup asks for (`WinDirSpace` of `txtsetup.sif`) is that of XP's x86 CD, 1.06 GB. An ARM64 system
+  with its x86 programs needs more: `make-xptxtsetup.sh` adds 650000 KB there. 32-bit keeps XP's numbers.

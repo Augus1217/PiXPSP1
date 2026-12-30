@@ -4,7 +4,7 @@
 #   CHANGED  another kind of screen (setup's blue, black, the logon, the desktop)
 #   TIME     SECONDS passed (default 300) with neither
 # (written again 2026-11-29 from the session's record of 2026-11-27, after a copy over it: later changes are lost)
-. "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")/../common.sh"
+. "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")/../../common.sh"
 . "$(dirname "$0")/env.sh"
 n=$1; secs=${2:-300}; t0=$(date +%s); first=
 while :; do
