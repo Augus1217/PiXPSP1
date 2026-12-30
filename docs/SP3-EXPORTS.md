@@ -13,16 +13,22 @@ test program.
 
 | | ARM64 | 32-bit ARM | x86 programs on ARM64 |
 |---|---|---|---|
-| Tier 1, ordinary programs (55) | 55 | 55 | 20 |
-| Tier 2, programs for administration (73) | 28 | 28 | 0 |
-| Tier 3, Windows itself (111) | 81 | 81 | 34 |
+| Tier 1, ordinary programs (55) | 55 | 55 | 55 |
+| Tier 2, programs for administration (73) | 73 | 73 | 72 |
+| Tier 3, Windows itself (111) | 81 | 81 | 71 |
 
-- **x86 programs.** Only `ntdll`, `kernel32`, `gdi32` and `rpcrt4` of the DLLs in question are built from the tree for
-  x86. The others are the files of the XP CD, which
-  [stay unchanged by decision](../clanker/docs/design-decisions.md); "CD file" in the table is such a function.
-- **msi (45).** They belong to Windows Installer 3. The source trees have 2.0. Open.
+- **x86 programs.** Every DLL that has one of the functions is built from the tree for x86 (`OWN` in
+  `build/make-wow64x86.sh`), but for three: `oleaut32`, whose source no tree has, `ddraw`, whose software renderer no tree
+  has, and `msvcrt`, where one function is not worth another compiler's run-time under every x86 program. These come from
+  the CD of XP SP3 when `XPSP3ISO` of `build/local.conf` names one, else they stay those of SP1. The x86 files of the
+  32-bit port (`arm!32`) are still those of the SP1 CD.
+- **msi (45).** Windows Installer is 3.x now, on both ports and for x86: the engine, `msiexec`, `msihnd` and `msisip` go
+  together with `msi.dll`.
 - **Left out (30).** The table says why for each: the service behind it is not in the port (key negotiation of IPsec,
   the wireless service of SP2, UPnP folders, Windows Update), or it is of no use outside Microsoft's x86 files.
+- **For x86 alone also not there (11).** Ten functions of services, which run as 64-bit programs only (`localspl`,
+  `lsasrv`, `msv1_0`, `rpcss`, `spoolss`, `wzcsvc`), and `DllBidEntryPoint` of `odbc32`: the x86 one is the CD's and
+  belongs to its MDAC; the function starts tracing.
 
 Not looked at: 223 C++ names (221 of them in `msvcp60`), and functions SP1 has whose behaviour SP2 or SP3 changed.
 
@@ -32,6 +38,12 @@ No ordinal of SP1 has moved and no export has gone. `sdk/defs/sp1/NAME.ord` hold
 and `tools/xpdeford.pl` puts them into the `.def` of the image just before it is linked; new names come after the last
 number. Twelve functions were there before by number alone (`shell32` 727 and eleven of `shlwapi`): they keep it and have
 their name too (`NAME.named`).
+
+The linker of SP3 numbered `msvcrt` and `ddraw` anew (544 and 20 of the numbers moved). `tools/xppeord.pl` gives the two
+files SP1's numbers back when the x86 set is made.
+
+Four exports of `msi.dll` have other numbers than in SP3: `MsiRemovePatchesA/W` and `MsiApplyMultiplePatchesA/W` are 282
+to 285. SP3 has them at 237 to 240, which in SP1 are `DllCanUnloadNow` and others. Programs import them by name.
 
 The import libraries do **not** get these numbers. Microsoft's `lib` and `link` make an import by number of every export
 that has one, so a DLL linked that way asks for "ordinal 1309 of ntdll.dll" and stops a system whose `ntdll` is another
@@ -54,12 +66,19 @@ build (STOP C0000138 at start). `tools/xpimpname.pl` turns such entries back int
 - **`LsaRegisterAuditEvent` and `AuthzRegisterSecurityEventSource`** now need the audit privilege. The code of SP1 looked
   for it and then lost the answer; SP3 refuses, and so does the port.
 
+- **`GetOwnerModuleFrom...` in an x86 program** says "System" for the port of a 64-bit process, whose modules an x86
+  program cannot list.
+- **Installer: a file two components share.** When a patch that is taken off had replaced a file of a component that stays,
+  SP3 deletes the file. That is a fault of SP3 and not copied.
+
 ## What was tested
 
-In QEMU on 2026-12-29, against the lists of the real SP3: ARM64 and 32-bit ARM natively, and x86 programs on ARM64 for
-the four DLLs that are built for x86. Every line is the same but for those explained above, paths, and things only the
-machine decides (its network, its adapters). On 32-bit ARM also as a limited user, who is refused what SP3 reserves for
-administrators. Not tested: a board, and an ordinary x86 program that needs one of the functions of a "CD file" DLL.
+In QEMU on 2026-12-29, against the lists of the real SP3: ARM64 and 32-bit ARM natively, and x86 programs on ARM64 with
+the whole x86 set. Every line is the same but for those explained above, paths, and things only the machine decides (its
+network, its adapters). The x86 programs answer line for line as the native ones. The Installer test (`msitest`, 834
+lines: packages, patches, advertising, source lists) is the same as on SP3 on all three but for the file above. On 32-bit
+ARM also as a limited user, who is refused what SP3 reserves for administrators. All 2092 x86 files of the set find every
+function they import. Not tested: a board.
 
 ## Testing again
 
@@ -68,7 +87,9 @@ scripts/sp3/sp3vm.sh start|cd|run "CMD" OUT|stop      the real SP3, as a guest w
 scripts/sp3/expcmp.py                                 what SP3 exports and a build does not
 scripts/sp3/fdis.py DLL FUNCTION                      a function of SP3 and what it calls, as assembly
 scripts/sp3/x86cl.sh FILE.c                           builds a test for x86
+scripts/sp3/x86cmp.py [NAME...]                        an x86 DLL of ours against those of the SP1 and SP3 CDs
 tools/tests/sp3test.c LETTER, sp3more.c LETTER        the tests; each letter is a group of functions
+tools/tests/msitest.c DIRECTORY                       Windows Installer 3
 ```
 
 A swapped kernel runs only from the second restart on, and `ntdll.dll` cannot be replaced while the system starts: rename

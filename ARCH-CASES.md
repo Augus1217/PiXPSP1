@@ -696,3 +696,7 @@ found on card 27:
   catalog of their own. Systems installed before run `tools/x86-sockets.cmd`.
 - An exception inside code Box64 translated has an ARM64 address. `CpuResetToConsistentState` finds the x86 address and
   registers for it, and faults Box64 makes itself (divide, `INT n`, privileged) get the codes a Pentium would give.
+- The firewall (`ipnat`, `ipnathlp`, `hnetcfg`, the box on the Advanced page, `[Homenet]` of the answer file): XP has it on
+  32-bit systems alone, and says so with `_WIN64` in `ncperms.cpp`, `edc.cpp` and `netsetup.cpp`. ARM64 is let through there.
+- x86 programs: a library made from a `.def` has no argument sizes, and an x86 import by name needs `_Name@N`.
+  `scripts/build/x86deps.py` takes the sizes from the objects that ask.

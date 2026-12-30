@@ -1524,7 +1524,7 @@ KCRT=/work/RASPI/obj/libcntpr.lib
 [ "${PIXP_ARCH:-arm}" != x86 ] || KCRT=/work/RASPI/obj/xp/lib/libcntpr.lib
 # (and with it the helpers the compiler of today calls and the run-time of XP lacks, build/x86sup.asm: _ftol2_sse)
 if [ "$A" = i386 ]; then
-  XSO=; for n in "" 2 3 4 5; do ntas $DIR/x86sup$n.obj /work/RASPI/build/x86sup$n.asm && XSO="$XSO $DIR/x86sup$n.obj"; done
+  XSO=; for n in "" 2 3 4 5 6; do ntas $DIR/x86sup$n.obj /work/RASPI/build/x86sup$n.asm && XSO="$XSO $DIR/x86sup$n.obj"; done
   X86SUP=; lib -nologo -out:$DIR/x86sup.lib $XSO > /dev/null 2>&1 && X86SUP=$DIR/x86sup.lib
 fi
 if [ "${PIXP_ARCH:-arm}" = arm64 ]; then

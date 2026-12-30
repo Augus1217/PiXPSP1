@@ -36,6 +36,10 @@ REACTOS=/run/media/dani/BigDisk/src/reactos
 # The CD of Windows XP SP1 (x86), an ISO image: its data files and resources.
 XPISO="/run/user/1000/gvfs/smb-share:server=daninas.local,share=software/Operating Systems/Windows/Windows XP/32-bit/Windows XP.ver.SP1.English.iso"
 
+# The CD of Windows XP with Service Pack 3 (x86), an ISO image: three DLLs for x86 programs on ARM64, oleaut32.dll, ddraw.dll and
+# msvcrt.dll, which have functions SP1's lack. Leave the line out if there is none: those of the SP1 CD are taken.
+#XPSP3ISO="/path/to/Windows XP SP3.iso"
+
 # The CD of Windows Server 2003 (32-bit), an ISO image: the help files of the Terminal Services panels. Leave the
 # line out if there is none.
 WS03ISO="/run/user/1000/gvfs/smb-share:server=daninas.local,share=software/Operating Systems/Windows/Windows 2003 R2 SP2/32-bit/SW CD Windows Svr Std 2003 R2 32-BIT English -2 R2 CD1 ISO MLF.X12-58049.iso"

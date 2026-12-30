@@ -71,10 +71,12 @@ again for it. The dates are those of the last finding.
 
 **Known limits of what is there**
 
-- Functions of Service Pack 3 ([list](docs/SP3-EXPORTS.md)): x86 programs get those of `ntdll`, `kernel32`, `gdi32` and
-  `rpcrt4` only, since the other x86 DLLs are the CD's files; the 45 of Windows Installer 3 are on no build. The setting
+- Functions of Service Pack 3 ([list](docs/SP3-EXPORTS.md)): 30 are left out, most of them because the service behind
+  them is missing. On the 32-bit port x86 programs have none of them: their DLLs are the files of the SP1 CD. The setting
   for data execution prevention is kept but not enforced for x86 programs, and the audit policy for single users is
   stored but not followed.
+- Firewall (Internet Connection Firewall): Internet Connection Sharing and the network bridge are built with it and
+  not tested. There is no Network Location Awareness service, so its settings do not change with the network.
 - Remote Desktop: with switching of users off, a smart card logon is handed to session 0 without the card's name.
 - `oleaut32` (Wine's) loads no GIF, JPEG or PNG through `OleLoadPicture`. GDI+ has no TIFF, and draws Arabic, Hebrew,
   Indic and Thai text without their shaping.

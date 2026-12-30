@@ -7,7 +7,7 @@
 #   obj/xp/x86sys/files/      the files, as they come to be in %SystemRoot%\SysWOW64
 #   obj/xp/x86sys/x86sys.cab  the same in one cabinet, which the card carries and a32setup.exe expands
 #   obj/xp/x86sys/asms/       the x86 assemblies of the CD (a copy of the 32-bit mirror's)
-# in the x86 mirror (its obj is on the big disk). Nothing of this is in the repository.
+# in the x86 mirror. Nothing of this is in the repository.
 #
 # Since card 28 also, as XP x64 has them: SysWOW64\wowreg32.exe, through which setupapi registers x86 DLLs (from
 # the tree, base\pnp\setupapi\wowreg32); the x86 files of the subdirectories of system32 in those of SysWOW64
@@ -33,7 +33,9 @@ SRC=$B/work/RASPI/obj/xp/x86sys; I=$T/obj/xp/image; O=$T/obj/xp/x86sys
 # com/rpc/runtime/trans/common/wow6432, com/rpc/runtime/dll/wow6432. XP builds two more things for WOW64 that are
 # still the CD's here: comctl32 v6 with its policy (an assembly of its own version; no source of it reads
 # BUILD_WOW6432) and the keyboard layouts (GAPS.md).
-OWN="ntdll.dll:ntdll.dll kernel32.dll:kernel32.dll user32.dll:user32.dll gdi32.dll:gdi32.dll imm32.dll:imm32.dll lpk.dll:lpk.dll secur32.dll:secur32.dll rpcrt4.dll:rpcrt4.dll UxTheme.dll:uxtheme.dll wowreg32.exe:wowreg32.exe"
+OWN="ntdll.dll:ntdll.dll kernel32.dll:kernel32.dll user32.dll:user32.dll gdi32.dll:gdi32.dll imm32.dll:imm32.dll lpk.dll:lpk.dll secur32.dll:secur32.dll rpcrt4.dll:rpcrt4.dll UxTheme.dll:uxtheme.dll wowreg32.exe:wowreg32.exe \
+     netapi32.dll:netapi32.dll regapi.dll:regapi.dll advapi32.dll:advapi32.dll apphelp.dll:apphelp.dll dhcpcsvc.dll:dhcpcsvc.dll ws2_32.dll:ws2_32.dll polstore.dll:polstore.dll msi.dll:msi.dll msiexec.exe:msiexec.exe MsiHnd.dll:msihnd.dll msisip.dll:msisip.dll wininet.dll:wininet.dll authz.dll:authz.dll iphlpapi.dll:iphlpapi.dll \
+     userenv.dll:userenv.dll cryptnet.dll:cryptnet.dll wintrust.dll:wintrust.dll adsldpc.dll:adsldpc.dll rasman.dll:rasman.dll rasapi32.dll:rasapi32.dll wzcsapi.dll:wzcsapi.dll shlwapi.dll:shlwapi.dll ole32.dll:ole32.dll urlmon.dll:urlmon.dll sxs.dll:sxs.dll netshell.dll:netshell.dll shell32.dll:shell32.dll syssetup.dll:syssetup.dll"
 for p in $OWN; do [ -s "$I/${p%%:*}" ] || { echo "make-wow64x86: not built: $I/${p%%:*}"; exit 1; }; done
 rm -rf "$O"; mkdir -p "$O/files" || exit 1
 cp -a "$SRC/files/." "$O/files/" || exit 1
@@ -43,6 +45,24 @@ for p in $OWN; do
     old=$(ls "$O/files" | grep -ixF -- "$n" | head -1); [ -z "$old" ] || rm -f "$O/files/$old"
     cp "$I/${p%%:*}" "$O/files/$n" || exit 1
 done
+# three DLLs that have functions of Service Pack 3 and are not of the tree: oleaut32.dll, whose source no tree has (the
+# native ones are Wine's; the x86 one stays Microsoft's); ddraw.dll, whose software renderer no tree has (the native
+# ones have the port's own, ddraw\ddhel; the x86 one keeps Microsoft's); and msvcrt.dll, where one function,
+# _get_heap_handle, is not worth another compiler's build of the run-time under every x86 program. From the CD of XP SP3
+# if there is one (XPSP3ISO of build/local.conf), else they stay those of SP1. They have every export of SP1's, and get
+# SP1's numbers back, which SP3 has moved (tools/xppeord.pl; docs/SP3-EXPORTS.md)
+SP3N=; XPSP3ISO=${XPSP3ISO:-$B/xp-sp3-cd.iso}
+if [ -f "$XPSP3ISO" ]; then
+    mkdir -p "$O/sp3" || exit 1
+    for n in oleaut32.dll msvcrt.dll ddraw.dll; do
+        u=$(echo "${n%?}_" | tr a-z A-Z)
+        (cd "$O/sp3" && 7z e -y "$XPSP3ISO" "I386/$u" > /dev/null 2>&1 && 7z e -y "$u" > /dev/null 2>&1)
+        f=$(ls "$O/sp3" | grep -ixF -- "$n" | head -1); [ -n "$f" ] || { echo "make-wow64x86: no I386/$u in $XPSP3ISO"; exit 1; }
+        old=$(ls "$O/files" | grep -ixF -- "$n" | head -1); [ -z "$old" ] || rm -f "$O/files/$old"
+        cp "$O/sp3/$f" "$O/files/$n" && perl ../tools/xppeord.pl ../sdk/defs/sp1/${n%.dll}.ord "$O/files/$n" || exit 1; SP3N="$SP3N $n"
+    done
+    rm -rf "$O/sp3"
+fi
 # the subdirectories (wbem ...): the places of the x86 files that wowlist gives for SysWOW64
 M=$B/work64/RASPI/obj/xp/setup/wow/x86dirs.txt; S32=$SRC/inf/system32.txt
 [ -f "$M" ] || { echo "make-wow64x86: no $M (build/make-xptxtsetup.sh in the ARM64 mirror)"; exit 1; }

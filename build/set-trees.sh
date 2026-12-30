@@ -49,5 +49,7 @@ one REACTOS       reactos        base/system/diskpart/diskpart.c
 one XPISO         xp-cd.iso      ""
 # (not needed: without it the cards have no help for the Terminal Services panels, build/make-ws03help.sh)
 [ -z "${WS03ISO:-}" ] || one WS03ISO ws03-cd.iso ""
+# (nor this: without it x86 programs on ARM64 have oleaut32.dll and msvcrt.dll of SP1, build/make-wow64x86.sh)
+[ -z "${XPSP3ISO:-}" ] || one XPSP3ISO xp-sp3-cd.iso ""
 [ $bad = 0 ] || { echo "set-trees: $bad of the paths above are not as they should be"; exit 1; }
 [ -n "$DRY" ] && echo "set-trees: checked (nothing changed: -n)" || echo "set-trees: the links of $PIXP_BUILD are as build/local.conf has them"

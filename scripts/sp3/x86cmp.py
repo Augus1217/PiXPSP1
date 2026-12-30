@@ -7,7 +7,7 @@ sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."
 from peinfo import PE
 PB = os.environ.get("PIXP_BUILD", os.path.expanduser("~/pixp-build"))
 REF = os.environ.get("WINEREF", os.environ.get("BIGDISK", "/run/media/dani/BigDisk") + "/pixp-wineref") + "/sp3"
-CD, NEW = PB + "/work86/RASPI/obj/xp/x86sys/files", PB + "/work86/RASPI/obj/xp/image"
+CD, NEW = PB + "/work/RASPI/obj/xp/x86sys/files", PB + "/work86/RASPI/obj/xp/image"
 def imports(pe):
     """(DLL, name or ordinal) of the import table; those of delayed loading only fail when they are called"""
     if len(pe.dirs) < 2 or not pe.dirs[1][0]: return
@@ -31,9 +31,9 @@ def ex(path):
         memo[path] = (n, o)
     return memo[path]
 names = [a.lower() if "." in a else a.lower() + ".dll" for a in sys.argv[1:]] or sorted(set(new) & set(cd))
-have = dict(cd); have.update({n: new[n] for n in names if n in new})
+have = dict(cd); have.update({n: new[n] for n in names if n in new and len(sys.argv) > 1})     # (all of the directory: not, it has unfinished ones)
 own = re.search(r'^OWN="([^"]*)"', open(os.path.dirname(os.path.realpath(__file__)) + "/../../build/make-wow64x86.sh").read(), re.M).group(1)
-have.update({n: new[n] for n in (x.split(":")[1].lower() for x in own.split()) if n in new})     # (what we ship already, as built now)
+have.update({n: new[n] for n in (x.split(":")[1].lower() for x in own.replace("\\\n", " ").split()) if n in new})     # (what we ship already, as built now)
 for n in names:
     if n not in new: print("%-13s not built" % n); continue
     N, NO = ex(new[n]); O, OO = ex(cd[n]) if n in cd else ({}, set()); T, _ = ex(sp3[n]) if n in sp3 else ({}, set())
