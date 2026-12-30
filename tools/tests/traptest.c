@@ -18,6 +18,10 @@
  *                   was read after the stack pointer had left it behind). It has to answer "access violation"
  *                   each time; this one can only fail by chance, so it is a regression run and not a proof.
  *
+ *   traptest clock  asks for a clock of one millisecond (NtSetTimerResolution) and times a hundred waits of one
+ *                   millisecond: about 200 ms with it, 1000 to 2000 with the ten milliseconds the ARM64 HAL had
+ *                   alone until 2026-12-30. Says what it measured, and "ok" below 500.
+ *
  * Each says "ok" or what went wrong. No C run-time.
  */
 #include <windows.h>
@@ -148,6 +152,28 @@ static int probe(void)
     return 0;
 }
 
+LONG NTAPI NtSetTimerResolution(ULONG Desired, BOOLEAN Set, ULONG *Current);
+
+static int clock(void)
+{
+    LARGE_INTEGER f, a, b;
+    ULONG current = 0, ms;
+    char text[80];
+    int i;
+
+    NtSetTimerResolution(10000, TRUE, &current);
+    Sleep(50);                                              /* the new rate is taken at a tick */
+    QueryPerformanceFrequency(&f);
+    QueryPerformanceCounter(&a);
+    for (i = 0; i < 100; i += 1) Sleep(1);
+    QueryPerformanceCounter(&b);
+    ms = (ULONG)(((b.QuadPart - a.QuadPart) * 1000) / f.QuadPart);
+    wsprintfA(text, "clock: resolution %lu (100 ns), 100 waits of 1 ms took %lu ms: %s", current, ms,
+              ms < 500 ? "ok" : "THE CLOCK IS COARSE");
+    say(text);
+    return ms < 500 ? 0 : 1;
+}
+
 static int xn(void)
 {
 #if defined(_M_ARM64)
@@ -176,6 +202,7 @@ void entry(void)
     else if ((c[0] | 0x20) == 'b') r = bkpt();
     else if ((c[0] | 0x20) == 'x') r = xn();
     else if ((c[0] | 0x20) == 'p') r = probe();
-    else say("usage: traptest teb|bkpt|xn|probe");
+    else if ((c[0] | 0x20) == 'c') r = clock();
+    else say("usage: traptest teb|bkpt|xn|probe|clock");
     ExitProcess(r);
 }

@@ -198,6 +198,7 @@ extern ULONG HalpGicVersion;
 extern ULONG HalpTimerVector;
 extern BOOLEAN HalpTimerLatched;
 extern BOOLEAN HalpPsciUseHvc;
+extern BOOLEAN HalpPsciPresent;
 extern CHAR HalpOemId[6];
 extern PHYSICAL_ADDRESS HalpPciEcamPhysical;
 extern ULONG HalpPciEcamFirstBus;

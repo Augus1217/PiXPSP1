@@ -495,6 +495,50 @@ WlanSaveHardware(
     return STATUS_SUCCESS;
 }
 
+//
+// The settings of config.txt come with the description of the controller,
+// and the password of the network is among them. The key of the description
+// can be read by every user as the kernel makes it: once the adapter is
+// found, the key is left to the system and the administrators. (It is made
+// anew at every start, so this is done at every start; until the driver has
+// started, and in a start without it, the key is as the kernel made it.)
+//
+
+NTSYSAPI NTSTATUS NTAPI RtlCreateAcl(PACL Acl, ULONG AclLength, ULONG AclRevision);  // (ntifs.h has these; ndis.h has not)
+NTSYSAPI NTSTATUS NTAPI RtlAddAccessAllowedAce(PACL Acl, ULONG AceRevision, ACCESS_MASK AccessMask, PSID Sid);
+NTSYSAPI NTSTATUS NTAPI ZwSetSecurityObject(HANDLE Handle, SECURITY_INFORMATION SecurityInformation,
+                                            PSECURITY_DESCRIPTOR SecurityDescriptor);
+
+static VOID
+WlanProtectHardwareKey(
+    IN PWSTR Path
+    )
+{
+    static const UCHAR SystemSid[] = { 1, 1, 0, 0, 0, 0, 0, 5, 18, 0, 0, 0 };
+    static const UCHAR AdminsSid[] = { 1, 2, 0, 0, 0, 0, 0, 5, 32, 0, 0, 0, 0x20, 0x02, 0, 0 };
+    UCHAR AclBuffer[sizeof(ACL) + 2 * (8 + sizeof(AdminsSid))];    // (an entry: 8 bytes of header and mask, and the SID)
+    PACL Acl = (PACL)AclBuffer;
+    ULONG_PTR Descriptor[6];                    // (a SECURITY_DESCRIPTOR: 20 bytes, 40 on 64 bits)
+    OBJECT_ATTRIBUTES Attributes;
+    UNICODE_STRING Name;
+    HANDLE Key;
+
+    if (!NT_SUCCESS(RtlCreateAcl(Acl, sizeof(AclBuffer), ACL_REVISION)) ||
+        !NT_SUCCESS(RtlAddAccessAllowedAce(Acl, ACL_REVISION, KEY_ALL_ACCESS, (PSID)SystemSid)) ||
+        !NT_SUCCESS(RtlAddAccessAllowedAce(Acl, ACL_REVISION, KEY_ALL_ACCESS, (PSID)AdminsSid)) ||
+        !NT_SUCCESS(RtlCreateSecurityDescriptor((PSECURITY_DESCRIPTOR)Descriptor, SECURITY_DESCRIPTOR_REVISION)) ||
+        !NT_SUCCESS(RtlSetDaclSecurityDescriptor((PSECURITY_DESCRIPTOR)Descriptor, TRUE, Acl, FALSE))) {
+        return;
+    }
+
+    RtlInitUnicodeString(&Name, Path);
+    InitializeObjectAttributes(&Attributes, &Name, OBJ_CASE_INSENSITIVE | OBJ_KERNEL_HANDLE, NULL, NULL);
+    if (NT_SUCCESS(ZwOpenKey(&Key, WRITE_DAC, &Attributes))) {
+        ZwSetSecurityObject(Key, DACL_SECURITY_INFORMATION, (PSECURITY_DESCRIPTOR)Descriptor);
+        ZwClose(Key);
+    }
+}
+
 static BOOLEAN
 WlanReadHardware(
     OUT PWLAN_HARDWARE Hardware
@@ -521,6 +565,7 @@ WlanReadHardware(
         }
 
         if (Hardware->Wlan && Hardware->Found && Hardware->MemoryLength != 0) {
+            WlanProtectHardwareKey(Path);
             return TRUE;
         }
     }

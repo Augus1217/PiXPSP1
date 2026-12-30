@@ -212,7 +212,15 @@ Return Value:
         return FALSE;
     }
 
-    Frame = HalpMapFrameBuffer(Block->FrameBufferBase, Block->FrameBufferSize);
+    //
+    // What the mode needs is mapped, not what the firmware says the frame
+    // buffer has: one that reports all of its video memory, more than the
+    // range for it here, got no text and no boot screen.
+    //
+
+    Frame = HalpMapFrameBuffer(Block->FrameBufferBase,
+                               (ULONG)((ULONG64)Block->FrameBufferPixelsPerScanLine *
+                                       Block->FrameBufferHeight * sizeof(ULONG)));
     if (Frame == NULL) {
         return FALSE;
     }

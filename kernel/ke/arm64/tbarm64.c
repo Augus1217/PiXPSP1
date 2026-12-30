@@ -198,6 +198,26 @@ Return Value:
     UNREFERENCED_PARAMETER(AllProcessors);
 
     OldPte = *PtePointer;
+
+    //
+    // One page of a program replaced by another, as a copy on write does:
+    // the architecture wants the entry invalid and flushed in between, or a
+    // processor may translate through either for a moment, or report a
+    // conflict. A thread of the process that touches the page in that moment
+    // faults and waits for the working set, which the caller holds. (Not for
+    // system addresses: they may be touched where a fault cannot be taken,
+    // and there the page under an address does not change while it is used.)
+    //
+
+    if (((ULONG_PTR)Virtual < (ULONG_PTR)MM_SYSTEM_RANGE_START) &&
+        (OldPte.Valid != 0) &&
+        (PteValue.Valid != 0) &&
+        (OldPte.PageFrameNumber != PteValue.PageFrameNumber)) {
+
+        RtlZeroMemory(PtePointer, sizeof(HARDWARE_PTE));
+        KiFlushSingleTb(Invalid, Virtual);
+    }
+
     *PtePointer = PteValue;
     KiFlushSingleTb(Invalid, Virtual);
     return OldPte;

@@ -142,7 +142,18 @@
 +            NextRestartBlock->BootStatus = BootStatus;
 +            HalpFlushRestartBlock(NextRestartBlock);
 +            __sev();
-=1 510 7
+=1 510 3
++        //
++        // A processor that is not ready ends the search: the number of a
++        // processor is its place in this list here, in the registers of
++        // the interrupt controller too, and the kernel's are without holes.
++        // The processors after one that did not come up are not started
++        // (they were, and the kernel had a hole in its list of them).
++        //
++
++        if (BootStatus.ProcessorStart == FALSE) {
++            break;
+=1 511 6
 +    //
 +    // No processor is ready and not started: a processor that never became
 +    // ready in the firmware is named on the display, with the boot status

@@ -92,6 +92,8 @@ MailboxBusToPhysical (
     return BusAddress & ~BUS_UNCACHED_ALIAS;
 }
 
+#define MAILBOX_SPIN_LIMIT 100000000
+
 ULONG
 MailboxPropertyCall (
     IN OUT volatile ULONG *Buffer
@@ -117,6 +119,7 @@ Return Value:
 --*/
 
 {
+    ULONG Spin;
     ULONG Message = (MailboxPhysicalToBus((ULONG)Buffer & ~FW_KSEG0_BASE) &
                      ~MAILBOX_CHANNEL_MASK) | MAILBOX_PROPERTY;
 
@@ -145,13 +148,29 @@ Return Value:
     }
 #endif
 
-    while ((MAILBOX_STATUS & MAILBOX_FULL) != 0) {
+    //
+    // The waits have an end: a VideoCore that does not answer is a call that
+    // failed, where the start stood still without a word. The mailbox is
+    // used before any clock is set up, so the limit is a count of reads of
+    // its status register: seconds on any board, and the answer comes within
+    // milliseconds.
+    //
+
+    for (Spin = 0; (MAILBOX_STATUS & MAILBOX_FULL) != 0; Spin += 1) {
+        if (Spin >= MAILBOX_SPIN_LIMIT) {
+            return 1;
+        }
     }
 
     __dsb(_ARM_BARRIER_SY);
     MAILBOX_WRITE = Message;
+    Spin = 0;
     do {
         while ((MAILBOX_STATUS & MAILBOX_EMPTY) != 0) {
+            Spin += 1;
+            if (Spin >= MAILBOX_SPIN_LIMIT) {
+                return 1;
+            }
         }
     } while ((MAILBOX_READ & MAILBOX_CHANNEL_MASK) != MAILBOX_PROPERTY);
 

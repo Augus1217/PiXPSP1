@@ -129,6 +129,7 @@ VOID ExpInterlockedPopEntrySListResume (VOID);
 
 VOID KiSystemServiceStartAddress (VOID);
 VOID KiSystemServiceEndAddress (VOID);
+VOID KiSystemServiceGdiTebAccess (VOID);
 VOID KiSystemServiceExit (VOID);
 
 
@@ -562,8 +563,9 @@ Return Value:
 
     Thread = KeGetCurrentThread();
     if (IS_DISPATCHING(ExceptionRecord->ExceptionFlags)) {
-        if (((ULONG_PTR)ExceptionRecord->ExceptionAddress >= (ULONG_PTR)KiSystemServiceStartAddress) &&
-            ((ULONG_PTR)ExceptionRecord->ExceptionAddress < (ULONG_PTR)KiSystemServiceEndAddress)) {
+        if ((((ULONG_PTR)ExceptionRecord->ExceptionAddress >= (ULONG_PTR)KiSystemServiceStartAddress) &&
+             ((ULONG_PTR)ExceptionRecord->ExceptionAddress < (ULONG_PTR)KiSystemServiceEndAddress)) ||
+            ((ULONG_PTR)ExceptionRecord->ExceptionAddress == (ULONG_PTR)KiSystemServiceGdiTebAccess)) {
             RtlUnwind(EstablisherFrame,
                       (PVOID)(ULONG_PTR)KiSystemServiceExit,
                       NULL,

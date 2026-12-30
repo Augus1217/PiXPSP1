@@ -834,6 +834,17 @@ Routine Description:
         Maximum = HAL_MAXIMUM_GIC_VECTOR;
     }
 
+    //
+    // A requirement of "any interrupt" (a pin the bus has no route for) is
+    // not one of the interrupts of the processors themselves, 0 to 31: the
+    // timer's or another processor's signal would have been handed to a
+    // device.
+    //
+
+    if ((Minimum < 32) && (Maximum >= 32)) {
+        Minimum = 32;
+    }
+
     if (PhysicalDeviceObject != NULL) {
         Status = IoGetDeviceProperty(PhysicalDeviceObject,
                                      DevicePropertyBusNumber,

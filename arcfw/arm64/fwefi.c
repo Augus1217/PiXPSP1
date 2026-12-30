@@ -370,7 +370,8 @@ Routine Description:
     }
 
     if (Type == AllocateMaxAddress) {
-        if (((*Memory + 1) >> EFI_PAGE_BITS) < Limit) {
+        if ((*Memory != ~(EFI_PHYSICAL_ADDRESS)0) &&      // (the highest address of all: no limit, not a limit of 0)
+            (((*Memory + 1) >> EFI_PAGE_BITS) < Limit)) {
             Limit = (*Memory + 1) >> EFI_PAGE_BITS;
         }
     } else if (Type != AllocateAnyPages) {

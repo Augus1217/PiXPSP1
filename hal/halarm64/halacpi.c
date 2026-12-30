@@ -70,6 +70,7 @@ PHYSICAL_ADDRESS HalpDsdtPhysical;
 ULONG HalpTimerVector;
 BOOLEAN HalpTimerLatched;
 BOOLEAN HalpPsciUseHvc;
+BOOLEAN HalpPsciPresent = TRUE;         // (FALSE only where a FADT says the firmware has no PSCI)
 CHAR HalpOemId[6];
 PHYSICAL_ADDRESS HalpPciEcamPhysical;
 ULONG HalpPciEcamFirstBus;
@@ -538,6 +539,7 @@ Return Value:
             //
 
             HalpPsciUseHvc = (BOOLEAN)((*(USHORT UNALIGNED *)(Table + 129) & 2) != 0);
+            HalpPsciPresent = (BOOLEAN)((*(USHORT UNALIGNED *)(Table + 129) & 1) != 0);
             if ((Length >= 148) && (*(ULONG64 UNALIGNED *)(Table + 140) != 0)) {
                 HalpDsdtPhysical.QuadPart = *(ULONG64 UNALIGNED *)(Table + 140);
 
@@ -698,7 +700,7 @@ Arguments:
     while (*String != 0) {
         Poll = 0;
         while ((HAL_REG(HalpUart + PL011_FR) & PL011_FR_TXFF) != 0) {
-            if (HalpBcm2712 && ++Poll == 100000) {
+            if (++Poll == 1000000) {             // (not for ever, on any machine: a port that does not drain)
                 return;
             }
         }

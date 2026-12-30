@@ -121,6 +121,14 @@
 =3 430 4
 +    ULONG64 UserStack1;
 +    ULONG64 UserStack2;
++
++    //
++    // The record goes to the stack of the program whole: what the frames do
++    // not fill (the debug registers) is not to be what the kernel's stack
++    // held.
++    //
++
++    RtlZeroMemory(&ContextFrame, sizeof(ContextFrame));
 =1 398 13
 =1 428 21
 =3 436 4

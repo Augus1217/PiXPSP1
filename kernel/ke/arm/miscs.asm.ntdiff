@@ -28,6 +28,18 @@
 +        PROLOG_PUSH {r4-r6, lr}
 +        mov     r5, r1                          ; test alert
 +        add     r4, sp, #16 + TrapFrameArguments ; exception frame
++
++;
++; The volatile floating registers are still the caller's (a system service
++; does not save them): they are put into the trap frame, which the exit loads
++; them from, so that a context without floating state leaves them as they
++; are and does not load what the stack held.
++;
++
++        add     r12, r4, #ExceptionFrameLength
++        add     r12, r12, #TrVolatileD
++        vstm    r12!, {d0-d7}
++        vstm    r12, {d16-d31}
 +        mov     r1, r4
 +        add     r2, r4, #ExceptionFrameLength   ; trap frame
 +        bl      KiContinue                      ; transfer the context to the kernel frames
@@ -66,6 +78,10 @@
 +        PROLOG_PUSH {r4, lr}
 +        PROLOG_STACK_ALLOC 8                    ; argument
 +        add     r4, sp, #16 + TrapFrameArguments ; exception frame
++        add     r12, r4, #ExceptionFrameLength  ; (the volatile floating registers, as in NtContinue)
++        add     r12, r12, #TrVolatileD
++        vstm    r12!, {d0-d7}
++        vstm    r12, {d16-d31}
 +        str     r2, [sp]                        ; first chance
 +        mov     r2, r4
 +        add     r3, r4, #ExceptionFrameLength   ; trap frame

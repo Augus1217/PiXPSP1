@@ -1787,6 +1787,84 @@ static BOOLEAN FwCopyToNvme = FALSE;
 static BOOLEAN FwProbeV3d = FALSE;
 LONG FwBootCountdown = -1;
 
+
+static
+VOID
+FwConfigSection (
+    IN PCHAR Key,
+    IN ULONG BoardType,
+    IN OUT PBOOLEAN Applies
+    )
+
+/*++
+
+Routine Description:
+
+    Takes a section line of config.txt, "[name]": for [all], [none] and the
+    sections that name a model, says whether the lines that follow are for
+    this board. Any other section leaves the answer as it is.
+
+Arguments:
+
+    Key - the line, from its bracket.
+
+    BoardType - the type of the board's revision code.
+
+    Applies - whether the lines apply.
+
+--*/
+
+{
+    static const struct {
+        PCHAR Name;
+        UCHAR Types[5];
+    } Sections[] = {
+        { "[pi2]",   { 0x04, 0, 0, 0, 0 } },
+        { "[pi3]",   { 0x08, 0x0D, 0x0E, 0x0A, 0x10 } },
+        { "[pi3+]",  { 0x0D, 0x0E, 0, 0, 0 } },
+        { "[cm3]",   { 0x0A, 0x10, 0, 0, 0 } },
+        { "[cm3+]",  { 0x10, 0, 0, 0, 0 } },
+        { "[pi0]",   { 0x12, 0, 0, 0, 0 } },
+        { "[pi0w]",  { 0x12, 0, 0, 0, 0 } },
+        { "[pi02]",  { 0x12, 0, 0, 0, 0 } },
+        { "[pi4]",   { 0x11, 0x13, 0x14, 0x15, 0 } },
+        { "[pi400]", { 0x13, 0, 0, 0, 0 } },
+        { "[cm4]",   { 0x14, 0, 0, 0, 0 } },
+        { "[cm4s]",  { 0x15, 0, 0, 0, 0 } },
+        { "[pi5]",   { 0x17, 0x18, 0x19, 0x1A, 0 } },
+        { "[pi500]", { 0x19, 0, 0, 0, 0 } },
+        { "[cm5]",   { 0x18, 0x1A, 0, 0, 0 } },
+        { "[pi1]",   { 0, 0, 0, 0, 0 } },
+        { "[cm1]",   { 0, 0, 0, 0, 0 } },
+        { "[cm0]",   { 0, 0, 0, 0, 0 } },
+    };
+    ULONG Index, Type, Length;
+
+    if (_strnicmp(Key, "[all]", 5) == 0) {
+        *Applies = TRUE;
+        return;
+    }
+
+    if (_strnicmp(Key, "[none]", 6) == 0) {
+        *Applies = FALSE;
+        return;
+    }
+
+    for (Index = 0; Index < sizeof(Sections) / sizeof(Sections[0]); Index += 1) {
+        Length = strlen(Sections[Index].Name);
+        if (_strnicmp(Key, Sections[Index].Name, Length) == 0) {
+            *Applies = FALSE;
+            for (Type = 0; Type < 5; Type += 1) {
+                if ((Sections[Index].Types[Type] != 0) && (Sections[Index].Types[Type] == BoardType)) {
+                    *Applies = TRUE;
+                }
+            }
+
+            return;
+        }
+    }
+}
+
 BOOLEAN
 FwCrashDumpRequested (
     VOID
@@ -1795,14 +1873,23 @@ FwCrashDumpRequested (
     static BOOLEAN Read = FALSE, Requested = FALSE;
     ULONG FileId, Count, Length = 0, TotalMemory = 0;
     BOOLEAN CrashDump = FALSE;
-#ifdef _ARM64_
-    BOOLEAN DisplaySection = TRUE;
-#endif
+    BOOLEAN Applies = TRUE;
+    ULONG BoardType;
     PCHAR Line, End, Value;
 
     if (Read) {
         return Requested;
     }
+
+    //
+    // The model of the board, for the sections of the file: bits 4 to 11 of
+    // a revision code of the new style, and for an old one what the
+    // processor says.
+    //
+
+    BoardType = MailboxGetBoardRevision();
+    BoardType = ((BoardType & 0x800000) != 0) ? ((BoardType >> 4) & 0xFF) :
+                (FwBcm2712 ? 0x17 : FwBcm2711 ? 0x11 : 0x04);
 
     Read = TRUE;
     if (FwOpen(CONFIG_TXT_PATH, ArcOpenReadOnly, &FileId) != ESUCCESS) {
@@ -1828,6 +1915,31 @@ FwCrashDumpRequested (
         }
         if (*End == '\n') {
             *End++ = 0;
+        }
+
+        //
+        // A section for a model, [pi4] or [cm4], holds until the next one or
+        // [all], as the Pi's own firmware reads the file: its lines are for
+        // that model alone. (They were taken on every board: total_mem,
+        // sd_mode or the wireless network of a section for another model.)
+        // Sections of other kinds ([HDMI:0], [EDID=...]) change nothing here.
+        //
+
+        {
+            PCHAR Key = Line;
+
+            while (*Key == ' ' || *Key == '\t') {
+                Key += 1;
+            }
+
+            if (*Key == '[') {
+                FwConfigSection(Key, BoardType, &Applies);
+                continue;
+            }
+
+            if (!Applies) {
+                continue;
+            }
         }
 
         //
@@ -1859,12 +1971,9 @@ FwCrashDumpRequested (
             while (*Key == ' ' || *Key == '\t') {
                 Key++;
             }
-            if (*Key == '[') {
-                DisplaySection = (_strnicmp(Key, "[all]", 5) == 0 ||
-                                  _strnicmp(Key, "[pi5]", 5) == 0);
-            } else if (DisplaySection && (Value = FwConfigValue(Key, "framebuffer_width")) != NULL) {
+            if ((Value = FwConfigValue(Key, "framebuffer_width")) != NULL) {
                 FwConfigWidth = FwDisplayDimension(Value);
-            } else if (DisplaySection && (Value = FwConfigValue(Key, "framebuffer_height")) != NULL) {
+            } else if ((Value = FwConfigValue(Key, "framebuffer_height")) != NULL) {
                 FwConfigHeight = FwDisplayDimension(Value);
             }
         }

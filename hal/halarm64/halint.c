@@ -684,7 +684,18 @@ Routine Description:
 
     Psr = HalpDisableInterrupts();
     KiAcquireSpinLock(&HalpSystemInterruptLock);
-    HalpGicPrivateInitialize();
+
+    //
+    // A processor whose own part of the controller is not found cannot take
+    // an interrupt, and the next use of that part was through a null
+    // pointer: the stop says what it is.
+    //
+
+    if (HalpGicPrivateInitialize() == FALSE) {
+        HalDisplayString((PUCHAR)"HAL: a processor has no redistributor among those the firmware describes\n");
+        KeBugCheckEx(HAL_INITIALIZATION_FAILED, 0x61C3, Number, 0, 0);
+    }
+
     HAL_REG(HAL_GICD_ICENABLER(0)) = HAL_GIC_V3 ? ~(ULONG)HAL_GIC_SOFTWARE_VECTORS : 0xFFFFFFFF;
     if (!HAL_GIC_V3) {
         HalpGicProcessor[Number] = HalpGicCurrentProcessor();

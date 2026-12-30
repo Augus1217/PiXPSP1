@@ -97,6 +97,10 @@
 =4 403 1
 +                FwFunctionCharacter = FunctionLookup[Usage - KEY_F1];
 =3 978 3
++            if (Usage == 0x58) {                // (Enter of the keypad: as the Enter key)
++                Usage = 0x28;
++            }
++
 +            if ((Usage < KEY_A) || (Usage > KEY_SLASH)) {
 =4 111 3 12
 +            //

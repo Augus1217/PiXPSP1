@@ -204,8 +204,10 @@ Routine Description:
     // has 1.
     //
 
-    Entry = &Completion[NvmeHead[Queue] % QUEUE_ENTRIES];
     Start = FwGetMicroseconds();
+
+Wait:
+    Entry = &Completion[NvmeHead[Queue] % QUEUE_ENTRIES];
     while ((*(volatile USHORT *)&Entry->Status & 1) != (((NvmeHead[Queue] / QUEUE_ENTRIES) & 1) ^ 1)) {
         if (FwGetMicroseconds() - Start >= NVME_TIMEOUT) {
             NvmeNote("NVMe: command %02lx timed out", Command->Opcode & 0xFF);
@@ -214,6 +216,19 @@ Routine Description:
     }
 
     __dsb(_ARM_BARRIER_SY);                     // the data of the command are read after its completion
+
+    //
+    // A completion that is not this command's is one of a command that
+    // timed out before and was answered late: it is taken off the queue and
+    // the wait goes on for the one that is.
+    //
+
+    if (Entry->CommandId != NvmeNextId) {
+        NvmeHead[Queue] = (USHORT)((NvmeHead[Queue] + 1) % (2 * QUEUE_ENTRIES));
+        NVME_REG(NVME_DOORBELLS + (2 * Queue + 1) * NvmeDoorbellStride) = NvmeHead[Queue] % QUEUE_ENTRIES;
+        goto Wait;
+    }
+
     Status = (USHORT)(Entry->Status >> 1);
     NvmeHead[Queue] = (USHORT)((NvmeHead[Queue] + 1) % (2 * QUEUE_ENTRIES));
     NVME_REG(NVME_DOORBELLS + (2 * Queue + 1) * NvmeDoorbellStride) = NvmeHead[Queue] % QUEUE_ENTRIES;

@@ -102,6 +102,7 @@
         EXPORT  KiSystemServiceRepeat
         EXPORT  KiSystemServiceStartAddress
         EXPORT  KiSystemServiceEndAddress
+        EXPORT  KiSystemServiceGdiTebAccess
         EXPORT  KiSystemServiceExit
         EXPORT  KiExceptionDispatch
 
@@ -553,8 +554,41 @@ KiExceptionDispatch
 50      ldr     w9, [sp, #TrFaultStatus]
         lsr     w9, w9, #26
         cmp     w9, #EC_SVC
-        beq     %F60                            ; the frame of a system service
+        beq     %F55                            ; the frame of a system service
         RESTORE_FLOATING_STATE
+        b       %F60
+
+;
+; A system service leaves the volatile floating registers as the kernel last
+; used them (a copy of memory, a checksum): they are cleared, not handed to
+; the program. (The whole of each register: a write of d clears the rest.)
+;
+
+55
+        fmov    d0, xzr
+        fmov    d1, xzr
+        fmov    d2, xzr
+        fmov    d3, xzr
+        fmov    d4, xzr
+        fmov    d5, xzr
+        fmov    d6, xzr
+        fmov    d7, xzr
+        fmov    d16, xzr
+        fmov    d17, xzr
+        fmov    d18, xzr
+        fmov    d19, xzr
+        fmov    d20, xzr
+        fmov    d21, xzr
+        fmov    d22, xzr
+        fmov    d23, xzr
+        fmov    d24, xzr
+        fmov    d25, xzr
+        fmov    d26, xzr
+        fmov    d27, xzr
+        fmov    d28, xzr
+        fmov    d29, xzr
+        fmov    d30, xzr
+        fmov    d31, xzr
 60      ldr     w9, [sp, #TrFpcr]
         msr     FPCR, x9
         ldr     w9, [sp, #TrFpsr]
@@ -705,6 +739,15 @@ KiSystemServiceRepeat
         cmp     w25, #SERVICE_TABLE_TEST
         bne     %F10                            ; not a Win32k service
         ldr     x0, [x21, #ThTeb]
+
+;
+; (The TEB is the program's memory: a read of it that cannot be satisfied, a
+; paging error, completes the service with the status, as a fault of the
+; argument copy below does and as the x86 dispatcher does at this read.)
+;
+
+KiSystemServiceGdiTebAccess
+
         ldr     w0, [x0, #TeGdiBatchCount]
         cbz     w0, %F10                        ; no GDI calls batched
         ldr     x0, =KeGdiFlushUserBatch

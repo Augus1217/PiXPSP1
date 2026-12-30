@@ -16,8 +16,17 @@
 +FwpAddDescriptor (
 =1 233 4
 +{
-+    PFW_MEMORY_DESCRIPTOR Descriptor = &FwMemoryTable[FwMemoryFree++];
++    PFW_MEMORY_DESCRIPTOR Descriptor;
 +
++    //
++    // A full table takes no more: the range is not described, which keeps it
++    // from Windows, where a descriptor behind the table had been written
++    // over what follows it.
++    //
++
++    if (FwMemoryFree >= FW_MEMORY_TABLE_SIZE) {
+=1 342 3 4
++    Descriptor = &FwMemoryTable[FwMemoryFree++];
 +    Descriptor->MemoryEntry.MemoryType = MemoryType;
 +    Descriptor->MemoryEntry.BasePage = BasePage;
 +    Descriptor->MemoryEntry.PageCount = PageCount;

@@ -130,7 +130,13 @@
 =1 347 22
 =3 430 4
 =1 377 4
-=1 400 11
++    // The record goes to the stack of the program whole: what the frames do
++    // not fill (the debug registers) is not to be what the kernel's stack
++    // held.
++    //
++
++    RtlZeroMemory(&ContextFrame, sizeof(ContextFrame));
+=1 398 13
 =1 428 21
 =3 436 4
 =3 444 16

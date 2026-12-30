@@ -152,9 +152,23 @@ Arguments:
     __isb(_ARM64_BARRIER_SY);
     Ccsidr = _ReadStatusReg(ARM64_CCSIDR_EL1);
     *FillSize = 1 << ((ULONG)(Ccsidr & 7) + 4);
-    *Size = *FillSize *
-            (((ULONG)(Ccsidr >> 3) & 0x3ff) + 1) *
-            (((ULONG)(Ccsidr >> 13) & 0x7fff) + 1);
+
+    //
+    // (A processor with the wide format of the register, ID_AA64MMFR2_EL1
+    // bits 20-23 not zero, has the ways in 21 bits and the sets in 24, from
+    // bit 32 up.)
+    //
+
+    if (((_ReadStatusReg(ARM64_SYSREG(3, 0, 0, 7, 2)) >> 20) & 0xf) != 0) {
+        *Size = *FillSize *
+                (((ULONG)(Ccsidr >> 3) & 0x1fffff) + 1) *
+                (((ULONG)(Ccsidr >> 32) & 0xffffff) + 1);
+
+    } else {
+        *Size = *FillSize *
+                (((ULONG)(Ccsidr >> 3) & 0x3ff) + 1) *
+                (((ULONG)(Ccsidr >> 13) & 0x7fff) + 1);
+    }
 }
 
 

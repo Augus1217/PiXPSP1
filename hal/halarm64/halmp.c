@@ -197,7 +197,8 @@ Return Value:
                 sprintf(Text, "Pi 5 HAL: PSCI CPU_ON %lx\n", (ULONG)HalpProcessorMpidr[HalpNextProcessor]);
                 HalpSerialOutput(Text);
             }
-            Result = HalpPsciCall(PSCI_CPU_ON,
+            Result = (HalpPsciPresent == FALSE) ? (ULONG64)-1 :     // (no power interface: "not supported")
+                     HalpPsciCall(PSCI_CPU_ON,
                                   HalpProcessorMpidr[HalpNextProcessor] & HAL_MPIDR_AFFINITY,
                                   Entry,
                                   (ULONG64)MmGetPhysicalAddress(&HalpStartBlock).QuadPart,

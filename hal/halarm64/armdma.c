@@ -305,6 +305,20 @@ Routine Description:
             Run = Remaining;
         }
 
+        //
+        // (An MDL with nothing in it has no element: none was counted for
+        // it, and one more than was allocated would be written.)
+        //
+
+        if (Run == 0) {
+            Mdl = Mdl->Next;
+            if (Mdl != NULL) {
+                Va = (PUCHAR)MmGetMdlVirtualAddress(Mdl);
+            }
+
+            continue;
+        }
+
         ScatterGather->List.Elements[Count].Address = IoMapTransfer((PADAPTER_OBJECT)DmaAdapter,
                                                                     Mdl,
                                                                     NULL,

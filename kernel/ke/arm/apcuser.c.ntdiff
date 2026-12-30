@@ -6,7 +6,14 @@
 =1 17 5
 =1 24 3
 +
-=2 32 65
+=1 28 45
++    // The record goes to the stack of the program whole: what the frames do
++    // not fill (the debug registers) is not to be what the kernel's stack
++    // held.
++    //
++
++    RtlZeroMemory(&ContextRecord, sizeof(ContextRecord));
+=2 75 22
 +        UserStack = (ContextRecord.Sp & (~15)) - Length;
 =1 94 10
 +        // Set the address of the user APC routine, the APC parameters, and

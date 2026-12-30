@@ -645,6 +645,15 @@ KiSystemServiceRepeat
         cmp     r1, #SERVICE_TABLE_TEST
         bne     %F10                            ; not a Win32k service
         ldr     r0, [r6, #ThTeb]
+
+;
+; (The TEB is the program's memory: a read of it that cannot be satisfied, a
+; paging error, completes the service with the status, as a fault of the
+; argument copy below does and as the x86 dispatcher does at this read.)
+;
+
+        EXPORT  KiSystemServiceGdiTebAccess
+KiSystemServiceGdiTebAccess
         ldr     r0, [r0, #TeGdiBatchCount]
         cmp     r0, #0
         beq     %F10                            ; no GDI calls batched
@@ -700,6 +709,37 @@ KiSystemServiceExit
         strb    r3, [r6, #ThPreviousMode]       ; restore the old previous mode
         ldr     r3, [r4, #TrTrapFrame]
         str     r3, [r6, #ThTrapFrame]          ; restore the old trap frame address
+
+;
+; A system service leaves the volatile floating registers as the kernel last
+; used them: they are cleared, not handed to the program.
+;
+
+        movs    r1, #0
+        vmov    d0, r1, r1
+        vmov    d1, r1, r1
+        vmov    d2, r1, r1
+        vmov    d3, r1, r1
+        vmov    d4, r1, r1
+        vmov    d5, r1, r1
+        vmov    d6, r1, r1
+        vmov    d7, r1, r1
+        vmov    d16, r1, r1
+        vmov    d17, r1, r1
+        vmov    d18, r1, r1
+        vmov    d19, r1, r1
+        vmov    d20, r1, r1
+        vmov    d21, r1, r1
+        vmov    d22, r1, r1
+        vmov    d23, r1, r1
+        vmov    d24, r1, r1
+        vmov    d25, r1, r1
+        vmov    d26, r1, r1
+        vmov    d27, r1, r1
+        vmov    d28, r1, r1
+        vmov    d29, r1, r1
+        vmov    d30, r1, r1
+        vmov    d31, r1, r1
         add     sp, sp, #TrapFrameArguments
         vpop    {d8-d15}
         pop     {r4-r11}

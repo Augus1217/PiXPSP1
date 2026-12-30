@@ -415,8 +415,9 @@ Return Value:
             (Block->FrameBufferPixelsPerScanLine < Block->FrameBufferWidth) ||
             (((ULONG64)Block->FrameBufferPixelsPerScanLine * Block->FrameBufferHeight * 4) >
                 Block->FrameBufferSize) ||
-            ((Block->FrameBufferSize + (Block->FrameBufferBase & (PAGE_SIZE - 1))) >
-                HAL_FRAME_BUFFER_MAXIMUM)) {
+            ((((ULONG64)Block->FrameBufferPixelsPerScanLine * Block->FrameBufferHeight * 4) +
+              (Block->FrameBufferBase & (PAGE_SIZE - 1))) >     // (what the mode needs, as the HAL maps it:
+                HAL_FRAME_BUFFER_MAXIMUM)) {                    //  a firmware may report all its video memory)
 
             return FALSE;
         }

@@ -177,7 +177,7 @@ Return Value:
         // the clock.
         //
 
-        KeSetTimeIncrement(100000, 100000);
+        KeSetTimeIncrement(100000, 10000);        // (ten milliseconds, down to one: halclock.c)
         HalInitPnpDriver = HaliInitPnpDriver;
         HalGetDmaAdapter = HaliGetDmaAdapter;
         HalGetInterruptTranslator = HaliGetInterruptTranslator;
@@ -271,6 +271,17 @@ Arguments:
     HalpDisableInterrupts();
     if (HalpRaspberryPi && !HalpBcm2712) {
         HalpRaspberryPiReset((BOOLEAN)((Routine != HalRestartRoutine) && (Routine != HalRebootRoutine)));
+        for (;;) {
+        }
+    }
+
+    //
+    // A halt is a halt: the machine stays as it is, with its last message,
+    // where it was reset as for a restart. Without the firmware's power
+    // interface there is nothing to call.
+    //
+
+    if ((Routine == HalHaltRoutine) || (HalpPsciPresent == FALSE)) {
         for (;;) {
         }
     }

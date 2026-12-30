@@ -458,6 +458,22 @@ Return Value:
         KeStallExecutionProcessor(100);
     }
 
+    //
+    // The processor did not leave the firmware in the time it is given: the
+    // request is taken back, so that one that comes late finds nothing to
+    // start with (it ran on, with FALSE returned here and the start block
+    // given to the next). One that read the request just before this still
+    // comes; it says so itself and is counted then.
+    //
+
+    BootStatus = RestartBlock->BootStatus;
+    if (BootStatus.ProcessorRunning != 0) {
+        return TRUE;
+    }
+
+    BootStatus.ProcessorStart = 0;
+    RestartBlock->BootStatus = BootStatus;
+    __dsb(_ARM64_BARRIER_SY);
     return FALSE;
 }
 

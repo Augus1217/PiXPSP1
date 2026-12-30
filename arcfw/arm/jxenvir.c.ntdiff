@@ -222,6 +222,17 @@
 +    //
 =1 290 2
 +        Count = ValueIndex + strlen(&Environment[ValueIndex]) + 1 - VariableIndex;
++
++        //
++        // (A new value that will not fit leaves the old one: it was removed
++        // first, and lost.)
++        //
++
++        if ((*Value != 0) &&
++            (TopOfEnvironment - Count + strlen(Variable) + strlen(Value) + 3 > LENGTH_OF_ENVIRONMENT)) {
++            return ENOSPC;
++        }
++
 +        memmove(&Environment[VariableIndex],
 +                &Environment[VariableIndex + Count],
 +                TopOfEnvironment - (VariableIndex + Count));
@@ -294,10 +305,7 @@
 +    // lists the USB devices found.
 +    //
 +
-+    if (FwBcm2712 && DisplayOutput && !UsbKeyboardPresent()) {
-+        FwEnvironmentChange("CONSOLEIN", "multi(0)serial(0)");
-+        FwEnvironmentChange("CONSOLEOUT", "multi()video()monitor()console()");
-+    } else if (DisplayOutput && UsbKeyboardPresent()) {
++    if (DisplayOutput && UsbKeyboardPresent()) {
 +        FwEnvironmentChange("CONSOLEIN", "multi()key()keyboard()console()");
 +        FwEnvironmentChange("CONSOLEOUT", "multi()video()monitor()console()");
 +    } else {

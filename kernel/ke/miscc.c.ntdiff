@@ -1,6 +1,18 @@
 #ntdiff nt/base/ntos/ke/miscc.c
 #sha256 cd1dce0a377c8d65ea6d756eb3fe3fd168421f1a017f0040a452991a69cf46e3
-#crlf
-=1 1 725
+=1 1 407
++
++#if defined(_ARM64_)
++
++    //
++    // (One store of the low and first high part, as the clock interrupt
++    // makes it: the time is read as one quantity on this machine.)
++    //
++
++    *(volatile LONG64 *)&SharedUserData->SystemTime = NewTime->QuadPart;
+=1 729 3
+=1 408 3
++#endif
+=1 410 316
 +#if defined(_AMD64_) || defined(_IA64_) || defined(_ARM64_)
 =1 727 448

@@ -242,6 +242,19 @@
 +    if (Entry != NULL) {
 +        Size = strlen((PCHAR)Entry) + 1;
 +        Used = HalpEnvironmentLength();
++
++        //
++        // (A new value that will not fit leaves the old one: it was removed
++        // first, and lost.)
++        //
++
++        if ((*Value != 0) &&
++            (Used - Size + strlen(Variable) + 1 + strlen(Value) + 1 + 1 > LENGTH_OF_ENVIRONMENT)) {
++
++            KeReleaseSpinLock(&HalpEnvironmentLock, OldIrql);
++            return ENOMEM;
++        }
++
 +        RtlMoveMemory(Entry, Entry + Size, Used + 1 - (Entry + Size - HalpEnvironment));
 =1 162 3
 +    // Append the new definition, the name in upper case, as the firmware keeps

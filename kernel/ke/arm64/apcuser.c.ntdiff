@@ -8,6 +8,14 @@
 +
 =1 28 42
 +    ULONG64 UserStack;
++
++    //
++    // The record goes to the stack of the program whole: what the frames do
++    // not fill (the debug registers) is not to be what the kernel's stack
++    // held.
++    //
++
++    RtlZeroMemory(&ContextRecord, sizeof(ContextRecord));
 =2 75 22
 +        UserStack = (ContextRecord.Sp & (~15)) - Length;
 =1 94 6

@@ -227,6 +227,7 @@ Return Value:
     PULONG64 Level;
     ULONG Index;
     ULONG i;
+    BOOLEAN Block;
 
     for (Address = Physical & ~(ULONG64)(PAGE_SIZE - 1); Address < End; Address += PAGE_SIZE) {
         if ((Address >> 47) != 0) {
@@ -234,8 +235,36 @@ Return Value:
         }
 
         Level = HalpTableOf(Table);
+        Block = FALSE;
         for (i = 0; (i < 3) && (Level != NULL); i += 1) {
             Index = (ULONG)((Address >> Shifts[i]) & 0x1ff);
+
+            //
+            // Two megabytes at once where the range has them whole: a block
+            // entry, and no table of pages. (With pages alone a firmware
+            // whose run-time regions are large, a PCI configuration window
+            // of 256 MB, used up the tables there are, and with them those
+            // for the start of the other processors.)
+            //
+
+            if (i == 2) {
+                if ((Level[Index] & 3) == 1) {
+                    Block = TRUE;
+                    break;
+                }
+
+                if ((Level[Index] == 0) &&
+                    ((Address & 0x1FFFFF) == 0) &&
+                    ((End - Address) >= 0x200000)) {
+
+                    Level[Index] = Address |
+                                   (((Device != FALSE) ? HAL_DEVICE_ENTRY : HAL_MEMORY_ENTRY) & ~2UI64);
+                    Address += 0x200000 - PAGE_SIZE;
+                    Block = TRUE;
+                    break;
+                }
+            }
+
             if (Level[Index] == 0) {
                 if (HalpNewTable(&Next) == NULL) {
                     return FALSE;
@@ -245,6 +274,10 @@ Return Value:
             }
 
             Level = HalpTableOf(Level[Index] & HAL_ENTRY_ADDRESS);
+        }
+
+        if (Block) {
+            continue;
         }
 
         if (Level == NULL) {

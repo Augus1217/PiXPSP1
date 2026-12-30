@@ -26,6 +26,7 @@ Environment:
 #include <stdio.h>
 
 #define HAL_CLOCK_INCREMENT 100000              // ten milliseconds, in units of 100 ns
+#define HAL_MINIMUM_INCREMENT 10000             // one
 
 ULONG HalpClockVector;
 
@@ -92,6 +93,18 @@ Routine Description:
 static ULONG64 HalpCounterFrequency;
 static ULONG64 HalpClockInterval;
 
+//
+// The time a tick stands for, in units of 100 ns: of the interval that is
+// running, of the one the timer was last set for, and one asked for
+// (HalSetTimeIncrement) that the next interrupt of the first processor
+// takes up, with its length in counts of the counter.
+//
+
+static ULONG HalpCurrentIncrement = HAL_CLOCK_INCREMENT;
+static ULONG HalpNextIncrement = HAL_CLOCK_INCREMENT;
+static ULONG HalpNewIncrement;
+static ULONG64 HalpNewInterval;
+
 
 VOID
 HalpClockInterrupt (
@@ -117,6 +130,12 @@ Routine Description:
     UNREFERENCED_PARAMETER(Routine);
 
     __isb(_ARM64_BARRIER_SY);
+    if ((PCR->Number == 0) && (HalpNewIncrement != 0)) {
+        HalpClockInterval = HalpNewInterval;
+        HalpNextIncrement = HalpNewIncrement;
+        HalpNewIncrement = 0;
+    }
+
     Next = _ReadStatusReg(HAL_CNTV_CVAL_EL0) + HalpClockInterval;
     Now = _ReadStatusReg(HAL_CNTVCT_EL0);
     if (Next <= Now) {
@@ -155,7 +174,18 @@ Routine Description:
                 HalpTraceWhere(TrapFrame, 0);
             }
         }
-        KeUpdateSystemTime(TrapFrame, HAL_CLOCK_INCREMENT);
+
+        //
+        // (The tick that ended was as long as the timer was set for one
+        // interrupt ago; the one that begins is as long as it was set now.)
+        //
+
+        {
+            ULONG Increment = HalpCurrentIncrement;
+
+            HalpCurrentIncrement = HalpNextIncrement;
+            KeUpdateSystemTime(TrapFrame, Increment);
+        }
 
     } else {
         if (HalpVmwareTrace) {
@@ -287,7 +317,7 @@ Routine Description:
 
     This function is called to set the clock interrupt rate to the frequency
     required by the specified time increment value. The clock of this HAL
-    has one rate.
+    takes the new rate at its next interrupt.
 
 Return Value:
 
@@ -296,9 +326,27 @@ Return Value:
 --*/
 
 {
-    UNREFERENCED_PARAMETER(DesiredIncrement);
+    KIRQL OldIrql;
 
-    return HAL_CLOCK_INCREMENT;
+    //
+    // One to ten milliseconds, in whole milliseconds, as the 32-bit HAL
+    // gives them (a multimedia timer asks for one).
+    //
+
+    if (DesiredIncrement < HAL_MINIMUM_INCREMENT) {
+        DesiredIncrement = HAL_MINIMUM_INCREMENT;
+    }
+
+    if (DesiredIncrement > HAL_CLOCK_INCREMENT) {
+        DesiredIncrement = HAL_CLOCK_INCREMENT;
+    }
+
+    DesiredIncrement -= DesiredIncrement % HAL_MINIMUM_INCREMENT;
+    KeRaiseIrql(HIGH_LEVEL, &OldIrql);
+    HalpNewInterval = (HalpCounterFrequency * DesiredIncrement) / 10000000;
+    HalpNewIncrement = DesiredIncrement;
+    KeLowerIrql(OldIrql);
+    return DesiredIncrement;
 }
 
 

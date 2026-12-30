@@ -1183,6 +1183,7 @@ Arguments:
     ULONG64 Base;
     ULONG64 Limit;
     BOOLEAN Wide;
+    USHORT Command;
 
     for (Device = 0; Device < PCI_MAX_DEVICES; Device += 1) {
         for (Function = 0; Function < PCI_MAX_FUNCTION; Function += 1) {
@@ -1210,10 +1211,29 @@ Arguments:
                 High = (Wide && (Index + 1 < Count)) ? Config.u.type0.BaseAddresses[Index + 1] : 0;
                 Base = ((ULONG64)High << 32) | (Low & ~0xFUL);
                 if (Base != 0) {
+
+                    //
+                    // The size is read with the device's memory decoding
+                    // off: with ones in the register and decoding on, the
+                    // device answers at the top of the address space for a
+                    // moment, over whatever is there.
+                    //
+
+                    Command = Config.Command & ~PCI_ENABLE_MEMORY_SPACE;
+                    if (Command != Config.Command) {
+                        HalpPciWriteConfig(Bus, Device, Function, &Command,
+                                           FIELD_OFFSET(PCI_COMMON_CONFIG, Command), sizeof(USHORT));
+                    }
+
                     Ones = 0xFFFFFFFF;
                     HalpPciWriteConfig(Bus, Device, Function, &Ones, Offset, sizeof(ULONG));
                     HalpPciReadConfig(Bus, Device, Function, &Mask, Offset, sizeof(ULONG));
                     HalpPciWriteConfig(Bus, Device, Function, &Low, Offset, sizeof(ULONG));
+                    if (Command != Config.Command) {
+                        HalpPciWriteConfig(Bus, Device, Function, &Config.Command,
+                                           FIELD_OFFSET(PCI_COMMON_CONFIG, Command), sizeof(USHORT));
+                    }
+
                     Mask &= ~0xFUL;
                     if (Mask != 0) {
                         HalpPciNoteMemory(Base, (ULONG64)(~Mask + 1));
@@ -1571,7 +1591,10 @@ Return Value:
         }
 
         Bytes = HalpAmlLength(Dsdt + Offset + 1, End - Offset - 1, &Inner);
-        if ((Bytes == 0) || (Offset + 1 + Inner > End) || (Dsdt[Offset + 1 + Bytes] != 4)) {
+        if ((Bytes == 0) ||
+            (Inner < Bytes + 1) ||              // (a length that does not hold its own header and count)
+            (Offset + 1 + Inner > End) ||
+            (Dsdt[Offset + 1 + Bytes] != 4)) {
             break;
         }
 

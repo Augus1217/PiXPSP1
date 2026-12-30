@@ -790,6 +790,19 @@ Routine Description:
     //
 
     Previous = Table[L2_INDEX(VirtualAddress)];
+    if ((Previous != 0) && (((Previous ^ Descriptor) & ~(PAGE_SIZE - 1)) != 0)) {
+
+        //
+        // Another page under the address: the descriptor is made invalid and
+        // the TB purged before the new one is there, as the architecture
+        // asks. A processor that misses in between comes to KiFillTb and
+        // waits for the TB lock, which is held here.
+        //
+
+        Table[L2_INDEX(VirtualAddress)] = 0;
+        KiInvalidateTbEntry(VirtualAddress);
+    }
+
     Table[L2_INDEX(VirtualAddress)] = Descriptor;
     if (Previous != 0) {
         KiInvalidateTbEntry(VirtualAddress);

@@ -39,6 +39,7 @@ Abstract:
 #define RP1_PADS_BANK2          0x0F8000
 #define RP1_BLOCK_SIZE          0x4000
 
+#define CLK_SYS_CTRL            0x14            // the system clock of the RP1: enabled whenever it runs
 #define CLK_PWM1_CTRL           0x84
 #define CLK_PWM1_DIV_INT        0x88
 #define CLK_PWM1_DIV_FRAC       0x8C
@@ -261,6 +262,11 @@ Routine Description:
     // An RP1 that does not answer (its clock manager reads as zero where the
     // system clock's control is): nothing is touched.
     //
+
+    if (FAN_READ(HalpFanClocks, CLK_SYS_CTRL) == 0) {
+        HalpSerialOutput("Pi 5 HAL: the RP1 does not answer, fan control not started\n");
+        return;
+    }
 
     FAN_WRITE(HalpFanClocks, CLK_PWM1_DIV_INT, 1);
     FAN_WRITE(HalpFanClocks, CLK_PWM1_DIV_FRAC, 0);

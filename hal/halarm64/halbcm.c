@@ -84,6 +84,7 @@ static ULONG HalpBcmRequested[BCM_BANKS];
 static ULONG HalpBcmLevelSources[HIGH_LEVEL + 1][BCM_BANKS];
 static ULONG HalpBcmLocalEnabled;
 static ULONG HalpBcmLocalMasked[MAXIMUM_PROCESSORS];
+static UCHAR HalpBcmCoreOf[MAXIMUM_PROCESSORS];       // the core of a processor number (MPIDR)
 
 #define BCM_LOWEST(Bits) (31 - _CountLeadingZeros((Bits) & (0 - (Bits))))
 
@@ -173,11 +174,11 @@ Routine Description:
     ULONG Number = PCR->Number;
 
     if ((Local & BCM_LOCAL_IPI) != 0) {
-        HAL_REG(BCM_CORE_MBOX_CTL(Number)) = Enable ? BCM_MBOX_CTL_MAILBOX0 : 0;
+        HAL_REG(BCM_CORE_MBOX_CTL(HalpBcmCoreOf[Number])) = Enable ? BCM_MBOX_CTL_MAILBOX0 : 0;
     }
 
     if ((Local & BCM_LOCAL_CLOCK) != 0) {
-        HAL_REG(BCM_CORE_TIMER_CTL(Number)) = Enable ? BCM_TIMER_CTL_CNTV_IRQ : 0;
+        HAL_REG(BCM_CORE_TIMER_CTL(HalpBcmCoreOf[Number])) = Enable ? BCM_TIMER_CTL_CNTV_IRQ : 0;
     }
 }
 
@@ -207,7 +208,7 @@ Return Value:
 {
 
     ULONG Number = PCR->Number;
-    ULONG Source = HAL_REG(BCM_CORE_IRQ_SRC(Number));
+    ULONG Source = HAL_REG(BCM_CORE_IRQ_SRC(HalpBcmCoreOf[Number]));
     PHALP_INTERRUPT_ROUTINE Service;
     KIRQL OldIrql;
     KIRQL Irql;
@@ -243,7 +244,7 @@ Return Value:
     //
 
     if (Local == BCM_LOCAL_IPI) {
-        HAL_REG(BCM_CORE_MBOX_CLR(Number)) = 0xFFFFFFFF;
+        HAL_REG(BCM_CORE_MBOX_CLR(HalpBcmCoreOf[Number])) = 0xFFFFFFFF;
         __dsb(_ARM64_BARRIER_SY);
     }
 
@@ -288,7 +289,7 @@ Routine Description:
     UNREFERENCED_PARAMETER(Routine);
 
     if (HalpBcmLocalDispatch(TrapFrame) ||
-        ((HAL_REG(BCM_CORE_IRQ_SRC(PCR->Number)) & BCM_IRQ_SRC_GPU) == 0)) {
+        ((HAL_REG(BCM_CORE_IRQ_SRC(HalpBcmCoreOf[PCR->Number])) & BCM_IRQ_SRC_GPU) == 0)) {
         return;
     }
 
@@ -427,9 +428,17 @@ Routine Description:
     ULONG Number = Pcr->Number;
     ULONG Irql;
 
-    HAL_REG(BCM_CORE_TIMER_CTL(Number)) = 0;
-    HAL_REG(BCM_CORE_MBOX_CTL(Number)) = 0;
-    HAL_REG(BCM_CORE_MBOX_CLR(Number)) = 0xFFFFFFFF;
+    //
+    // The registers of a core are found by the core's own number, which is
+    // not the number Windows gave the processor when a core before it did
+    // not start.
+    //
+
+    HalpBcmCoreOf[Number] = (UCHAR)(_ReadStatusReg(ARM64_SYSREG(3, 0, 0, 0, 5)) & 3);
+
+    HAL_REG(BCM_CORE_TIMER_CTL(HalpBcmCoreOf[Number])) = 0;
+    HAL_REG(BCM_CORE_MBOX_CTL(HalpBcmCoreOf[Number])) = 0;
+    HAL_REG(BCM_CORE_MBOX_CLR(HalpBcmCoreOf[Number])) = 0xFFFFFFFF;
     HalpBcmLocalMasked[Number] = 0;
 
     Pcr->InterruptRoutine[IRQ_VECTOR] = (PKINTERRUPT_ROUTINE)HalpBcmInterruptDispatch;
@@ -549,7 +558,7 @@ Routine Description:
 
     for (Number = 0; (Number < MAXIMUM_PROCESSORS) && (Mask != 0); Number += 1, Mask >>= 1) {
         if ((Mask & 1) != 0) {
-            HAL_REG(BCM_CORE_MBOX_SET(Number)) = 1;
+            HAL_REG(BCM_CORE_MBOX_SET(HalpBcmCoreOf[Number])) = 1;
         }
     }
 }

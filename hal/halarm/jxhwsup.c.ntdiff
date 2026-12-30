@@ -167,7 +167,17 @@
 +
 +    if (Mapped < *Length) {
 +        *Length = Mapped;
-+    }
+=1 178 3
++    // (A device of the internal bus sees the first gigabyte of memory, at
++    // the bus's base. A page beyond it, on a Pi 4, has no address there, and
++    // the address made here for one names another page. Nothing uses such
++    // an address today: the SCSI port driver asks for the addresses of every
++    // transfer of bcmemmc, whose pages are anywhere, and bcmemmc makes its
++    // own list and goes through its own buffer. So this cannot stop the
++    // system for such a page, which was tried on 2026-12-30 and stopped
++    // every Pi 4 with more than a gigabyte at its first read of the card.
++    // What is missing is map registers with buffers below the limit: GAPS.)
++    //
 +
 +    LogicalAddress.HighPart = 0;
 +    LogicalAddress.LowPart = AdapterObject->BusMemoryBase | ((PageFrame[0] << PAGE_SHIFT) + Offset);
@@ -180,11 +190,21 @@
 =1 150 3
 +    TRUE - No errors are detected so the transfer must succeed.
 =2 766 5
-+    UNREFERENCED_PARAMETER(Mdl);
 +    UNREFERENCED_PARAMETER(MapRegisterBase);
 +    UNREFERENCED_PARAMETER(CurrentVa);
 =2 771 1
-+    UNREFERENCED_PARAMETER(WriteToDevice);
++
++    //
++    // A device of the Raspberry Pi writes to memory behind the caches. A
++    // driver sweeps its buffer before the transfer (KeFlushIoBuffers); what
++    // the processor fetched of it ahead while the device wrote is stale, and
++    // is dropped here, after the transfer. The port's own drivers do it
++    // themselves; this is for one that relies on the HAL, as it may.
++    //
++
++    if ((WriteToDevice == FALSE) && (Mdl != NULL)) {
++        HalFlushIoBuffers(Mdl, TRUE, TRUE);
++    }
 =2 3416 3
 +
 =1 2589 4

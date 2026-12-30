@@ -25,6 +25,8 @@
 #include "ksarm64.h"
 #include "kxarm64.h"
 
+#define EC_SVC 0x15                             // the syndrome class of a system service (trap.asm)
+
         IMPORT  KeUserCallbackDispatcher
         IMPORT  KiTrapExit
         IMPORT  MmGrowKernelStack
@@ -145,6 +147,16 @@
         ldr     x0, =KeUserCallbackDispatcher
         ldr     x0, [x0]
         str     x0, [x24, #TrPc]                ; continue at the user callback dispatcher
+
+;
+; The new frame is one of a system service, whatever the one copied was (a
+; set context can have made it a full frame): its floating registers were not
+; copied, and the exit must not load them.
+;
+
+        mov     w0, #EC_SVC
+        lsl     w0, w0, #26
+        str     w0, [x24, #TrFaultStatus]
         strb    wzr, [x24, #TrExceptionActive]
         strb    wzr, [x24, #TrOldIrql]
         str     xzr, [x24, #TrFaultAddress]

@@ -205,11 +205,21 @@
 =1 150 3
 +    TRUE - No errors are detected so the transfer must succeed.
 =2 766 5
-+    UNREFERENCED_PARAMETER(Mdl);
 +    UNREFERENCED_PARAMETER(MapRegisterBase);
 +    UNREFERENCED_PARAMETER(CurrentVa);
 =2 771 1
-+    UNREFERENCED_PARAMETER(WriteToDevice);
++
++    //
++    // A device of the Raspberry Pi writes to memory behind the caches. A
++    // driver sweeps its buffer before the transfer (KeFlushIoBuffers); what
++    // the processor fetched of it ahead while the device wrote is stale, and
++    // is dropped here, after the transfer. The port's own drivers do it
++    // themselves; this is for one that relies on the HAL, as it may.
++    //
++
++    if ((WriteToDevice == FALSE) && (Mdl != NULL) && HalpRaspberryPi) {
++        HalFlushIoBuffers(Mdl, TRUE, TRUE);
++    }
 =2 3416 3
 +
 =1 2589 4
