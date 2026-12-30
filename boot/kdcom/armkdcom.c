@@ -195,8 +195,12 @@ Arguments:
 
     Divisor = (UART_CLOCK * 4 + Rate / 2) / Rate;
 
-    while ((REG(Port, UART_FR) & FR_BUSY) != 0) {
-        NOTHING;
+    {
+        ULONG Poll;
+
+        for (Poll = 0; ((REG(Port, UART_FR) & FR_BUSY) != 0) && (Poll < 1000000); Poll += 1) {  // (not for ever)
+            NOTHING;
+        }
     }
 
     REG(Port, UART_CR) = 0;

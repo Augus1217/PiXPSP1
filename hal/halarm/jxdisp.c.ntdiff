@@ -62,14 +62,27 @@
 +    IN PUCHAR String
 +    )
 +{
++    ULONG Poll;
++
++    //
++    // (The waits for room have an end: a port that does not drain, its clock
++    // off, loses the text and does not hold the system.)
++    //
++
 +    for (; *String != 0; String += 1) {
 +        if (*String == '\n') {
-+            while ((HAL_REG(HAL_UART_BASE + 0x18) & 0x20) != 0) {
++            for (Poll = 0; (HAL_REG(HAL_UART_BASE + 0x18) & 0x20) != 0; Poll += 1) {
++                if (Poll == 1000000) {
++                    return;
++                }
 +            }
 +            HAL_REG(HAL_UART_BASE) = '\r';
 +        }
 +
-+        while ((HAL_REG(HAL_UART_BASE + 0x18) & 0x20) != 0) {
++        for (Poll = 0; (HAL_REG(HAL_UART_BASE + 0x18) & 0x20) != 0; Poll += 1) {
++            if (Poll == 1000000) {
++                return;
++            }
 +        }
 +        HAL_REG(HAL_UART_BASE) = *String;
 =1 298 3 -4

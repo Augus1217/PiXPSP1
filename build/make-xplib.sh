@@ -378,6 +378,13 @@ case $COMP in base/crts/*) CLOPTS="$CLOPTS -Oi-" ;; esac
 # COM initialized on the thread of setup, and the shortcuts of six INFs failed after it. /GX of the compiler of
 # XP also caught system exceptions in catch (...), and XP code counts on it: -EHa on the compiler of today.)
 [ -z "$(macro USE_NATIVE_EH | tr -d " ")" ] || CLOPTS="$CLOPTS -EHa"
+# The kernel and the HAL with volatile as the compilers of Microsoft had it when XP was written: every access of a
+# volatile object is made in order, a load acquires and a store releases. The compilers for ARM give the volatile
+# of ISO by default, which orders nothing, and the code of XP (written for the x86, and for IA64 whose compiler
+# ordered them) counts on the order in places nobody has listed (docs/REVIEW-KERNEL-HAL.md, B5; the non-blocking
+# queue was one). The x86 compiler has it this way already. (No apostrophe in these lines: they are inside a
+# quoted script, and one ends the quotation.)
+case $COMP in base/ntos/*|base/hals/*) [ "$A" = i386 ] || CLOPTS="$CLOPTS -volatile:ms" ;; esac
 DIR=/tmp/xplib; rm -rf $DIR; mkdir -p $DIR
 : > $DIR/start
 OUT=/work/RASPI/obj/xp/lib/$COMP; mkdir -p $OUT

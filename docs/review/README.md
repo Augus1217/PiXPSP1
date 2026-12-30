@@ -7,7 +7,7 @@ each finding. Line numbers in the reports are those of the day they were written
 | Batch | What | Reports | State |
 |---|---|---|---|
 | 1 | kernel, HAL, loader, firmware | [`batch1-kernel.md`](batch1-kernel.md), [`batch1-hal-boot.md`](batch1-hal-boot.md) | fixed in part, see below |
-| 2 | drivers | | not begun |
+| 2 | drivers | `~/pixp-build/logs/review/batch2-drivers.md` until its fixes are in | read: 35 findings, fixes begun |
 | 3 | build system, scripts, tools | | not begun |
 | 4 | user mode base: ntdll, kernel32, WOW64, C run-time, setup | | not begun |
 | 5 | the rest of user mode | | not begun |
@@ -36,6 +36,9 @@ One fix was taken out again after its run: a stop in the 32-bit `IoMapTransfer` 
 cannot address (finding 29) stopped the emulated Pi 4 at its first read of the card, because the SCSI port driver
 asks for the addresses of every transfer and bcmemmc does not use them.
 
+A third pass the same day: the whole kernel and both HALs built anew with `-volatile:ms`, the last serial waits
+bounded; both ports run again (desktop, four processors, `traptest`).
+
 ### Kernel
 
 | # | Finding | State |
@@ -48,11 +51,11 @@ asks for the addresses of every transfer and bcmemmc does not use them.
 | 6 | ARM64: time read whole and written in halves | fixed (`ke/arm64/clock.c`, and `KeSetSystemTime` in `ke/miscc.c`) |
 | 7 | 32 bits: breakpoint word read without protection | fixed (`ke/arm/trapc.c`); `traptest bkpt` |
 | 8 | 32 bits: a no-execute fault refilled without end | fixed (`ke/arm/tbarm.c`, `trap.asm`); `traptest xn` |
-| 9 | Non-blocking queue: loads not ordered | fixed: a barrier after each (`ex/nbqueue.c`). The build option `/volatile:iso` for all of the kernel is **open** (B5 of `../REVIEW-KERNEL-HAL.md`) |
+| 9 | Non-blocking queue: loads not ordered | fixed: a barrier after each (`ex/nbqueue.c`), and the kernel and both HALs are built with `-volatile:ms` (`build/make-xplib.sh`), which orders every volatile access as the compilers XP was written for did (B5 of `../REVIEW-KERNEL-HAL.md`) |
 | 10 | 32 bits: exclusive access continues across an exception | fixed: `clrex` on every return (`ke/arm/trap.asm`) |
 | 11 | A user-mode callout copies a service frame that was made a full one | fixed: the new frame is marked a service frame (`ke/arm64/callout.asm`) |
 | 12 | The TEB read at a win32k call has no recovery | fixed on both ports: a fault there completes the service with its status, as one of the argument copy does (`trap.asm`, `trapc.c`). Not run: it needs a paging error |
-| 13 | Kernel values left in registers and contexts | fixed: volatile floating registers cleared at the exit of a service, saved at `NtContinue` and `NtRaiseException` on 32 bits, context records zeroed before they are filled. **Open:** the thread's address is readable by programs (the register the kernel keeps it in) |
+| 13 | Kernel values left in registers and contexts | fixed: volatile floating registers cleared at the exit of a service, saved at `NtContinue` and `NtRaiseException` on 32 bits, context records zeroed before they are filled. The thread's address stays readable by programs (the register the kernel keeps it in): accepted, XP gives the addresses of kernel objects to every user anyway (the handle list of `NtQuerySystemInformation`) |
 | 14 | `RtlLargeIntegerDivide` divided signed | fixed (`rtl/arm/largeint.c`) |
 | 15 | ARM64: `ExRaiseStatus` pageable | fixed (`ex/arm64/raisests.c`) |
 | 16 | No invalid entry between two valid ones (break before make) | fixed for a program's page that changes (`ke/arm64/tbarm64.c`) and for the 32-bit tables (`ke/arm/tbarm.c`); system addresses on ARM64 are left as they were, since a fault may not be possible there |
@@ -77,9 +80,9 @@ as XP SP1 has none on an x86). Not a finding of the review and not changed.
 | 9, 10 | SD card: no retry, block count not limited | fixed: three tries, then sector by sector; 16 MB a command (`arcfw/arm/sdcard.c`) |
 | 11 | A chain of extended partitions that points at itself | fixed: 128 tables at most |
 | 12 | Sections of config.txt for another board apply everywhere | fixed: `[piN]`, `[cmN]`, `[all]`, `[none]` are honoured for every key (`arcfw/arm/config.c`); run on raspi3b and raspi4b |
-| 13 | The wireless password is readable in `HKLM\HARDWARE` | fixed in part: bcmwlan leaves the key to the system and the administrators once it has found its adapter. **Open:** until the driver starts, and in a start without it, the key is as the kernel made it |
+| 13 | The wireless password is readable in `HKLM\HARDWARE` | accepted (user, 2026-12-30): config.txt holds it on a FAT volume every user can read. A change to bcmwlan that restricted the key was taken out again |
 | 14 | The firmware's memory table is not bounded | fixed: 48 entries and a check |
-| 15, 25 | Waits without limit: mailbox, serial port | fixed in the firmware (`mailbox.c`, `jxserial.c`) and the ARM64 HAL (`halacpi.c`). **Open:** the 32-bit HAL's (`jxdisp.c`, `jxport.c`) and the debugger port's (`boot/kdcom/armkdcom.c`) |
+| 15, 25 | Waits without limit: mailbox, serial port | fixed in the firmware (`mailbox.c`, `jxserial.c`), both HALs (`halacpi.c`, `halarm/jxdisp.c`, `jxport.c`) and the setting of the debugger port's rate (`boot/kdcom/armkdcom.c`) |
 | 16 | `AllocateMaxAddress` with the highest address | fixed (`arcfw/arm64/fwefi.c`) |
 | 17 | A PCI pin without a route may be given a processor's own interrupt | fixed (`hal/halarm64/halpnp.c`) |
 | 18 | AML routing: inner length not checked | fixed (`hal/halarm64/halpci.c`) |
@@ -93,4 +96,4 @@ as XP SP1 has none on an x86). Not a finding of the review and not changed.
 | 28 | The fan's check of the RP1; a halt resets | fixed (`halfan.c`, `halmisc.c`); the check is not run, and the rig's RP1 model may read as absent |
 | 30 | A frame buffer size over 60 MB gets no boot screen | fixed: the size of the mode is mapped (`bootvid/armvid.c`, `haldisp.c`) |
 | 31 | An environment value that does not fit loses the old one | fixed in the firmware and the 32-bit HAL |
-| 23, 29 | `IoMapTransfer`: a shortened length without scatter/gather; a page above 1 GB on the 32-bit internal bus | **open**: both need map registers with buffers below the limit, the entry "bounce buffers" of `GAPS.md` |
+| 23, 29 | `IoMapTransfer`: a shortened length without scatter/gather; a page above 1 GB on the 32-bit internal bus | **open**, to be done with batch 2: map registers with buffers below the limit, the entry "bounce buffers" of `GAPS.md`. (Batch 2 found that on a board the SCSI port driver asks for these addresses only with the `SDDMA` option; in QEMU always) |

@@ -101,7 +101,9 @@
 +
 =1 461 11
 =1 116 3
-+    while ((UART_FR & FR_TXFF) != 0) {
++    ULONG Poll;
++
++    for (Poll = 0; ((UART_FR & FR_TXFF) != 0) && (Poll < 1000000); Poll += 1) {     // (room, but not for ever)
 +    }
 +
 +    UART_DR = Output;
