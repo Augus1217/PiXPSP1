@@ -5,7 +5,7 @@
 . "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")/../common.sh"
 O=$PIXP_BUILD/work64/RASPI/obj/xp/image; L=$1; shift; declare -A seen
 walk() { local m=$1 f d; f=$(ls $O | grep -ixF "$m" | head -1); [ -n "$f" ] || return
-  for d in $(llvm-readobj-18 --coff-imports $O/$f 2>/dev/null | grep "^ *Name:" | awk '{print tolower($2)}' | sort -u); do
+  for d in $(${LLVM_READOBJ:-$(command -v llvm-readobj-18 || command -v llvm-readobj)} --coff-imports $O/$f 2>/dev/null | grep "^ *Name:" | awk '{print tolower($2)}' | sort -u); do
     [ -n "${seen[$d]}" ] && continue; seen[$d]=1
     grep -qx "$d" $L || echo "$m -> $d: not on the disk$(ls $O | grep -qixF "$d" && echo " (built: $(ls $O | grep -ixF "${d%.*}.unresolved" | head -1 | xargs -I{} sh -c "wc -l < $O/{}" 2>/dev/null) unresolved)")"
     walk $d

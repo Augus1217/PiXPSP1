@@ -241,7 +241,9 @@ build/make-card.sh --platform arm64 --out card.img --strip-key
 ```
 
 `--strip-key` gives a card without your product key, the kind described under [Installing](#installing-on-a-raspberry-pi).
-[`build/README.md`](build/README.md) has every stage and the steps a first build needs by hand.
+[`build/README.md`](build/README.md) has every stage. The four commands above are for a build tree that exists:
+what a first build needs before them, and in which order, is in [`build/FIRST-BUILD.md`](build/FIRST-BUILD.md)
+(the inputs include a built tree of the NT 4.0 port this one grew from).
 
 ## More to read
 

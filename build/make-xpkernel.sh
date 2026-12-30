@@ -56,7 +56,8 @@ done
 MAC=$(bash srcmacro.sh /work/nt/base/ntos/init/$VAR/sources "*")
 macro() { printf "%s\n" "$MAC" | sed -n "s/^$1=//p" | head -1; }
 cat $V/base/ntos/init/ntoskrnl.src $V/base/ntos/init/$DEFSRC | tr -d "\032\r" > $DIR/$NAME.pp
-cl -nologo -EP $(macro TARGET_DEFINES) $(macro C_DEFINES) -Tc $DIR/$NAME.pp 2> /dev/null | sed "/^\s*$/d" > $DIR/$NAME.def
+cl -nologo -EP $(macro TARGET_DEFINES) $(macro C_DEFINES) -Tc $DIR/$NAME.pp 2> $DIR/$NAME.def.err | sed "/^\s*$/d" > $DIR/$NAME.def
+[ ${PIPESTATUS[0]} -eq 0 ] || { echo ">> the exports of the kernel were not preprocessed: $(grep -m1 -iE "error|fatal" $DIR/$NAME.def.err | cut -c1-200)"; exit 1; }
 # its import library first, as the makefile.inc of XP makes it (LIB -def), for the images that import from
 # it (the HAL, kdcom, bootvid) to link before it does
 lib -nologo -machine:$MACH -def:$DIR/$NAME.def -name:$NAME.exe -out:/work/RASPI/obj/xp/lib/$NAME.lib > $DIR/implib.err 2>&1 || { cat $DIR/implib.err; exit 1; }

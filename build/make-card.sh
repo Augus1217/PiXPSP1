@@ -137,8 +137,17 @@ fi
 
 # (the files of the card are put together in the build tree, beside obj: obj itself may belong to the user the
 # compilers' container runs as. PIXP_CARD_TMP of build/local.conf names another place, for a tree on a small disk)
+# (one card of a platform at a time, and none while a component of it is built: the lock of build/pixp.sh)
+if [ -z "${PIXP_LOCKED:-}" ]; then
+    exec 9> "$MIRROR/.pixp.lock"; flock -n 9 || die "a build or another card works on $P ($MIRROR/.pixp.lock)"
+    export PIXP_LOCKED=1
+fi
 T=${PIXP_CARD_TMP:-$MIRROR}/card-src-$P; rm -rf "$T" "$T".*; mkdir -p "$T" || die "no place to put the card together ($T)"
 [ $KEEP = 1 ] || trap 'rm -rf "$T" "$T".*' EXIT
+# Every copy onto the card is looked at: one that fails is said, and no image is made of what there is then
+# (section 7). Most of the copies below had no test, and a disk that filled up half way gave a card with empty
+# or cut files, which "verify" passes, since it goes by names.
+cp() { command cp "$@" || { echo "make-card: a copy failed: cp $*" | tee -a "$LOG" >&2; : > "$T.copyfailed"; return 1; }; }
 S=$T/$SRCDIR; mkdir -p "$S/system32"
 
 # ------------------------------------------------------------------------ 1. what the board starts from; loaders
@@ -419,6 +428,9 @@ if [ -f "$W/wcdsetup.exe" ] && [ -f "$W/BazisVirtualCDBus.inf" ] && [ -f "$W/$P/
 fi
 
 # ------------------------------------------------------------------------------------------- 7. the image
+[ ! -e "$T.copyfailed" ] || die "copies onto the card failed (above, and $LOG): no image. A full disk? (PIXP_CARD_TMP)"
+# (what is not on this card, in one line: each has its own line above)
+n=$(grep -c "not on the card\|without the bundled programs\|not on the card yet" "$LOG" 2>/dev/null); [ "${n:-0}" = 0 ] || note "$n things are not on this card (the lines above that say so)"
 say ">> assembling $IMG"
 mkdir -p "$(dirname "$IMG")"
 case $P in

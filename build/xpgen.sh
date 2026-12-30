@@ -22,7 +22,12 @@ set -u
 B=$(cd "$(dirname "$0")" && pwd)
 R=/work/RASPI G=$R/obj/xp/gen
 V=$(bash $B/xptree.sh) || exit 1
-if [ -f $G/.stamp ] && [ -z "$(find $R/ported/base/published $R/ported/sdktools/debuggers/published $R/ported/base/ntos $R/ported/public $R/ported/windows $R/kernel/makefil0 $R/kernel/inc $B/xpgen.sh $B/xpnmk.sh $B/nmk.awk -newer $G/.stamp -print -quit 2>/dev/null)" ]; then
+# The pass is made when its inputs are not those of the last one: by a list of their names, sizes and times, kept
+# in the stamp. (Until 2026-12-31 by "newer than the stamp": the sync gives a file in the mirror the time it has in
+# the repository, so a header edited while a pass ran, or synced after one, was older than the stamp and never
+# made again.)
+SIG=$(find $R/ported/base/published $R/ported/sdktools/debuggers/published $R/ported/base/ntos $R/ported/public $R/ported/windows $R/kernel/makefil0 $R/kernel/inc $B/xpgen.sh $B/xpnmk.sh $B/nmk.awk -type f -printf "%p %s %T@\n" 2>/dev/null | LC_ALL=C sort | md5sum | cut -c1-32)
+if [ -f $G/.stamp ] && [ "$(cat $G/.stamp 2>/dev/null)" = "$SIG" ]; then
     exit 0
 fi
 echo ">> header pass (xpgen.sh)"
@@ -113,5 +118,5 @@ done
 run base/ntos makefil0 $O/wdm.nt $O || exit 1
 publish $O/wdm.nt $SDK/wdm.nt $SDK/wdm.h $DDK/wdm/wdm.h
 bash $B/xptree.sh > /dev/null || exit 1
-touch $G/.stamp
+echo "$SIG" > $G/.stamp
 echo "   wrote $(cd $G && find . -path ./obj -prune -o -type f -print | grep -v stamp | wc -l) headers to obj/xp/gen"

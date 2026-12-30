@@ -92,11 +92,18 @@ def read_layout(path):
     return {n: (dirs.get(c, 'source') if c else 'source') for n, c in files.items()}
 
 
+EMPTY = set()        # the files of a card that rb-cli lists with no bytes: (path, name)
+
+
 def rb_ls(image, path):
     r = subprocess.run(['rb-cli', 'ls', image, path], capture_output=True, text=True)
+    # (a card that cannot be read is an error, not a card without files: "seed" made a gap of every row from it)
+    if r.returncode != 0:
+        sys.exit('manifest: rb-cli ls %s %s failed: %s' % (image, path, (r.stderr or r.stdout).strip()[:200]))
     out = []
     for line in r.stdout.splitlines():
         p = line.split(None, 2)
+        if len(p) == 3 and p[0] == 'FILE' and p[1] == '0': EMPTY.add((path, p[2].strip().lower()))
         if len(p) == 3 and p[0] in ('FILE', 'DIR'): out.append((p[0], p[2].strip()))
         elif len(p) == 2 and p[0] == 'DIR': out.append(('DIR', p[1].strip()))
     return out
@@ -268,7 +275,12 @@ def verify(args):
           % (p, len(onc), len(missing), len(unknown), len(gapped), path))
     for t, l in (('missing', missing), ('unknown', unknown)):
         if l: print('   %s: %s' % (t, ' '.join(l[:60]) + (' ...' if len(l) > 60 else '')))
-    return 1 if missing or unknown else 0
+    # (a name is not a file: one of the setup source that has no bytes and is code, an INF or a catalog was cut
+    # when the card was put together. Tag files and a few data files of the CD are empty by right.)
+    src = '/' + conf['SRCDIR']
+    cut = sorted(n for d, n in EMPTY if d.lower().startswith(src.lower()) and n.endswith(CODE + ('.inf', '.cat', '.hiv', '.nls', '.sif')))
+    if cut: print('   EMPTY on the card (%d): %s' % (len(cut), ' '.join(cut[:40])))
+    return 1 if missing or unknown or cut else 0
 
 
 def diff(args):

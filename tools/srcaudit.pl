@@ -108,4 +108,6 @@ for my $name ((map { $_->[1] } @TREES), 'other', 'no tree file found') {
 }
 printf "\n%d files checked: %d the same as a file of a tree, %d near one, %d with a copyright line and no tree file\n",
     scalar(@files), $count{SAME} // 0, $count{NEAR} // 0, $count{MARK} // 0;
-exit((($count{SAME} // 0) + ($count{NEAR} // 0)) ? 3 : 0);
+# (a copyright line of Microsoft or Digital and no tree file found is not let pass either: a file of a tree
+# under another name is found this way and no other)
+exit((($count{SAME} // 0) + ($count{NEAR} // 0) + ($count{MARK} // 0)) ? 3 : 0);

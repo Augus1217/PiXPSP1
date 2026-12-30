@@ -53,8 +53,12 @@ done
 export CJ=${CJ:-10} PIXP_PLATFORM=$P
 L=$PIXP_LOGS/pixp/$P; mkdir -p "$L"
 M="python3 $PIXP_REPO/tools/manifest.py"
-[ -d "$MIRROR/build" ] || { echo "pixp: no build tree at $MIRROR"; exit 1; }
-exec 9> "$MIRROR/.pixp.lock"; flock -n 9 || { echo "pixp: another run works on $P ($MIRROR/.pixp.lock)"; exit 1; }
+[ -d "$MIRROR/build" ] || { echo "pixp: no build tree at $MIRROR (a first build: build/FIRST-BUILD.md)"; exit 1; }
+# (PIXP_LOCKED: the lock is the caller's already, or this run's from here on, for scripts/build/lib.sh and build/make-card.sh)
+if [ -z "${PIXP_LOCKED:-}" ]; then
+    exec 9> "$MIRROR/.pixp.lock"; flock -n 9 || { echo "pixp: another run works on $P ($MIRROR/.pixp.lock)"; exit 1; }
+    export PIXP_LOCKED=1
+fi
 # Before anything is built: the scripts of the build are whole (bash -n), and none has an apostrophe inside a
 # script it gives the container in quotes (tools/quotecheck.pl says what that does).
 for f in "$PIXP_REPO"/build/*.sh "$PIXP_REPO"/scripts/build/*.sh "$PIXP_REPO"/scripts/common.sh; do bash -n "$f" || { echo "pixp: $f does not parse"; exit 1; }; done

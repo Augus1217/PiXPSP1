@@ -25,7 +25,7 @@ REPO="$(cd "$HERE/.." && pwd)"
 # (staged/build is one level deeper than build)
 [ -f "$REPO/build/xp-components.lst" ] || REPO="$(cd "$REPO/.." && pwd)"
 [ -f "$REPO/build/local.conf" ] && . "$REPO/build/local.conf"
-W=${PIXP_TREE:-${PIXP_BUILD:-/run/media/dani/BigDisk/pixp-build}/work/RASPI}
+W=${PIXP_TREE:-${PIXP_BUILD:-$HOME/pixp-build}/work/RASPI}
 if [ "${1:-}" = -t ]; then W=$2; shift 2; fi
 XP=$(dirname "$(dirname "$W")")/XPSP1
 V=$W/obj/xp/tree

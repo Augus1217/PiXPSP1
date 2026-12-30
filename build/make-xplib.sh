@@ -1135,7 +1135,9 @@ if [ -n "$DEFF" ] && [ -f "$DEFF" ]; then
   # (and from the include path of the component: rxovride.h of rdbss.src, in rdbss\inc)
   if grep -qE "^ *#|/[*]|^ *//" $DIR/$NAME.pp || case $DEFF in *.[Ss][Rr][Cc]) true ;; *) false ;; esac; then
     # (ULTRAPRIVATE, of the .src of the shell: PRIVATE in every import library, shell\makefile.inc)
-    cl -nologo -EP -DULTRAPRIVATE=PRIVATE $CDEFS -I$(dirname "$DEFF") $INCS -Tc $DIR/$NAME.pp 2> /dev/null | sed "/^\s*$/d" > $DIR/$NAME.def
+    cl -nologo -EP -DULTRAPRIVATE=PRIVATE $CDEFS -I$(dirname "$DEFF") $INCS -Tc $DIR/$NAME.pp 2> $DIR/$NAME.def.err | sed "/^\s*$/d" > $DIR/$NAME.def
+    # (a preprocessor that failed leaves a short list of exports, and an import library with fewer of them)
+    [ ${PIPESTATUS[0]} -eq 0 ] || { echo "   CPP FAIL $(basename "$DEFF"): $(grep -m1 -iE "error|fatal" $DIR/$NAME.def.err | cut -c1-200)"; exit 1; }
     # (and the private import library of a DLL of the shell, PRIV_LIB, shlwapip.lib: the exports the
     # .src marks PRIVATE in it too, for the other DLLs of the shell)
     # (or those the .src marks PRIVATEEXPORT, PRIVATE unless that is defined empty: certclip.lib of certcli,
@@ -1143,7 +1145,8 @@ if [ -n "$DEFF" ] && [ -f "$DEFF" ]; then
     PL=$(basename "$(macro PRIVLIB | tr -d " " | tr "\\\\" /)")
     PX=-DPRIVATE=; grep -q PRIVATEEXPORT $DIR/$NAME.pp && PX=-DPRIVATEEXPORT=
     if [ -n "$PL" ]; then
-      cl -nologo -EP $PX -DULTRAPRIVATE=PRIVATE $CDEFS -I$(dirname "$DEFF") $INCS -Tc $DIR/$NAME.pp 2> /dev/null | sed "/^\s*$/d" > $DIR/$NAME.priv.def
+      cl -nologo -EP $PX -DULTRAPRIVATE=PRIVATE $CDEFS -I$(dirname "$DEFF") $INCS -Tc $DIR/$NAME.pp 2> $DIR/$NAME.def.err | sed "/^\s*$/d" > $DIR/$NAME.priv.def
+      [ ${PIPESTATUS[0]} -eq 0 ] || { echo "   CPP FAIL $(basename "$DEFF") (private): $(grep -m1 -iE "error|fatal" $DIR/$NAME.def.err | cut -c1-200)"; exit 1; }
       lib -nologo -machine:$MACH -def:$DIR/$NAME.priv.def -name:$NAME.$EXT -out:$ILN/$PL > $DIR/implibp.err 2>&1 && echo "   wrote obj/xp/lib/$PL (private import library)" && nosize $PL
       # (x86, with the size of the arguments as far as the lists have it: as below for the library itself)
       if [ "$A" = i386 ] && [ "${IMPLIB:-0}" = 1 ] && [ -s /work/RASPI/obj/xp/x86args.lst ]; then
@@ -1664,11 +1667,17 @@ if [ "$ALLOW_UNRESOLVED" = 1 ] || [ $st -ne 0 ]; then
 fi
 [ $st -eq 0 ] || [ "$ALLOW_UNRESOLVED" = 1 ] || { echo ">> LINK FAILED (obj/xp/image/$SB.link.err)"; exit 1; }
 # (subsystem version 5.01, the version of XP: the linker writes its own)
-[ $st -eq 0 ] && ntver $IMG/$NAME.$EXT 5.01 > /dev/null
+# (an image that could not be given it is no image: the kernel refuses the 6.02 the linker wrote, and it was
+# called written and stamped good)
+VERFAIL=
+[ $st -ne 0 ] || ntver $IMG/$NAME.$EXT 5.01 > /dev/null || VERFAIL=1
 # (the image under the name it has there, in any case: the linker on Wine writes over charmap.exe of an earlier
 # build for CharMap.exe, and Character Map, linked, was reported as failed until 2026-11-26)
 WI=$(find $IMG -maxdepth 1 -iname "$NAME.$EXT" -size +0 2>/dev/null | head -1)
-[ -n "$WI" ] && echo "   wrote obj/xp/image/$(basename "$WI")" || echo ">> LINK FAILED: no image (obj/xp/image/$SB.link.err)"
+[ -z "$VERFAIL" ] || { echo ">> LINK FAILED: the image did not get its version (pe2img; obj/xp/image/$NAME.$EXT is left as the linker wrote it)"; exit 1; }
+# (and no image is a failure of the build, by its status too: it was a line of the log, and with unresolved
+# names allowed the script ended with 0)
+[ -n "$WI" ] && echo "   wrote obj/xp/image/$(basename "$WI")" || { echo ">> LINK FAILED: no image (obj/xp/image/$SB.link.err)"; exit 1; }
 # (fips.sys checks a MAC of its own file when it starts, which the XP build writes into it after the link with
 # macutil.exe: tools/xpfipsmac.pl. Without it the driver does not load and ipsec.sys answers nothing.)
 case $COMP in ds/win32/ntcrypto/fips/driver) if [ -n "$WI" ] && [ $st -eq 0 ]; then perl /work/RASPI/tools/xpfipsmac.pl "$WI" || echo ">> xpfipsmac FAILED"; fi ;; esac

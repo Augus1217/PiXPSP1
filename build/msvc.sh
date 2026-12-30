@@ -57,7 +57,10 @@ K=/work/RASPI/kernel B=/work/RASPI/build
 
 # The sources of the port that are NT's with ARM changes, from their edit scripts
 # over the NT tree (tools/ntdiff.pl).
-perl /work/RASPI/tools/ntdiff.pl apply /work /work/RASPI
+# (a script whose source is missing or is another file than the one it was made over leaves its file out or old:
+# that ends the build, where it was a line in a log. PIXP_NTDIFF_MISSING_OK=1 goes on, for a tree that is known
+# to lack something.)
+perl /work/RASPI/tools/ntdiff.pl apply /work /work/RASPI || [ "${PIXP_NTDIFF_MISSING_OK:-0}" = 1 ] || { echo ">> ntdiff.pl apply failed: a file of the port could not be made from its script (above). Nothing built."; exit 1; }
 
 # NT_UP: as in makefile.def, 1 builds for a uniprocessor and 0 for a multiprocessor;
 # every Raspberry Pi has four cores, so the default here is 0.

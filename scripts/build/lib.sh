@@ -24,6 +24,13 @@ case $c in */*) ;; *) echo "lib.sh: \"$c\" is neither a platform (arm64, arm, x8
 for w; do case $w in [A-Za-z_]*=*) ;; *) echo "lib.sh: \"$w\" is not NAME=VALUE"; exit 2 ;; esac; done
 W=$(pixp_mirror $a) || exit 1
 [ -f "$W/build/make-xplib.sh" ] || { echo "lib.sh: no build mirror at $W"; exit 1; }
+# (one build in a mirror at a time, by the lock build/pixp.sh takes: a build started by hand waits for a stage
+# that runs, and a stage does not start under it. PIXP_LOCKED: the caller has the lock.)
+if [ -z "${PIXP_LOCKED:-}" ]; then
+    exec 9> "$W/.pixp.lock"
+    flock -w "${PIXP_LOCK_WAIT:-7200}" 9 || { echo "lib.sh: another build has worked on $W for ${PIXP_LOCK_WAIT:-7200} s ($W/.pixp.lock)"; exit 1; }
+    export PIXP_LOCKED=1
+fi
 perl "$PIXP_REPO/tools/quotecheck.pl" || { echo "lib.sh: not built (tools/quotecheck.pl)"; exit 1; }
 pixp_sync $a || { echo "lib.sh: the sync to $W failed"; exit 1; }
 mkdir -p "$PIXP_LOGS/build/$a"; o=$PIXP_LOGS/build/$a/$(echo "$c" | tr / _).out
