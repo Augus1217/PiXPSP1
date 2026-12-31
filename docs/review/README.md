@@ -323,18 +323,24 @@ there; a filter of 30 factors and one of 3,000 parentheses fail, and the service
 themselves), a limited user, a parallel firing, a logon with per-user subscriptions; nothing of `clbcatq` and
 `colbact`, which no card reaches yet.
 
+Later the same day the test got a transient subscription (one whose subscriber is an object of the storing
+program): 19 of 19 on ARM64. **On 32 bits that case fails, with the es.dll of before the review as with
+this one**: the store succeeds and the subscription is not found afterwards. It is older than the review and
+open (`GAPS.md`). With the es.dll of before, the whole test does not end on 32 bits: it stops in one of the
+faults above.
+
 | # | Finding | State |
 |---|---|---|
 | 1 | Any user has the service register any DLL for any CLSID (high) | fixed: only an administrator stores a new event class or has one registered with COM |
 | 2 | Any user stores a subscription for the machine, with any owner (high) | fixed: the service applies the rules of the in-process part (not per user, or another owner: an administrator) |
-| 3 | The service calls the caller's own object as LocalSystem (high, plausible) | fixed in part: the calls are made at identify level. **Open:** the transient verifier's calls |
+| 3 | The service calls the caller's own object as LocalSystem (high, plausible) | fixed: the store routines call the service's own event system, not the object the caller passed (and at identify level where there is none). **Open:** the transient verifier's calls to subscribers |
 | 4 | A store that is refused deletes the subscription (high) | fixed |
 | 5 | One key name stops every query of the event system (high) | fixed: keys are held to the form of identifiers, and a scan passes over a key it cannot read |
 | 6 | Strings of the store overrun stack buffers of whoever fires an event (high) | fixed: lengths checked where stored and where used |
 | 7, 8 | Types and lengths of values, and enumerations, from the wire are not checked | fixed: one validation of the fields in both store routines; every table index bounded. **Open:** the property bags (`SetPropertyBag`, `WriteBagValue`) |
 | 9 | The address list is allocated with x86 sizes on ARM64 | fixed |
 | 12 | A short filter exhausts the memory or the stack of the service | fixed: 4 MB for a parse, 100 parentheses |
-| 13 | Any user switches another user's subscriptions on and off | fixed: an administrator or the system |
+| 13 | Any user switches another user's subscriptions on and off | fixed: an administrator or the system; a logoff of a user that never logged on leaves no count behind |
 | 16 | A malformed change notification | fixed: the key is checked at both entries and in the split, and the event and the arguments are released on every exit |
 | 19 | Stored strings over 130 characters read back without a terminator | fixed |
 | 20 | Six sources compiled without unwinding leave locks held after a caught exception | fixed for the eight locks (released in a `__finally`). **Open:** the three leaked strings; the files are still compiled without unwinding |
@@ -344,7 +350,10 @@ themselves), a limited user, a parallel firing, a logon with per-user subscripti
 | 31 | A string at some addresses taken for a resource number on ARM64 | fixed, and the same test in MFC (`mfc42/src/strcore.cpp`, `dlgcore.cpp`, `dlgprop.cpp`): one string in 65,536 above 4 GB came out empty there too |
 | 10, 11 | Parallel firing uses a freed firing after a timeout; one enumerator for all firings of a method | fixed: an item holds its firing, and the firing the event class object; each firing walks an enumerator of its own. Built; not run with a parallel event class |
 | 18 | A service thread that fails to start blocks all notifications | fixed: the wait ends with the thread too |
-| 14, 15, 17, 21 | A missing row at logon; the first caller names the store; one hung client blocks all stores; a row's lock held over calls out | **open** |
+| 14 | One missing row stops the activation at logon and keeps the user's hive loaded | fixed: each subscription by itself, a row the machine's store lacks made from the user's at logon, the objects released whatever happened. Not run (it needs a logon with per-user subscriptions) |
+| 15 | The first caller after a start chooses the registry key of the store | fixed: one store; another name is refused |
+| 17 | One hung client blocks every store and removal of a subscription | fixed: a sink has ten seconds to answer, then its call is cancelled; after three in a row it is unadvised. Not run with a hung client |
+| 21 | A row's lock held over calls to the client blocks the whole table | fixed for the calls (they go to the service's own object, see 3). **Open:** the user's hive is still loaded with the row locked |
 | 26-28 | The load balancer's watcher and the partition cache (latent) | **open** |
 | 29-46 but 31 | Low | **open** |
 

@@ -222,8 +222,9 @@ STDMETHODIMP CEventClassTier2::Initialize(IEventSystemTier2* pTier2, PROPVARIANT
         WCHAR szKey[ES_PARTITIONED_ID_CCH + 1];
         EsMakePartitionedIDFromFields(fields[ES_ECF_ID], fields[ES_ECF_PARTITION_ID],
                                       fields[ES_ECF_APPLICATION_ID], szKey);
-        EsLimitToIdentify(pTier2);
-        hr = pTier2->NotifyChange((ES_OBJECT_TYPE)(fNew ? EOC_NewObject : EOC_ModifiedObject), szKey,
+        if (g_pEsTier2 == NULL)
+            EsLimitToIdentify(pTier2);
+        hr = EsOwnTier2(pTier2)->NotifyChange((ES_OBJECT_TYPE)(fNew ? EOC_NewObject : EOC_ModifiedObject), szKey,
                                   fields[ES_ECF_PARTITION_ID].bstrVal);
     ES_CATCH(hr)
     return hr;

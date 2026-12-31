@@ -1004,6 +1004,7 @@ HRESULT CNotifyManager::Advise(ICollectionNotify* pNotify)
             {
                 pSink->pNotify = pNotify;
                 pSink->cAdvise = 1;
+                pSink->cTimeouts = 0;
             }
             if (pSink == NULL)
             {
@@ -1044,7 +1045,42 @@ HRESULT CNotifyManager::Unadvise(ICollectionNotify* pNotify)
     return hr;
 }
 
+// (the port's) The call of the thread whose id the timer was given is cancelled: its sink did not answer.
+static VOID CALLBACK EsCancelSinkCall(PVOID pv, BOOLEAN)
+{
+    CoCancelCall((DWORD)(DWORD_PTR)pv, 0);
+}
+
+// (the port's) What a call to a sink came to: an answer clears its count of calls without one; the third
+// call in a row without one unadvises it, whatever its count of advises.
+void CNotifyManager::SinkAnswered(ICollectionNotify* pNotify, BOOL fAnswered)
+{
+    ES_SINK* pSink;
+
+    m_rwlock.LockWrite();
+    if (m_sinks.Lookup(pNotify, pSink))
+    {
+        if (fAnswered)
+        {
+            pSink->cTimeouts = 0;
+        }
+        else if (++pSink->cTimeouts >= ES_SINK_TIMEOUTS_MAX)
+        {
+            pSink->pNotify->Release();
+            m_sinks.RemoveKey(pNotify);
+            CoTaskMemFree(pSink);
+        }
+    }
+    m_rwlock.UnlockWrite();
+}
+
 // 76b9568d: each sink (out of the lock) gets the key; a sink whose server is gone is unadvised
+//
+// (the port's) The sinks are objects in the processes of the programs that advised, and any program may.
+// The binary calls each and waits for it, on the thread that stores or removes a subscription: one program
+// that hung (its message loop stuck, or held by a debugger) made every store and removal of anybody wait
+// with it. Here a sink has ES_SINK_TIMEOUT to answer; then its call is cancelled, and after
+// ES_SINK_TIMEOUTS_MAX calls in a row without an answer it is unadvised, as one whose server is gone.
 void CNotifyManager::NotifySinks(LPCWSTR pszKey, PFN_ES_NOTIFY_SINK pfnNotify)
 {
     m_rwlock.LockRead();
@@ -1062,13 +1098,29 @@ void CNotifyManager::NotifySinks(LPCWSTR pszKey, PFN_ES_NOTIFY_SINK pfnNotify)
     }
     m_rwlock.UnlockRead();
 
+    BOOL fCancellable = SUCCEEDED(CoEnableCallCancellation(NULL));
     for (int i = 0; i < cSinks; i++)
     {
+        HANDLE hTimer = NULL;
+        if (fCancellable &&
+            !CreateTimerQueueTimer(&hTimer, NULL, EsCancelSinkCall, (PVOID)(DWORD_PTR)GetCurrentThreadId(),
+                                   ES_SINK_TIMEOUT, 0, WT_EXECUTEINTIMERTHREAD))
+        {
+            hTimer = NULL;
+        }
         HRESULT hr = pfnNotify(rgpNotify[i], pszKey);
+        // (the timer is gone, and its routine at its end, before the next call is made: it cancels this one
+        // or none)
+        if (hTimer != NULL)
+            DeleteTimerQueueTimer(NULL, hTimer, INVALID_HANDLE_VALUE);
         if (ES_IS_SERVER_GONE(hr))
             Unadvise(rgpNotify[i]);
+        else
+            SinkAnswered(rgpNotify[i], hr != RPC_E_CALL_CANCELED);
         rgpNotify[i]->Release();
     }
+    if (fCancellable)
+        CoDisableCallCancellation(NULL);
 }
 
 // 76b9615e

@@ -92,6 +92,8 @@ static CSemExclusive s_lockUsers(500);                                  // 76ba0
 
 // 76b92cb4: the store of the machine (with the security of the service's keys) and the setting of
 // the parallel firing timeout
+IEventSystemTier2* g_pEsTier2 = NULL;       // (the port's, tier2.h)
+
 CEventSystemTier2::CEventSystemTier2(LPCWSTR pszStoreKey)
     : m_transients(10), m_lockTransients(500), m_notify(this), m_verifier(this)
 {
@@ -103,6 +105,7 @@ CEventSystemTier2::CEventSystemTier2(LPCWSTR pszStoreKey)
     m_pDB = NULL;
     m_pGIT = NULL;
     m_bESShutdown = FALSE;
+    g_pEsTier2 = this;
 
     hr = CreateRegDB(NULL, &m_pDB);
     if (FAILED(hr))
@@ -125,6 +128,8 @@ CEventSystemTier2::CEventSystemTier2(LPCWSTR pszStoreKey)
 // 76b92da0: the transient objects leave the global interface table
 CEventSystemTier2::~CEventSystemTier2()
 {
+    if (g_pEsTier2 == (IEventSystemTier2*)this)
+        g_pEsTier2 = NULL;
     m_pDB->Release();
     if (m_pGIT != NULL)
     {
@@ -148,6 +153,8 @@ CEventSystemTier2::~CEventSystemTier2()
 void CEventSystemTier2::Shutdown()
 {
     m_bESShutdown = TRUE;
+    if (g_pEsTier2 == (IEventSystemTier2*)this)
+        g_pEsTier2 = NULL;
     m_notify.Shutdown();
     m_verifier.Shutdown();
 }
@@ -549,6 +556,90 @@ static void CopySubscriptionRow(IRegRow* pDest, IRegRow* pSource)
     PropVariantClear(&varValues);
 }
 
+// One per-user subscription at a logon or a logoff (part of 76b92e92, where it is the body of the loop and
+// raises at every failure: a subscription the user's store has and the machine's has not, with a roaming
+// profile or after an administrator removed it, ended the loop, and the user's subscriptions after it were
+// not activated). At a logon a row the machine's store lacks is made from the user's.
+static HRESULT EsChangeUserRow(CEventSystemTier2* pThis, IRegTable* pMachineTable, IRegRow* pUserRow,
+                               BOOL fAddRef)
+{
+    PROPVARIANT varID, varMethod, varEventClass, varSubPartition, varSubApplication, varECPartition;
+    IRegRow* pMachineRow = NULL;
+    WCHAR szKey[ES_PARTITIONED_ID_CCH + 1];
+    HRESULT hr;
+
+    PropVariantInit(&varID);
+    PropVariantInit(&varMethod);
+    PropVariantInit(&varEventClass);
+    PropVariantInit(&varSubPartition);
+    PropVariantInit(&varSubApplication);
+    PropVariantInit(&varECPartition);
+
+    hr = pUserRow->GetValue(ES_SUBF_ID, &varID);
+    if (FAILED(hr) || varID.vt != VT_BSTR || varID.bstrVal == NULL)
+        goto done;
+    hr = pUserRow->GetValue(ES_SUBF_SUB_PARTITION_ID, &varSubPartition);
+    if (FAILED(hr))
+        goto done;
+    hr = pUserRow->GetValue(ES_SUBF_SUB_APPLICATION_ID, &varSubApplication);
+    if (FAILED(hr))
+        goto done;
+    if (SysStringLen(varID.bstrVal) > 38 ||
+        (varSubPartition.vt == VT_BSTR && SysStringLen(varSubPartition.bstrVal) > 38) ||
+        (varSubApplication.vt == VT_BSTR && SysStringLen(varSubApplication.bstrVal) > 38))
+    {
+        hr = E_INVALIDARG;
+        goto done;
+    }
+    EsMakePartitionedIDFromFields(varID, varSubPartition, varSubApplication, szKey);
+
+    hr = pMachineTable->GetRow(szKey, &pMachineRow);
+    if (FAILED(hr))
+    {
+        if (!fAddRef)
+            goto done;
+        hr = pMachineTable->CreateRow(szKey, FALSE, &pMachineRow);
+        if (FAILED(hr))
+            goto done;
+    }
+
+    if (fAddRef)
+    {
+        pMachineRow->Activate();
+        CopySubscriptionRow(pMachineRow, pUserRow);
+    }
+    hr = pMachineRow->GetValue(ES_SUBF_METHOD_NAME, &varMethod);
+    if (SUCCEEDED(hr))
+        hr = pMachineRow->GetValue(ES_SUBF_EVENTCLASS_ID, &varEventClass);
+    if (SUCCEEDED(hr))
+        hr = pMachineRow->GetValue(ES_SUBF_EC_PARTITION_ID, &varECPartition);
+    if (SUCCEEDED(hr))
+    {
+        pThis->NotifyChange2((ES_OBJECT_TYPE)(fAddRef ? EOC_NewObject : EOC_DeletedObject), szKey,
+                             varMethod.vt == VT_BSTR ? varMethod.bstrVal : NULL,
+                             varEventClass.vt == VT_BSTR ? varEventClass.bstrVal : NULL,
+                             varECPartition.vt == VT_BSTR ? varECPartition.bstrVal : NULL);
+    }
+    if (!fAddRef)
+    {
+        CopySubscriptionRow(pUserRow, pMachineRow);
+        pMachineRow->Deactivate();
+    }
+
+done:
+    if (FAILED(hr))
+        EsLogEventHr(ES_CAT_TIER2, 0x80001101, hr, 1, L"ChangeReference");
+    if (pMachineRow != NULL)
+        pMachineRow->Release();
+    PropVariantClear(&varECPartition);
+    PropVariantClear(&varSubApplication);
+    PropVariantClear(&varSubPartition);
+    PropVariantClear(&varEventClass);
+    PropVariantClear(&varMethod);
+    PropVariantClear(&varID);
+    return hr;
+}
+
 // 76b92e92: IEventSystemTier2::ChangeReference: a user logs on (fAddRef) or off (NotifyLogonUser /
 // NotifyLogoffUser; pszID is the user's SID). At the first logon the per-user subscriptions in the
 // store of the user's hive are copied to the machine's store and activated (EOC_NewObject); at the
@@ -598,6 +689,10 @@ STDMETHODIMP CEventSystemTier2::ChangeReference(LPCWSTR pszID, BOOL fAddRef)
             fNotFound = FALSE;
             break;
         }
+        // (the port's: a logoff of a user that never logged on is nothing. The binary keeps a count of -1 for
+        // it, which the user's real logon makes 0, "not the first": their subscriptions then stayed off.)
+        if (fNotFound && !fAddRef)
+            return S_OK;
         if (fNotFound)
         {
             ES_USER_REF element;
@@ -609,14 +704,19 @@ STDMETHODIMP CEventSystemTier2::ChangeReference(LPCWSTR pszID, BOOL fAddRef)
         if (!fFirstOrLast)
             return S_OK;
 
+        // (the port's: the four objects are released after the block, whatever happened in it. In the binary
+        // their releases are its last statements, which a failure passes by with its exception: the user's
+        // hive then stayed open, and the profile could not be unloaded at logoff.)
+        IRegTable* pMachineTable = NULL;
+        IRegDB* pUserDB = NULL;
+        IRegTable* pUserTable = NULL;
+        IRegRowEnum* pRows = NULL;
         ES_TRY
-            IRegTable* pMachineTable = NULL;
             hr = m_pDB->GetTable(REGDB_TABLE_SUBSCRIPTIONS, ES_SUBF_COUNT, g_rgSubscriptionFields,
                                  &pMachineTable);
             if (FAILED(hr))
                 ES_FAIL_HR(hr, ES_CAT_TIER2);
 
-            IRegDB* pUserDB = NULL;
             hr = CreateRegDB(pszID, &pUserDB);
             if (FAILED(hr))
                 ES_FAIL_HR(hr, ES_CAT_TIER2);
@@ -624,13 +724,11 @@ STDMETHODIMP CEventSystemTier2::ChangeReference(LPCWSTR pszID, BOOL fAddRef)
             if (FAILED(hr))
                 ES_FAIL_HR(hr, ES_CAT_TIER2);
 
-            IRegTable* pUserTable = NULL;
             hr = pUserDB->GetTable(REGDB_TABLE_SUBSCRIPTIONS, ES_SUBF_COUNT, g_rgSubscriptionFields,
                                    &pUserTable);
             if (FAILED(hr))
                 ES_FAIL_HR(hr, ES_CAT_TIER2);
 
-            IRegRowEnum* pRows = NULL;
             int iErrorIndex = 0;
             hr = pUserTable->Query(L"ALL", FALSE, &iErrorIndex, &pRows);
             if (FAILED(hr))
@@ -649,73 +747,20 @@ STDMETHODIMP CEventSystemTier2::ChangeReference(LPCWSTR pszID, BOOL fAddRef)
                         hr = S_OK;
                         break;
                     }
-
-                    PROPVARIANT varID, varMethod, varEventClass, varSubPartition, varSubApplication,
-                                varECPartition;
-                    PropVariantInit(&varID);
-                    PropVariantInit(&varMethod);
-                    PropVariantInit(&varEventClass);
-                    PropVariantInit(&varSubPartition);
-                    PropVariantInit(&varSubApplication);
-                    PropVariantInit(&varECPartition);
-
-                    hr = pUserRow->GetValue(ES_SUBF_ID, &varID);
-                    if (FAILED(hr))
-                        ES_FAIL_HR(hr, ES_CAT_TIER2);
-                    hr = pUserRow->GetValue(ES_SUBF_SUB_PARTITION_ID, &varSubPartition);
-                    if (FAILED(hr))
-                        ES_FAIL_HR(hr, ES_CAT_TIER2);
-                    hr = pUserRow->GetValue(ES_SUBF_SUB_APPLICATION_ID, &varSubApplication);
-                    if (FAILED(hr))
-                        ES_FAIL_HR(hr, ES_CAT_TIER2);
-
-                    WCHAR szKey[ES_PARTITIONED_ID_CCH + 1];
-                    EsMakePartitionedIDFromFields(varID, varSubPartition, varSubApplication, szKey);
-
-                    IRegRow* pMachineRow = NULL;
-                    hr = pMachineTable->GetRow(szKey, &pMachineRow);
-                    if (FAILED(hr))
-                        ES_FAIL_HR(hr, ES_CAT_TIER2);
-                    hr = pMachineRow->GetValue(ES_SUBF_METHOD_NAME, &varMethod);
-                    if (FAILED(hr))
-                        ES_FAIL_HR(hr, ES_CAT_TIER2);
-                    hr = pMachineRow->GetValue(ES_SUBF_EVENTCLASS_ID, &varEventClass);
-                    if (FAILED(hr))
-                        ES_FAIL_HR(hr, ES_CAT_TIER2);
-                    hr = pMachineRow->GetValue(ES_SUBF_EC_PARTITION_ID, &varECPartition);
-                    if (FAILED(hr))
-                        ES_FAIL_HR(hr, ES_CAT_TIER2);
-
-                    if (fAddRef)
-                    {
-                        pMachineRow->Activate();
-                        CopySubscriptionRow(pMachineRow, pUserRow);
-                        NotifyChange2((ES_OBJECT_TYPE)EOC_NewObject, szKey, varMethod.bstrVal,
-                                      varEventClass.bstrVal, varECPartition.bstrVal);
-                    }
-                    else
-                    {
-                        NotifyChange2((ES_OBJECT_TYPE)EOC_DeletedObject, szKey, varMethod.bstrVal,
-                                      varEventClass.bstrVal, varECPartition.bstrVal);
-                        CopySubscriptionRow(pUserRow, pMachineRow);
-                        pMachineRow->Deactivate();
-                    }
-
-                    PropVariantClear(&varECPartition);
-                    PropVariantClear(&varSubApplication);
-                    PropVariantClear(&varSubPartition);
-                    PropVariantClear(&varEventClass);
-                    PropVariantClear(&varMethod);
-                    PropVariantClear(&varID);
-                    pMachineRow->Release();
+                    // (one subscription that cannot be done does not keep the others from being done)
+                    EsChangeUserRow(this, pMachineTable, pUserRow, fAddRef);
                     pUserRow->Release();
                 }
             }
-            pRows->Release();
-            pUserTable->Release();
-            pUserDB->Release();
-            pMachineTable->Release();
         ES_CATCH(hr)
+        if (pRows != NULL)
+            pRows->Release();
+        if (pUserTable != NULL)
+            pUserTable->Release();
+        if (pUserDB != NULL)
+            pUserDB->Release();
+        if (pMachineTable != NULL)
+            pMachineTable->Release();
     }
     __finally
     {

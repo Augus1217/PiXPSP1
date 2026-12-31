@@ -126,7 +126,10 @@ struct ES_SINK
 {
     ICollectionNotify* pNotify;
     LONG cAdvise;
+    LONG cTimeouts;                         // (the port's: calls in a row that got no answer, see NotifySinks)
 };
+#define ES_SINK_TIMEOUT         10000       // milliseconds a sink has to answer a notification
+#define ES_SINK_TIMEOUTS_MAX    3           // then it is unadvised
 
 typedef HRESULT (*PFN_ES_NOTIFY_SINK)(ICollectionNotify* pNotify, LPCWSTR pszKey);
 
@@ -146,7 +149,8 @@ public:
     void Shutdown() { m_thread.Shutdown(); }                                         // 76b95044
 
 private:
-    void NotifySinks(LPCWSTR pszKey, PFN_ES_NOTIFY_SINK pfnNotify);                 // 76b9568d
+    void NotifySinks(LPCWSTR pszKey, PFN_ES_NOTIFY_SINK pfnNotify);
+    void SinkAnswered(ICollectionNotify* pNotify, BOOL fAnswered);                  // (the port's)                 // 76b9568d
 
     CMap<ICollectionNotify*, ICollectionNotify*, ES_SINK*, ES_SINK*> m_sinks;  // +00
     UTSemReadWrite m_rwlock;                // +1c

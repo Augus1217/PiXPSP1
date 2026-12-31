@@ -107,7 +107,12 @@ bool EsIsCallerUser(LPCWSTR pszSid);
 HRESULT EsValidateFields(const ES_FIELD* pFields, int cFields, const PROPVARIANT* fields);
 bool EsIsValidKey(LPCWSTR pszKey);
 bool EsIsCallerAdministratorOrSelf(void);
-void EsLimitToIdentify(IUnknown* punk);                                                // 76b93c6a
+void EsLimitToIdentify(IUnknown* punk);
+// (the port's) The event system of this process, while it lives: what a row's Initialize calls back. Its
+// argument for that, pTier2, is the caller's and need not be the service: called with a row locked, an object
+// of the caller's own that did not answer held the row, and with it every scan of the table.
+extern IEventSystemTier2* g_pEsTier2;
+inline IEventSystemTier2* EsOwnTier2(IEventSystemTier2* pTier2) { IEventSystemTier2* p = g_pEsTier2; return p != NULL ? p : pTier2; }                                                // 76b93c6a
 bool EsIsCallerAllowed(DWORD dwAccess, LPCWSTR pszOwnerSid);                        // 76b93d02
 HRESULT EsSetCloakingBlanket(IUnknown* punk, DWORD dwCapabilities);                 // 76b93db4
 BOOL EsIsLowOnMemory(void);                                                         // 76b93ec1

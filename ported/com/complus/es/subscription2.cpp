@@ -282,7 +282,7 @@ STDMETHODIMP CEventSubscriptionTier2::Initialize(IEventSystemTier2* pTier2, PROP
                         __leave;
                     fImpersonating = FALSE;
                 }
-                hr = pTier2->RegisterTransientObject(szKey, punkSubscriber);
+                hr = EsOwnTier2(pTier2)->RegisterTransientObject(szKey, punkSubscriber);
                 if (fImpersonating)
                     CoRevertToSelf();
                 if (FAILED(hr))
@@ -341,8 +341,9 @@ STDMETHODIMP CEventSubscriptionTier2::Initialize(IEventSystemTier2* pTier2, PROP
         WCHAR szNotifyKey[ES_PARTITIONED_ID_CCH + 1];
         EsMakePartitionedIDFromFields(fields[ES_SUBF_ID], fields[ES_SUBF_SUB_PARTITION_ID],
                                       fields[ES_SUBF_SUB_APPLICATION_ID], szNotifyKey);
-        EsLimitToIdentify(pTier2);
-        hr = pTier2->NotifyChange2((ES_OBJECT_TYPE)(fNew ? EOC_NewObject : EOC_ModifiedObject),
+        if (g_pEsTier2 == NULL)
+            EsLimitToIdentify(pTier2);
+        hr = EsOwnTier2(pTier2)->NotifyChange2((ES_OBJECT_TYPE)(fNew ? EOC_NewObject : EOC_ModifiedObject),
                                    szNotifyKey, fields[ES_SUBF_METHOD_NAME].bstrVal,
                                    fields[ES_SUBF_EVENTCLASS_ID].bstrVal,
                                    fields[ES_SUBF_EC_PARTITION_ID].bstrVal);
@@ -394,7 +395,7 @@ STDMETHODIMP CEventSubscriptionTier2::GetFields(IEventSystemTier2* pTier2, PROPV
                 WCHAR szKey[ES_PARTITIONED_ID_CCH + 1];
                 EsMakePartitionedIDFromFields(fields[ES_SUBF_ID], fields[ES_SUBF_SUB_PARTITION_ID],
                                               fields[ES_SUBF_SUB_APPLICATION_ID], szKey);
-                hr = pTier2->GetTransientObject(szKey, &punkTransient);
+                hr = EsOwnTier2(pTier2)->GetTransientObject(szKey, &punkTransient);
                 if (punkTransient == NULL)
                 {
                     if (fields[ES_SUBF_SUBSCRIBER_CLSID].vt == VT_EMPTY &&
@@ -414,7 +415,7 @@ STDMETHODIMP CEventSubscriptionTier2::GetFields(IEventSystemTier2* pTier2, PROPV
                             CoRevertToSelf();
                             if (ES_IS_SERVER_GONE(hr))
                             {
-                                pTier2->VerifyTransientSubscribers(L"ALL");
+                                EsOwnTier2(pTier2)->VerifyTransientSubscribers(L"ALL");
                                 (*ppstmSubscriber)->Release();
                                 *ppstmSubscriber = NULL;
                                 hr = S_OK;

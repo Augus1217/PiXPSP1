@@ -11,6 +11,7 @@
 
 #include <windows.h>
 #include <stdio.h>
+#include <string.h>
 #include <eventsys.h>
 
 static FILE *Out;
@@ -72,6 +73,58 @@ static HRESULT Store(IEventSystem *es, const wchar_t *Name, const wchar_t *Subsc
     return FAILED(hrSub) ? hrSub : hr;
 }
 
+// A subscriber object of the program's own, for a transient subscription.
+class Subscriber : public IUnknown
+{
+public:
+    Subscriber() : m_cRef(1) {}
+    STDMETHODIMP QueryInterface(REFIID riid, void **ppv)
+    {
+        if (riid == IID_IUnknown) { *ppv = this; AddRef(); return S_OK; }
+        *ppv = NULL; return E_NOINTERFACE;
+    }
+    STDMETHODIMP_(ULONG) AddRef() { return InterlockedIncrement(&m_cRef); }
+    STDMETHODIMP_(ULONG) Release() { return InterlockedDecrement(&m_cRef); }
+    LONG m_cRef;
+};
+
+// A transient subscription: stored with an object of this process as its subscriber, gone when removed.
+static void Transient(IEventSystem *es)
+{
+    static Subscriber subscriber;
+    IEventSubscription *sub = NULL;
+    HRESULT hr = CoCreateInstance(CLSID_CEventSubscription, NULL, CLSCTX_SERVER, IID_IEventSubscription, (void **)&sub);
+    BSTR s;
+    long n;
+    int ErrorIndex = 0;
+
+    if (FAILED(hr)) { Say("a subscription object", hr, 0); return; }
+    s = SysAllocString(L"{11111111-2222-3333-4444-5555AAAA0002}"); sub->put_SubscriptionID(s); SysFreeString(s);
+    s = SysAllocString(L"estest transient"); sub->put_SubscriptionName(s); SysFreeString(s);
+    s = SysAllocString(L"{D5978620-5B9F-11D1-8DD2-00AA004ABD5E}"); sub->put_EventClassID(s); SysFreeString(s);
+    hr = sub->put_SubscriberInterface(&subscriber);
+    Say("a subscriber object of this program", hr, SUCCEEDED(hr));
+    s = SysAllocString(PROGID_EventSubscription);
+    hr = es->Store(s, sub);
+    SysFreeString(s);
+    sub->Release();
+    Say("store a transient subscription", hr, SUCCEEDED(hr));
+    n = Count(es, L"SubscriptionName == 'estest transient'", &hr);
+    printf("  (%ld of that name)\n", n);
+    Say("find it", hr, n == 1);
+    {
+        BSTR what = SysAllocString(PROGID_EventSubscription);
+        BSTR crit = SysAllocString(L"SubscriptionName == 'estest transient'");
+        hr = es->Remove(what, crit, &ErrorIndex);
+        SysFreeString(what);
+        SysFreeString(crit);
+    }
+    Say("remove it", hr, SUCCEEDED(hr));
+    n = Count(es, L"SubscriptionName == 'estest transient'", &hr);
+    printf("  (%ld of that name)\n", n);
+    Say("it is gone", hr, n == 0);
+}
+
 int __cdecl main(int argc, char **argv)
 {
     IEventSystem *es = NULL;
@@ -87,6 +140,14 @@ int __cdecl main(int argc, char **argv)
     Say("the event system", hr, SUCCEEDED(hr));
     if (FAILED(hr)) return 1;
 
+    // (estest FILE transient: the transient case alone)
+    if (argc > 2 && strcmp(argv[2], "transient") == 0) {
+        Transient(es);
+        printf("estest: %s\n", Wrong ? "FAILED" : "ok");
+        if (Out != NULL) fclose(Out);
+        return Wrong != 0;
+    }
+
     n0 = Count(es, L"ALL", &hr);
     printf("  (%ld subscriptions)\n", n0);
     Say("query of all subscriptions", hr, SUCCEEDED(hr) && n0 >= 0);
@@ -100,6 +161,8 @@ int __cdecl main(int argc, char **argv)
     Say("store it again, changed", hr, SUCCEEDED(hr));
     n = Count(es, L"SubscriptionName == 'estest'", &hr);
     Say("still one of that name", hr, n == 1);
+
+    Transient(es);
 
     // a subscriber that is no class identifier: 300 characters went into a buffer of 256 on the stack of
     // whoever fired the event

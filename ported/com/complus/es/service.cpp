@@ -139,6 +139,11 @@ STDMETHODIMP CEventSystemServer::CreateInstanceForUser(LPCWSTR pszUser, REFIID r
     HRESULT hr;
     if (ppv == NULL)
         return E_POINTER;
+    // (the port's: there is one store, and every caller of es.dll names it. The binary makes the service's
+    // one event system over whatever key the first caller after a start names: a program that called first
+    // with another string left the machine without a subscription until the service was started again.)
+    if (pszUser == NULL || lstrcmpiW(pszUser, ES_STORE_KEY) != 0)
+        return E_INVALIDARG;
 
     ES_TRY
         m_lock.Lock();
