@@ -110,7 +110,8 @@ static void Transient(IEventSystem *es)
     sub->Release();
     Say("store a transient subscription", hr, SUCCEEDED(hr));
     n = Count(es, L"SubscriptionName == 'estest transient'", &hr);
-    printf("  (%ld of that name)\n", n);
+    printf("  (%ld of that name, %ld of its identifier, %ld in all)\n", n,
+           Count(es, L"SubscriptionID == '{11111111-2222-3333-4444-5555AAAA0002}'", &hr), Count(es, L"ALL", &hr));
     Say("find it", hr, n == 1);
     {
         BSTR what = SysAllocString(PROGID_EventSubscription);

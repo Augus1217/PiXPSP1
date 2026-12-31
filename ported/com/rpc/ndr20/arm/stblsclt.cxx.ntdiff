@@ -1,7 +1,6 @@
 #ntdiff nt/com/rpc/ndr20/i386/stblsclt.cxx nt/com/rpc/ndr20/amd64/stblsclt.cxx
 #sha256 16107c8a86ee2999d64d8eeacf0d353a699f901694d09d4cd7192b3649c56b7f
 #sha256 c370de84543fd1d8baf345711a2f46cabe2893424271339c1d46849223cbc741
-#crlf
 =1 1 47
 +//
 +// ARM: the vtable of the stubless methods is the table of 1024 of the 64-bit machines (amd64\stblsclt.cxx),
@@ -23,7 +22,16 @@
 +    uchar *         FpRegs,
 +    uchar *         Buffer,
 +    ulong           BufferSize
-=2 59 2053
++    );
+=1 374 3
++// PiXP: NdrClientCall2 without the placing of the arguments, which ObjectStublessClient has done (cltcall.cxx)
++CLIENT_CALL_RETURN RPC_ENTRY
++NdrpClientCall2(
++    PMIDL_STUB_DESC     pStubDescriptor,
++    PFORMAT_STRING      pFormat,
++    uchar *             StartofStack
+=2 49 4
+=2 61 2051
 =1 377 5
 +    long    Method,
 +    void *  FpRegs      // PiXP: d0 - d7 of the caller, arm\stubless.asm
@@ -42,5 +50,13 @@
 +                                          sizeof(ArmArgBuffer) );
 +        }
 +
-=1 450 56
+=1 450 19
++                Return = NdrpClientCall2( ProxyInfo->pStubDesc,   // PiXP: the arguments are in the format's layout already
++                                         ProcFormat,
++                                         (uchar *)ParamAddress );
+=1 472 24
++            Return = NdrpClientCall2( ProxyInfo->pStubDesc,   // PiXP: the arguments are in the format's layout already
++                                    ProcFormat,
++                                    (uchar *)ParamAddress );
+=1 499 7
 =1 515 2

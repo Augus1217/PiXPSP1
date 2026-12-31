@@ -265,7 +265,8 @@ sampled; of the Installer `msi3*.cpp` and `execute.cpp`, six cipher files of `rs
 | 8 | Delete takes the drive letter away before the table is written; a restore locks at most 8 volumes | fixed: the disk is compared first; more than 8 volumes are refused. **Open:** a layout that cannot be read is shown as "No partition table" |
 | 13 | The table of 64 shader programs starts again and never deletes | fixed |
 | 16 | `Plane26` in the registry writes past the table of 16 fallback fonts | fixed |
-| 9, 10 | MFC Automation and NDR argument passing on ARM | **open** (plausible; need test programs) |
+| 10 | NDR on 32-bit ARM: calls that do not come through the stubless proxy methods have their arguments where x86 has them | fixed for `NdrClientCall2` called by itself (the `[call_as]` proxies of MIDL, client stubs, the proxies of widl): the arguments are placed as for the stubless methods (`ndr20/cltcall.cxx`). It showed as `IStream::Seek` through a proxy failing with `RPC_X_NULL_REF_POINTER`, on any stream of another process. **Open:** a float or double by value in such a call, the asynchronous calls, the interceptors of `txf/callframe` |
+| 9 | MFC Automation argument passing on ARM | **open** (plausible; needs a test program) |
 | 11 | An ARM64 compile without `-D_ARM64_` is given `_AMD64_` by `windows.h` | **open**: changed and taken back, since third-party parts built without the define may count on it; to be tried with a full build |
 | 12, 14, 15, 17-20 | Smaller ones | **open** (14, `CheckFullscreen`, is as SP3 has it) |
 
@@ -332,10 +333,11 @@ themselves), a limited user, a parallel firing, a logon with per-user subscripti
 `colbact`, which no card reaches yet.
 
 Later the same day the test got a transient subscription (one whose subscriber is an object of the storing
-program): 19 of 19 on ARM64. **On 32 bits that case fails, with the es.dll of before the review as with
-this one**: the store succeeds and the subscription is not found afterwards. It is older than the review and
-open (`GAPS.md`). With the es.dll of before, the whole test does not end on 32 bits: it stops in one of the
-faults above.
+program): 18 of 18 on both ports. On 32 bits it failed at first, with the es.dll of before the review as with
+this one: the subscription was stored and not found. The cause was not in COM+: the subscriber comes back to
+the program in a stream of the service, and `IStream::Seek` through a proxy failed on 32-bit ARM (finding 10 of
+5a, fixed with this). With the es.dll of before, the whole test does not end on 32 bits: it stops in one of
+the faults above.
 
 | # | Finding | State |
 |---|---|---|
@@ -408,4 +410,4 @@ Things the fixing itself turned up, which no report has:
 | The same 16-bit test of a pointer as COM+'s `CString` (5c, 31) in MFC: one string in 65,536 above 4 GB came out empty on ARM64 | fixed (`mfc42/src/strcore.cpp`, `dlgcore.cpp`, `dlgprop.cpp`) |
 | `cscript` ends without a word when `CreateObject("Shell.Application")` fails | **open** (`GAPS.md`) |
 | `mmc` with a console file that is not there gives another message on each port | **open** (`GAPS.md`) |
-| A transient subscription of COM+ Events is stored and not found on 32 bits | **open** (`GAPS.md`) |
+| A transient subscription of COM+ Events was stored and not found on 32 bits | fixed: it was `IStream::Seek` through a proxy (5a, 10) |

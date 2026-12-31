@@ -1,8 +1,45 @@
 #ntdiff nt/com/rpc/ndr20/cltcall.cxx
 #sha256 77fe597ac1ac37ce00421268b2e98abad6adc5e58b988c18faa4a56955eadbcf
-#crlf
-=1 1 859
+=1 1 847
++#if defined(_ARM_)
++// PiXP: see NdrClientCall2 below
++extern "C"
++uchar *
++NdrpArmClientArgs(
++    PMIDL_STUB_DESC pStubDesc,
++    PFORMAT_STRING  pFormat,
++    uchar *         ArmArgs,
++    uchar *         FpRegs,
++    uchar *         Buffer,
++    ulong           BufferSize
++    );
+=1 62 7
++#endif
+=1 847 13
++#if defined(_ARM_)
++    // PiXP: the caller gives the address of its arguments, as on x86: a [call_as] proxy of MIDL or a client
++    // stub ("&This", the arguments of the caller as the compiler homed them: r0 - r3, then its stack), or a
++    // proxy of widl. That is the layout of the ARM calling convention, and the format has the offsets of
++    // x86: they differ behind a 64-bit argument, or a structure with one, passed by value, which ARM aligns
++    // to eight. The stubless proxy methods have had their arguments put right since 2026-11-28
++    // (ObjectStublessClient, arm\stblsclt.cxx); a call that came here by itself had not, and IStream::Seek
++    // through a proxy took its origin for the pointer to the new position: RPC_X_NULL_REF_POINTER, on
++    // every stream of another process. (A float or double by value is not found this way: its register is
++    // not among the homed arguments.) The work is in NdrpClientCall2, which the stubless methods call.
++    {
++    uchar   ArmArgBuffer[512];
++    uchar * StartofStack;
++
+=1 866 2
+=1 144 1
++    StartofStack = NdrpArmClientArgs( pStubDescriptor, pFormat, StartofStack, NULL,
++                                      ArmArgBuffer, sizeof(ArmArgBuffer) );
+=1 870 1
+=1 211 3 -16
+=1 873 7
++#endif // _ARM_
++
 +#if defined(_IA64_) || defined(_ARM64_)
 =1 861 37
-+#if !defined(_IA64_) && !defined(_ARM64_)
++#if !defined(_IA64_) && !defined(_ARM64_) && !defined(_ARM_)
 =1 899 227
