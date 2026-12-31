@@ -38,7 +38,7 @@ while read -r name rest; do
     perl ../tools/xpres.pl "$CDRES/$f" $O/$(echo $name | tr A-Z a-z).res || { bad=$((bad + 1)); continue; }
     n=$((n + 1))
 done < cdresdlls.txt
-docker run --rm -v "$W/../nt35/msvc":/opt/msvc -v "$W":/work -w /work/RASPI/build --entrypoint bash tenox7/msvc-arm32 -c '
+docker run --rm -e PIXP_NTDIFF_SKIP=1 -v "$W/../nt35/msvc":/opt/msvc -v "$W":/work -w /work/RASPI/build --entrypoint bash tenox7/msvc-arm32 -c '
 . ./msvc.sh > /dev/null
 O=/work/RASPI/obj/xp/cdres IMG=/work/RASPI/obj/xp/image
 while read -r name rest; do

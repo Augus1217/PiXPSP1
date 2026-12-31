@@ -60,7 +60,10 @@ K=/work/RASPI/kernel B=/work/RASPI/build
 # (a script whose source is missing or is another file than the one it was made over leaves its file out or old:
 # that ends the build, where it was a line in a log. PIXP_NTDIFF_MISSING_OK=1 goes on, for a tree that is known
 # to lack something.)
-perl /work/RASPI/tools/ntdiff.pl apply /work /work/RASPI || [ "${PIXP_NTDIFF_MISSING_OK:-0}" = 1 ] || { echo ">> ntdiff.pl apply failed: a file of the port could not be made from its script (above). Nothing built."; exit 1; }
+# (PIXP_NTDIFF_SKIP=1: a script that takes only the tools from here and has but part of the source trees in its
+# container, as the ones of Mesa, FFmpeg, the themes and the resource libraries: the sources were made by the
+# stages before it, and with the trees it lacks the step could only fail)
+[ "${PIXP_NTDIFF_SKIP:-0}" = 1 ] || perl /work/RASPI/tools/ntdiff.pl apply /work /work/RASPI || [ "${PIXP_NTDIFF_MISSING_OK:-0}" = 1 ] || { echo ">> ntdiff.pl apply failed: a file of the port could not be made from its script (above). Nothing built."; exit 1; }
 
 # NT_UP: as in makefile.def, 1 builds for a uniprocessor and 0 for a multiprocessor;
 # every Raspberry Pi has four cores, so the default here is 0.

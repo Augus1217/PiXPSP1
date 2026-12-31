@@ -14,7 +14,7 @@ W="$(cd ../.. && pwd)"
 for l in msvfw32 avifil32 avicap32; do
     [ -f "$W/RASPI/obj/xp/lib/$l.lib" ] || { echo "make-xpvfw32: no obj/xp/lib/$l.lib yet (multimedia/media/avi)"; exit 1; }
 done
-docker run --rm -v "$W/../nt35/msvc":/opt/msvc -v "$W":/work -w /work/RASPI/build --entrypoint bash tenox7/msvc-arm32 -c '
+docker run --rm -e PIXP_NTDIFF_SKIP=1 -v "$W/../nt35/msvc":/opt/msvc -v "$W":/work -w /work/RASPI/build --entrypoint bash tenox7/msvc-arm32 -c '
 set -u
 . ./msvc.sh
 cd /work/RASPI/obj/xp/lib && lib -nologo -out:vfw32.lib msvfw32.lib avifil32.lib avicap32.lib > /tmp/lib.log 2>&1 || { cat /tmp/lib.log; exit 1; }'

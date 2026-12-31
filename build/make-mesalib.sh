@@ -25,7 +25,7 @@ MESA=${MESA:-$HOME/pixp-src/mesa/mesa-24.0.9}; MESAGEN=${MESAGEN:-$HOME/pixp-bui
 [ -d "$MESAGEN/src" ] || { echo "make-mesalib: no generated sources in $MESAGEN (tools/mesa-gen.sh)"; exit 1; }
 [ -f "$T/third_party/mesa/SOURCES" ] || { echo "make-mesalib: no lists (tools/mesa-lists.pl)"; exit 1; }
 mkdir -p "$T/obj/xp/mesa/o" "$T/obj/xp/mesa/err" 2> /dev/null
-docker run --rm -e CJ="${CJ:-5}" -e ONLY="${ONLY:-}" -e FORCE="${FORCE:-0}" -v "$W/../nt35/msvc":/opt/msvc -v "$W":/work \
+docker run --rm -e PIXP_NTDIFF_SKIP=1 -e CJ="${CJ:-5}" -e ONLY="${ONLY:-}" -e FORCE="${FORCE:-0}" -v "$W/../nt35/msvc":/opt/msvc -v "$W":/work \
     -v "$MESA":/mesa:ro -v "$MESAGEN":/mesagen:ro -w /work/RASPI/build --entrypoint bash tenox7/msvc-arm32 -c '
 set -u
 export WINEDEBUG=-all
