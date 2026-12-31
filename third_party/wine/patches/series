@@ -38,3 +38,4 @@ vbscript-builtins-host-services.patch
 wshom-run-inherit-handles.patch
 libxml2-buildqname-overflow.patch
 libxslt-document-self-copy.patch
+wscript-script-error.patch

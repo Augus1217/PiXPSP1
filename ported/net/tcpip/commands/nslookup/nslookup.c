@@ -864,7 +864,7 @@ Routine Description:
 
     *Rcode = 0;
     *Address = inet_addr(Host);
-    if (*Address != INADDR_NONE && strspn(Host, "0123456789.") == strlen(Host)) {
+    if (*Address != INADDR_NONE && strspn(Host, "0123456789.") == strlen(Host) && strlen(Host) < NAME_SIZE) {
         strcpy(Name, Host);
         return TRUE;
     }

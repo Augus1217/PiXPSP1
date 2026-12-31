@@ -65,6 +65,15 @@ static HRESULT Store(IEventSystem *es, const wchar_t *Name, const wchar_t *Subsc
     s = SysAllocString(L"{D5978620-5B9F-11D1-8DD2-00AA004ABD5E}"); sub->put_EventClassID(s); SysFreeString(s);
     s = SysAllocString(Subscriber); HRESULT hrSub = sub->put_SubscriberCLSID(s); SysFreeString(s);
     if (Description != NULL) { s = SysAllocString(Description); sub->put_Description(s); SysFreeString(s); }
+    {
+        // (two properties, which the service keeps in a bag beside the subscription)
+        VARIANT v;
+        VariantInit(&v); v.vt = VT_I4; v.lVal = 5;
+        s = SysAllocString(L"number"); sub->PutPublisherProperty(s, &v); SysFreeString(s);
+        v.vt = VT_BSTR; v.bstrVal = SysAllocString(L"some text");
+        s = SysAllocString(L"text"); sub->PutSubscriberProperty(s, &v); SysFreeString(s);
+        VariantClear(&v);
+    }
 
     s = SysAllocString(PROGID_EventSubscription);
     hr = es->Store(s, sub);

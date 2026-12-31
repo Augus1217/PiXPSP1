@@ -280,7 +280,7 @@ sampled; of the Installer `msi3*.cpp` and `execute.cpp`, six cipher files of `rs
 | 4 | exFAT: a walk of the volume can meet a freed entry after a move | fixed: a file moved to another directory goes to the end of the list |
 | 6 | exFAT: the lock of a removal does not refuse an open | fixed |
 | 7 | exFAT: the clean mark is written before the device is flushed | fixed. **Open:** a TexFAT volume on its second FAT |
-| 14 | The port's ftp and nslookup: a name with a drive from the server, an unchecked length of an answer | fixed for those two. **Open:** unbounded copies of the user's own arguments (tftp, nslookup) |
+| 14 | The port's ftp and nslookup: a name with a drive from the server, an unchecked length of an answer | fixed, and the two copies of the user's own arguments that had no bound (tftp's file name, nslookup's address) |
 | 5 | exFAT: a truncation frees clusters before the entry stops naming them | **open** |
 | 8 | `uncaught_exception()` always false | fixed: counted around the unwinds of the ARM ports |
 | 9 | Leaving a catch inside a catch for the function at once | not a fault with this compiler: the inner block returns into the outer one (`ehtest`: both objects destroyed, two thousand times over) |
@@ -343,11 +343,11 @@ the faults above.
 |---|---|---|
 | 1 | Any user has the service register any DLL for any CLSID (high) | fixed: only an administrator stores a new event class or has one registered with COM |
 | 2 | Any user stores a subscription for the machine, with any owner (high) | fixed: the service applies the rules of the in-process part (not per user, or another owner: an administrator) |
-| 3 | The service calls the caller's own object as LocalSystem (high, plausible) | fixed: the store routines call the service's own event system, not the object the caller passed (and at identify level where there is none). **Open:** the transient verifier's calls to subscribers |
+| 3 | The service calls the caller's own object as LocalSystem (high, plausible) | fixed: the store routines call the service's own event system, not the object the caller passed, and a transient subscriber is asked at identify level |
 | 4 | A store that is refused deletes the subscription (high) | fixed |
 | 5 | One key name stops every query of the event system (high) | fixed: keys are held to the form of identifiers, and a scan passes over a key it cannot read |
 | 6 | Strings of the store overrun stack buffers of whoever fires an event (high) | fixed: lengths checked where stored and where used |
-| 7, 8 | Types and lengths of values, and enumerations, from the wire are not checked | fixed: one validation of the fields in both store routines; every table index bounded. **Open:** the property bags (`SetPropertyBag`, `WriteBagValue`) |
+| 7, 8 | Types and lengths of values, and enumerations, from the wire are not checked | fixed: one validation of the fields in both store routines; every table index bounded; the property bags checked for type, count and length (`row.cpp`) |
 | 9 | The address list is allocated with x86 sizes on ARM64 | fixed |
 | 12 | A short filter exhausts the memory or the stack of the service | fixed: 4 MB for a parse, 100 parentheses |
 | 13 | Any user switches another user's subscriptions on and off | fixed: an administrator or the system; a logoff of a user that never logged on leaves no count behind |
@@ -387,7 +387,7 @@ on a Pi 4, an x86 program through the changed division.
 | 25 | Box86: `idiv` raises an error for the smallest quotient | fixed in the overlay file; not run |
 | 26, 28, 30, 31, 35, 36 | Statements in `GPL-COMPONENTS.txt`, `GAPS.md`, `ARM32.md`, `ARM64.md`, `ARCH-CASES.md`, `sdk/README.md`, `README.md` that were no longer true | corrected in part: the ones named in the findings' first lines. **Open:** the history in `ARM64.md`, the vendored trees in `sources.lock` |
 | 1, 2 | The Wine patches do not reproduce the vendored tree; four modules (`hlink`, `qcap`, `qdvd`, `msscript.ocx`) are built from outside the repository, without the loader-lock fix of 12-30 | fixed: the four and their two libraries are in `third_party/wine`; the changes that were in no patch are seven new patches, the two that did not apply are what of them does, and `patches/series` orders all 37; `tools/wine-check.sh` compares a tree of Wine 11.0 with the patches against the repository (950 files, equal); a patch that does not apply ends a build. All modules built again on both ports; scripts through `jscript`, `msxml3`, `scrrun` and the Script Control run on both |
-| 4, 5 | GPL programs on the cards that `GPL-COMPONENTS.txt` does not name (NTLDD, NTLDDGUI, the VNC client); the source named for the ARM64 GPL games is not what they were built from | **open: the user's decision** whether the three stay; the forks and commits to be named |
+| 4, 5 | GPL programs on the cards that `GPL-COMPONENTS.txt` does not name (NTLDD, NTLDDGUI, the VNC client); the source named for the ARM64 GPL games is not what they were built from | 4 fixed by a decision made without the user (2026-12-31, to be confirmed): the three stay and are listed with repository and commit, as the other GPL programs of the cards are. **Open:** 5, the forks and commits of the ARM64 games |
 | 10, 16, 17 | Pi 4 OpenGL: a 16-bit window drawn as 32-bit; an uncovered window; unlocked tables | **open**: needs a Pi 4 |
 | 11 | libxslt 1.1.43 and libxml2 2.12.10 behind `msxml3.dll` lack public security fixes | fixed in part: CVE-2025-6021 (`xmlBuildQName`) and CVE-2025-7424 (`document('')`, libxslt 1.1.44's change carried over by hand) as patches of the series; a stylesheet that reads itself runs on both ports. CVE-2025-11731 is in libexslt, which Wine does not have. **Open:** CVE-2025-7425, whose mitigation is written for a libxml2 newer than Wine's |
 | 14, 15, 19 | The kit's PowerShell scripts under PowerShell 5.1 | **open**: needs a Windows machine |
@@ -408,6 +408,6 @@ Things the fixing itself turned up, which no report has:
 | No module of Wine built in the ARM64 mirror after batch 3 made a missing base of an edit script an error: the container of `make-winelib.sh` did not have the base trees | fixed |
 | `ftp.exe` of ARM64 had not been built since 12-10: a stale owner record refused it, and the old wrapper hid the refusal | built; the wrapper reports it since batch 3 |
 | The same 16-bit test of a pointer as COM+'s `CString` (5c, 31) in MFC: one string in 65,536 above 4 GB came out empty on ARM64 | fixed (`mfc42/src/strcore.cpp`, `dlgcore.cpp`, `dlgprop.cpp`) |
-| `cscript` ends without a word when `CreateObject("Shell.Application")` fails | **open** (`GAPS.md`) |
+| `cscript` ends without a word when a script fails | fixed: Wine's hosts had a stub for the error callback; `cscript` writes "file(line, char) source: description" to the error stream, `wscript` shows a box (`wscript-script-error.patch`). **Open:** `CreateObject("Shell.Application")` itself fails (`GAPS.md`) |
 | `mmc` with a console file that is not there gives another message on each port | **open** (`GAPS.md`) |
 | A transient subscription of COM+ Events was stored and not found on 32 bits | fixed: it was `IStream::Seek` through a proxy (5a, 10) |

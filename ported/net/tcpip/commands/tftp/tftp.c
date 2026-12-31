@@ -276,6 +276,15 @@ Routine Description:
         }
     }
 
+    //
+    // (the name goes into the request packet with the mode behind it)
+    //
+
+    if (strlen(Remote) > PACKET_SIZE - 16) {
+        PutMsg(2, MSG_10003, ProgramName, Remote);
+        return 1;
+    }
+
     SendLength = MakeRequest(Send, TFTP_RRQ, Remote, Binary ? "octet" : "netascii");
     for (;;) {
         Length = Exchange(Socket, Send, SendLength, &Peer, &PeerKnown, Receive, TFTP_DATA, Block);
@@ -405,6 +414,15 @@ Routine Description:
             PutMsg(2, MSG_10002, ProgramName, Local);
             return 1;
         }
+    }
+
+    //
+    // (the name goes into the request packet with the mode behind it)
+    //
+
+    if (strlen(Remote) > PACKET_SIZE - 16) {
+        PutMsg(2, MSG_10003, ProgramName, Remote);
+        return 1;
     }
 
     SendLength = MakeRequest(Send, TFTP_WRQ, Remote, Binary ? "octet" : "netascii");

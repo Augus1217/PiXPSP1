@@ -80,6 +80,10 @@ VintRDP              \NT4APPS\APPS\VINTRDP       GPL 3.0
     https://github.com/danifunker/vintrdp
 WinCDEmu             \NT4APPS\APPS\WINCDEMU      LGPL 3.0
     https://github.com/sysprogs/WinCDEmu   (built by apps/wincdemu.sh of the PiXPSP1 repository)
+NTLDD, NTLDDGUI      \NT4APPS\APPS (NTLDD.EXE, NTLDDGUI.EXE)   GPL 3.0 or later (the text is in \LICENSES of the card)
+    https://github.com/roytam1/ntldd   commit ca5f2b9d17de020b1b44869f825b05beaf8d4b08 (built by apps/roytam.sh)
+VNC client           \NT4APPS\APPS (VNCSCLNT.EXE)             GPL 2.0 or later (the text is in \LICENSES of the card)
+    https://github.com/roytam1/vncsclnt   commit bf6ba1fdb25ce36c21150db6cb6b62ad70c3ecf5 (built by apps/roytam.sh)
 OpenTTD              \NT4APPS\GAMES\OPENTTD      GPL 2.0   (its release has no licence file: GPL-2.0.txt here)
     https://github.com/tenox7/openttdNT   (OpenTTD: https://www.openttd.org)
 Prince of Persia     \NT4APPS\GAMES\POP          GPL 3.0

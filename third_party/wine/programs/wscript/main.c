@@ -120,11 +120,65 @@ static HRESULT WINAPI ActiveScriptSite_OnStateChange(IActiveScriptSite *iface,
     return S_OK;
 }
 
+/* PiXP: a script that stops at an error says so, as Microsoft's hosts do: cscript on the standard error stream,
+ * "file(line, char) source: description"; wscript in a message box. Wine has a stub here, and a script that
+ * failed ended without a word, with the status 0 ("CreateObject" of a class that is not there, a syntax error).
+ * //B keeps both silent, as it does there. */
+static BOOL batch_mode;
+
 static HRESULT WINAPI ActiveScriptSite_OnScriptError(IActiveScriptSite *iface,
         IActiveScriptError *pscripterror)
 {
-    WINE_FIXME("()\n");
-    return E_NOTIMPL;
+    EXCEPINFO ei;
+    DWORD context = 0;
+    ULONG line = 0;
+    LONG pos = 0;
+    WCHAR code[32], *text;
+    const WCHAR *source, *description;
+    size_t size;
+
+    if(!pscripterror)
+        return S_OK;
+
+    memset(&ei, 0, sizeof(ei));
+    IActiveScriptError_GetExceptionInfo(pscripterror, &ei);
+    if(ei.pfnDeferredFillIn)
+        ei.pfnDeferredFillIn(&ei);
+    IActiveScriptError_GetSourcePosition(pscripterror, &context, &line, &pos);
+
+    swprintf(code, ARRAY_SIZE(code), L"Error 0x%08X", (unsigned int)(ei.scode ? ei.scode : ei.wCode));
+    source = ei.bstrSource && *ei.bstrSource ? ei.bstrSource : L"Windows Script Host";
+    description = ei.bstrDescription && *ei.bstrDescription ? ei.bstrDescription : code;
+
+    size = lstrlenW(scriptFullName) + lstrlenW(source) + lstrlenW(description) + 160;
+    text = malloc(size * sizeof(WCHAR));
+    if(text && !batch_mode) {
+#ifdef CSCRIPT_BUILD
+        HANDLE err = GetStdHandle(STD_ERROR_HANDLE);
+        DWORD count, len;
+
+        swprintf(text, size, L"%s(%lu, %ld) %s: %s\r\n", scriptFullName, line + 1, pos + 1, source, description);
+        len = lstrlenW(text);
+        if(!WriteConsoleW(err, text, len, &count, NULL)) {
+            DWORD lena = WideCharToMultiByte(GetOEMCP(), 0, text, len, NULL, 0, NULL, NULL);
+            char *buf = malloc(lena + 1);
+            if(buf) {
+                WideCharToMultiByte(GetOEMCP(), 0, text, len, buf, lena, NULL, NULL);
+                WriteFile(err, buf, lena, &count, NULL);
+                free(buf);
+            }
+        }
+#else
+        swprintf(text, size, L"Script:\t%s\nLine:\t%lu\nChar:\t%ld\nError:\t%s\nCode:\t%08X\nSource:\t%s",
+                 scriptFullName, line + 1, pos + 1, description, (unsigned int)(ei.scode ? ei.scode : ei.wCode), source);
+        MessageBoxW(NULL, text, L"Windows Script Host", MB_OK | MB_ICONSTOP);
+#endif
+    }
+    free(text);
+    SysFreeString(ei.bstrSource);
+    SysFreeString(ei.bstrDescription);
+    SysFreeString(ei.bstrHelpFile);
+    return S_OK;
 }
 
 static HRESULT WINAPI ActiveScriptSite_OnEnterScript(IActiveScriptSite *iface)
@@ -389,8 +443,10 @@ static BOOL set_host_properties(const WCHAR *prop)
 
     if(wcsicmp(prop, L"i") == 0)
         wshInteractive = VARIANT_TRUE;
-    else if(wcsicmp(prop, L"b") == 0)
+    else if(wcsicmp(prop, L"b") == 0) {
         wshInteractive = VARIANT_FALSE;
+        batch_mode = TRUE;
+    }
     else if(wcsicmp(prop, L"nologo") == 0)
         WINE_FIXME("ignored %s switch\n", debugstr_w(L"nologo"));
     else if(wcsicmp(prop, L"d") == 0)

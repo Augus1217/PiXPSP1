@@ -214,6 +214,13 @@ static HRESULT WriteBagValue(HKEY hkey, LPCWSTR pszName, PROPVARIANT* pvar)
     DWORD cbValue = 8;
     const BYTE* pValue;
 
+    // (the port's: a name, and a string no longer than the stack this copies it to can take. The values come
+    // from the caller as they are: a string of a megabyte ran the stack of the service out.)
+    if (pszName == NULL || lstrlenW(pszName) > 255)
+        return E_INVALIDARG;
+    if (pvar->vt == VT_BSTR && (pvar->bstrVal == NULL || SysStringByteLen(pvar->bstrVal) > 32768))
+        return E_INVALIDARG;
+
     switch (pvar->vt)
     {
     case VT_EMPTY:
@@ -596,7 +603,18 @@ STDMETHODIMP CRow::SetPropertyBag(LPCWSTR pszSubKey, PROPVARIANT* pvarNames, PRO
 {
     if (pszSubKey == NULL)
         return E_INVALIDARG;
-    if (pvarNames == NULL || pvarValues == NULL || pvarNames->calpwstr.cElems == 0)
+    if (pvarNames == NULL || pvarValues == NULL)
+        return S_FALSE;
+    // (the port's: the two vectors are what they are taken for, and of one length. The binary runs over the
+    // count of the names and indexes the values with it, whatever either is.)
+    if (pvarNames->vt == VT_EMPTY && pvarValues->vt == VT_EMPTY)
+        return S_FALSE;
+    if (pvarNames->vt != (VT_VECTOR | VT_LPWSTR) || pvarValues->vt != (VT_VECTOR | VT_VARIANT) ||
+        pvarNames->calpwstr.cElems != pvarValues->capropvar.cElems || pvarNames->calpwstr.cElems > 1024 ||
+        (pvarNames->calpwstr.cElems != 0 &&
+         (pvarNames->calpwstr.pElems == NULL || pvarValues->capropvar.pElems == NULL)))
+        return E_INVALIDARG;
+    if (pvarNames->calpwstr.cElems == 0)
         return S_FALSE;
 
     HRESULT hr = S_OK;

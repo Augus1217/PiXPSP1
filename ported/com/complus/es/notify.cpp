@@ -1263,6 +1263,8 @@ void CTransientVerifier::VerifyOne(CVerifyArgs* args, BSTR* pbstrLog)
         {
             if (punk != NULL)
             {
+                // (the port's: the subscriber is a program's object, asked from the service: at identify level)
+                EsLimitToIdentify(punk);
                 HRESULT hrPing = punk->QueryInterface(IID_ITransientSubscriberPing, (void**)&punkPing);
                 if (SUCCEEDED(hrPing))
                 {
