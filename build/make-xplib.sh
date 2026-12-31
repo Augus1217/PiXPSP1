@@ -109,7 +109,7 @@ fi
 #     ported/<project>, obj/xp/gen, obj/xp/ks) and the headers builds published (the real files of the
 #     view's public directory), by content: a change of one builds the whole project again;
 #     the sources files and makefiles only of the component's own project;
-#   - each library its sources files name: the key of the component that made it (obj/xp/cache/libkey), so a
+#   - each library its sources files, and the files they include, name: the key of the component that made it (obj/xp/cache/libkey), so a
 #     component is built again when a library it links was, and only then; a library no component made by
 #     its size and date; one that is not there as absent (it is tried again when the library appears).
 # Not in the key: the XP tree itself (it does not change), the default libraries a sources file does not
@@ -183,9 +183,10 @@ if [ -z "${ONLY:-}" ] && [ "${KEEP:-0}" != 1 ] && [ "${ARMSTUB:-0}" = 0 ] && mkd
         done < <(echo "$LIBIDX" | awk -v n="$n" "\$1 == n { print \$2, \$3 }" | sort)
         echo "${o:- absent}"
     }
-    CDEPS=$( (for d in "$W/../XPSP1/$COMP" "$T/ported/$COMP" ${pd:+"$T/$pd"}; do
-                  for u in "$d" "$(dirname "$d")" "$(dirname "$(dirname "$d")")"; do cat "$u"/sources "$u"/sources.inc 2>/dev/null; done
-              done) | tr -d "\r" | grep -v "^[ \t]*#" | grep -oiE "[a-z0-9_.+-]+\.lib" | tr A-Z a-z | sort -u | while read -r n; do echo "$n $(libid "$n")"; done)
+    # (the names by tools/srclibs.pl, which reads the files the sources files include too: until 2026-12-31
+    # only sources and sources.inc were read, 197 components of the list name libraries elsewhere, and
+    # msvcrt.dll, whose libraries are in ..\sources.nt, was "cached" after one of them was built again)
+    CDEPS=$(perl ../tools/srclibs.pl "$W/../XPSP1/$COMP" "$T/ported/$COMP" ${pd:+"$T/$pd"} | sort -u | while read -r n; do echo "$n $(libid "$n")"; done)
     if [ "${NOCACHE:-0}" != 1 ] && [ -f "$CSTAMP" ] && [ "$(sed -n 1p "$CSTAMP")" = "$CKEY" ] && [ "$(sed -n "s/^D //p" "$CSTAMP")" = "$CDEPS" ]; then
         CACHED=1
         while read -r o; do [ -s "$T/$o" ] || { CACHED=; break; }; done < <(sed -n "s/^O //p" "$CSTAMP")
