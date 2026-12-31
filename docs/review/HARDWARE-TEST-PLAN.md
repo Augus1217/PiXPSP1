@@ -23,10 +23,15 @@ In `BigDisk/pixp-cards/`, with a `.sha256` beside it. It asks setup's questions.
 | `pixp64-pi-setup-card.review-1231.img` | ARM64: the review build without the three changes, kept; not part of this plan |
 | `pixp64-pi-setup-card.sp3-handover-1230.img` | ARM64: the card handed over on 2026-12-30 |
 
-The 32-bit cards are not built yet. Parts C and D wait for them; this table gets their names then.
+| `xp-setup-sd.deferred2-1231.img` | 32-bit: **the card to test** (parts C and D) |
+| `xp-setup-sd.review-1231.img` | 32-bit: the review build without the three changes, kept; not part of this plan |
+| `xp-setup-sd.sp3-handover-1230.img` | 32-bit: the card handed over on 2026-12-30 |
+
+A Pi 5 whose picture is not in its monitor's own size: set `framebuffer_width` and `framebuffer_height` in
+`config.txt` to the monitor's size. That needs the ARM64 firmware of commit 55ebf8ce, which is on no card yet.
 
 Test programs: `~/pixp-build/handover/review-tests-1231/`, the folders `arm64` and `arm` with
-`runtests.cmd`, and `deferred-arm64` with `pixpdma.sys`.
+`runtests.cmd`, and `deferred-arm64` and `deferred-arm` with `pixpdma.sys`.
 
 **Never put the load option `DMABOUNCE` in a board's boot options.** It is for the emulators; the Pi's SD
 driver does not work with it.
@@ -157,14 +162,14 @@ until it was corrected), the SD and Ethernet devices, and the display and sound 
 
 ---
 
-## C. Pi 4 or Pi 400, 32-bit card (when the card is built)
+## C. Pi 4 or Pi 400, 32-bit card
 
 Everything that does not depend on the board, once, for the 32-bit port. Its kernel, HAL, run-time and
 x86 translator are other code than ARM64's, so these are not repeats of A.
 
 1. Install from the SD card. Right: the desktop. On the blue menu, once: F8, Enter on "Safe Mode" (Enter
    used to do nothing there on this port).
-2. `runtests.cmd` from the folder `arm`, as A2. The DMA test driver when `deferred-arm` is there.
+2. `runtests.cmd` from the folder `arm`, as A2. The DMA test driver from `deferred-arm`.
 3. Copy a few hundred MB on the SD card, to a USB stick and to a share, and compare. With more than 1 GB of
    memory this is also the test of the map registers on this port.
 4. exFAT stick: A3 steps 4 and 5.
