@@ -177,6 +177,23 @@ STDMETHODIMP CEventSubscriptionTier2::Initialize(IEventSystemTier2* pTier2, PROP
         if (pTier2 == NULL || fields == NULL)
             return E_POINTER;
 
+        // (the port's checks, which XP's service leaves to tier 1: see EsValidateFields)
+        hr = EsValidateFields(g_rgSubscriptionFields, ES_SUBF_COUNT, fields);
+        if (FAILED(hr))
+            return hr;
+        if (fields[ES_SUBF_ID].vt != VT_BSTR || fields[ES_SUBF_OWNER_SID].vt != VT_BSTR ||
+            fields[ES_SUBF_OWNER_SID].bstrVal == NULL)
+            return E_INVALIDARG;
+        // Tier 1's rules: only an administrator stores a subscription that is not per user, or one with
+        // another owner than the caller.
+        if (!EsIsCallerAdministratorOrSelf())
+        {
+            if (fields[ES_SUBF_PER_USER].vt != VT_BOOL ||
+                fields[ES_SUBF_PER_USER].boolVal != VARIANT_TRUE ||
+                !EsIsCallerUser(fields[ES_SUBF_OWNER_SID].bstrVal))
+                return E_ACCESSDENIED;
+        }
+
         WCHAR szKey[ES_PARTITIONED_ID_CCH + 1];
         EsMakePartitionedIDFromFields(fields[ES_SUBF_ID], fields[ES_SUBF_SUB_PARTITION_ID],
                                       fields[ES_SUBF_SUB_APPLICATION_ID], szKey);
@@ -306,7 +323,9 @@ STDMETHODIMP CEventSubscriptionTier2::Initialize(IEventSystemTier2* pTier2, PROP
         }
         __finally
         {
-            if (FAILED(hr))
+            // (a row that was there stays: XP's binary deletes it too, and a caller that was refused the
+            // change of a subscription of the machine had removed it by asking)
+            if (FAILED(hr) && fNew)
                 m_pRow->MarkDeleted();
             m_pRow->UnlockWrite();
             if (pUserDB != NULL)
@@ -322,6 +341,7 @@ STDMETHODIMP CEventSubscriptionTier2::Initialize(IEventSystemTier2* pTier2, PROP
         WCHAR szNotifyKey[ES_PARTITIONED_ID_CCH + 1];
         EsMakePartitionedIDFromFields(fields[ES_SUBF_ID], fields[ES_SUBF_SUB_PARTITION_ID],
                                       fields[ES_SUBF_SUB_APPLICATION_ID], szNotifyKey);
+        EsLimitToIdentify(pTier2);
         hr = pTier2->NotifyChange2((ES_OBJECT_TYPE)(fNew ? EOC_NewObject : EOC_ModifiedObject),
                                    szNotifyKey, fields[ES_SUBF_METHOD_NAME].bstrVal,
                                    fields[ES_SUBF_EVENTCLASS_ID].bstrVal,

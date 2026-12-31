@@ -890,7 +890,7 @@ static void LogParallelTimeout(CParallelFireItem* pItem)
 // longer counts for the firing
 void STDMETHODCALLTYPE CParallelFireItem::Detach(CParallelFireItem* pItem)
 {
-    CLock lock(&pItem->m_lock);
+    ES_LOCKED(&pItem->m_lock)
 
     if (pItem->_dwThreadId != 0)
     {
@@ -900,6 +900,8 @@ void STDMETHODCALLTYPE CParallelFireItem::Detach(CParallelFireItem* pItem)
     pItem->_psubsOutstanding = NULL;
     pItem->_psuccesses = NULL;
     pItem->_allSubscriptionsFired = NULL;
+
+    ES_UNLOCKED
 }
 
 // ---- the agent: IDispatch of IEventControl, IUnknown, the simple properties ----------------------
@@ -1597,19 +1599,30 @@ HRESULT CFiringControl::InvokeSubscriber(IEventSubscription* pSub, ICallFrame* p
 
             WCHAR szMoniker[256];
             szMoniker[0] = 0;
-            if (fValidSession)
+            // (the two strings are the store's, and the store takes what its callers give it: with the
+            // 64 characters of the rest they must fit. XP's binary does not ask, and a subscriber of
+            // 190 characters ran over the stack of whoever fired the event.)
+            if (bstrPartitionID == NULL || bstrMoniker == NULL ||
+                lstrlenW(bstrPartitionID) + lstrlenW(bstrMoniker) + 64 > 255)
             {
-                WCHAR szSession[30];
-                _itow(dwSessionId, szSession, 10);
-                wcscat(szMoniker, L"session:");
-                wcscat(szMoniker, szSession);
-                wcscat(szMoniker, L"!");
+                hr = E_INVALIDARG;
             }
-            wcscat(szMoniker, L"partition:");
-            wcscat(szMoniker, bstrPartitionID);
-            wcscat(szMoniker, L"!new:");
-            wcscat(szMoniker, bstrMoniker);
-            hr = BindMoniker(szMoniker, dwClsContext, pServerInfo, &pSubscriber, &fDispatch);
+            else
+            {
+                if (fValidSession)
+                {
+                    WCHAR szSession[30];
+                    _itow(dwSessionId, szSession, 10);
+                    wcscat(szMoniker, L"session:");
+                    wcscat(szMoniker, szSession);
+                    wcscat(szMoniker, L"!");
+                }
+                wcscat(szMoniker, L"partition:");
+                wcscat(szMoniker, bstrPartitionID);
+                wcscat(szMoniker, L"!new:");
+                wcscat(szMoniker, bstrMoniker);
+                hr = BindMoniker(szMoniker, dwClsContext, pServerInfo, &pSubscriber, &fDispatch);
+            }
         }
     }
 

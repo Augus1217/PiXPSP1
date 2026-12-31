@@ -105,12 +105,20 @@ HRESULT RegDBReadValue(HKEY hkey, const ES_FIELD* pField, PROPVARIANT* pvar)
     LONG lErr;
 
     PropVariantInit(pvar);
-    pData = (BYTE*)_alloca(MAX_PATH);
+    // (two bytes more than are asked for, set to zero after the read: a string of the registry is
+    // stored without its terminator, and one that filled the buffer was read on into the stack)
+    pData = (BYTE*)_alloca(MAX_PATH + 4);
     lErr = RegQueryValueExW(hkey, pField->pszName, NULL, &dwType, pData, &cb);
     if (lErr == ERROR_MORE_DATA)
     {
-        pData = (BYTE*)_alloca((cb + 3) & ~3);
+        pData = (BYTE*)_alloca(((cb + 3) & ~3) + 4);
         lErr = RegQueryValueExW(hkey, pField->pszName, NULL, &dwType, pData, &cb);
+    }
+    if (lErr == ERROR_SUCCESS)
+    {
+        pData[cb] = 0;
+        pData[cb + 1] = 0;
+        pData[cb + 2] = 0;
     }
     if (lErr != ERROR_SUCCESS)
     {

@@ -324,7 +324,7 @@ STDMETHODIMP CEventObjectCollection::get_Item(BSTR objectID, VARIANT* pItem)
 
     HRESULT hr;
     ES_TRY
-        CLock lock(&m_sem);
+        ES_LOCKED(&m_sem)
 
         VariantInit(pItem);
         IUnknown** ppunk = (IUnknown**)&pItem->pdispVal;
@@ -334,6 +334,7 @@ STDMETHODIMP CEventObjectCollection::get_Item(BSTR objectID, VARIANT* pItem)
             pItem->vt = VT_DISPATCH;
             pItem->pdispVal->AddRef();
         }
+        ES_UNLOCKED
     ES_CATCH(hr)
     return hr;
 }
@@ -362,9 +363,10 @@ STDMETHODIMP CEventObjectCollection::get_Count(long* pCount)
     HRESULT hr = S_OK;
     ES_TRY
         InitOutParam(pCount);
-        CLock lock(&m_sem);
+        ES_LOCKED(&m_sem)
         *pCount = m_cItems;
         hr = S_OK;
+        ES_UNLOCKED
     ES_CATCH(hr)
     return hr;
 }
@@ -405,7 +407,7 @@ HRESULT CEventObjectCollection::AddItem(LPCWSTR pszID, IUnknown* punk)
 {
     HRESULT hr = S_OK;
     ES_TRY
-        CLock lock(&m_sem);
+        ES_LOCKED(&m_sem)
 
         int cch = lstrlenW(pszID) + 1;
         LPWSTR pszCopy = (LPWSTR)CoTaskMemAlloc(cch * sizeof(WCHAR));
@@ -420,6 +422,7 @@ HRESULT CEventObjectCollection::AddItem(LPCWSTR pszID, IUnknown* punk)
             return hr;
         }
         m_cItems++;
+        ES_UNLOCKED
     ES_CATCH(hr)
     return hr;
 }
@@ -437,7 +440,7 @@ HRESULT CEventObjectCollection::RemoveItem(LPCWSTR pszID)
         LPCWSTR pszLookup = pszCopy;
 
         LPCWSTR pszKey = NULL;
-        CLock lock(&m_sem);
+        ES_LOCKED(&m_sem)
 
         hr = m_map.contains(pszLookup, &pszKey) ? S_OK : S_FALSE;
         if (hr == S_OK) {
@@ -449,6 +452,7 @@ HRESULT CEventObjectCollection::RemoveItem(LPCWSTR pszID)
             CoTaskMemFree((LPVOID)pszKey);
             m_cItems--;
         }
+        ES_UNLOCKED
     ES_CATCH(hr)
     return hr;
 }
@@ -684,7 +688,7 @@ STDMETHODIMP CEnumEventObjects::Next(ULONG cReqElem, IUnknown** ppInterface, ULO
         InitOutParam(ppInterface);
         InitOutParam(cRetElem);
 
-        CLock lock(&m_pColl->m_sem);
+        ES_LOCKED(&m_pColl->m_sem)
 
         ULONG i;
         for (i = 0; i < cReqElem; i++) {
@@ -699,6 +703,7 @@ STDMETHODIMP CEnumEventObjects::Next(ULONG cReqElem, IUnknown** ppInterface, ULO
         for (ULONG j = i; j < cReqElem; j++)
             ppInterface[j] = NULL;
         *cRetElem = i;
+        ES_UNLOCKED
     ES_CATCH(hr)
     return hr;
 }
@@ -708,7 +713,7 @@ STDMETHODIMP CEnumEventObjects::Reset()
 {
     HRESULT hr = S_OK;
     ES_TRY
-        CLock lock(&m_pColl->m_sem);
+        ES_LOCKED(&m_pColl->m_sem)
 
         if (m_pColl->m_map.count() == 0) {
             if (m_pEnum != NULL) {
@@ -723,6 +728,7 @@ STDMETHODIMP CEnumEventObjects::Reset()
             if (m_pEnum == NULL)
                 return E_OUTOFMEMORY;
         }
+        ES_UNLOCKED
     ES_CATCH(hr)
     return hr;
 }
@@ -736,7 +742,7 @@ STDMETHODIMP CEnumEventObjects::Skip(ULONG cSkipElem)
         return S_FALSE;
 
     ES_TRY
-        CLock lock(&m_pColl->m_sem);
+        ES_LOCKED(&m_pColl->m_sem)
 
         while (cSkipElem != 0) {
             NextItem();
@@ -745,6 +751,7 @@ STDMETHODIMP CEnumEventObjects::Skip(ULONG cSkipElem)
             cSkipElem--;
         }
         hr = (cSkipElem != 0) ? S_FALSE : S_OK;
+        ES_UNLOCKED
     ES_CATCH(hr)
     return hr;
 }

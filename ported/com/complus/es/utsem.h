@@ -47,6 +47,15 @@ private:
 //+--------------------------------------------------------------------------
 //  CLock: locks a CSemExclusive for its scope (unless told otherwise).
 //---------------------------------------------------------------------------
+// A lock for the length of a block in a file that is compiled without unwinding (a function with __try
+// cannot have an object with a destructor there, and build/msvc.sh then compiles the whole file without
+// C++ exception handling): the destructor of a CLock is not run when a structured exception leaves the
+// block, which ES_TRY catches, and the lock stayed held for good. These release it in a __finally.
+//      ES_TRY  ES_LOCKED(&m_sem)  ...  ES_UNLOCKED  ES_CATCH(hr)
+#define ES_LOCKED(psem)     { CSemExclusive* _esLocked = (psem); ES_CHECK_PTR(_esLocked, ES_CAT_TIER1); \
+                              _esLocked->Lock(); __try {
+#define ES_UNLOCKED         } __finally { _esLocked->UnLock(); } }
+
 class CLock {
 public:
     CLock(CSemExclusive* val) : m_locked(TRUE), m_pSem(val) {           // 76b7cfbe

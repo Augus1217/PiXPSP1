@@ -504,7 +504,7 @@ void __cdecl Log(WORD wCategory, DWORD dwEventID, LPCWSTR szPattern, ...)
 
 void __cdecl CError::WriteToLog(LPCWSTR szFileName, UINT uLine)
 {
-    WriteToLog(szFileName, uLine, m_pszMsg);
+    WriteToLog(szFileName, uLine, L"%s", m_pszMsg);     // (the message is text, not a pattern: it may hold a "%")
 }
 
 void __cdecl CError::WriteToLog(LPCWSTR szFileName, UINT uLine, LPCWSTR pszMsg, ...)
@@ -545,7 +545,7 @@ void __cdecl CError::WriteToLog(LPCWSTR szFileName, UINT uLine, LPCWSTR pszMsg, 
         // (The message is the pattern of the entry, as the binary passes it.)
         //
 
-        LogData(m_wCat, m_dwMsgId, (void *)m_pvData, m_cbData, szErrorMsg);
+        LogData(m_wCat, m_dwMsgId, (void *)m_pvData, m_cbData, L"%s", szErrorMsg);
         if ((m_dwMsgId & 0xc0000000) == 0xc0000000) {
             fDump = TRUE;
         }

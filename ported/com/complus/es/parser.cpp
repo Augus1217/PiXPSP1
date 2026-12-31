@@ -1276,7 +1276,10 @@ private:
     PARAM_INFO* m_pInfo;                    // +28
     int* m_pErrorIndex;                     // +2c
     HRESULT m_hr;                           // +30 the error of a failed parse
+    int m_cDepth;                           // (the port's: parentheses open, at most ES_QUERY_DEPTH_MAX.
+                                            // Ten thousand of them ran the stack of the service out.)
 };
+#define ES_QUERY_DEPTH_MAX  100
 
 // 76b8a2ba
 CParser::CParser(PARAM_INFO* pInfo, LPCWSTR pszCriteria, CParseTree* pTree, int* pErrorIndex)
@@ -1287,6 +1290,7 @@ CParser::CParser(PARAM_INFO* pInfo, LPCWSTR pszCriteria, CParseTree* pTree, int*
     m_pInfo = pInfo;
     m_pErrorIndex = pErrorIndex;
     m_hr = EVENT_E_QUERYSYNTAX;
+    m_cDepth = 0;
 }
 
 // 76b8a52a
@@ -1392,8 +1396,11 @@ BOOLEAN CParser::ParsePrimary(CExpr** ppExpr, BOOLEAN fNot)
     {
         if (NextToken() == TOK_ERROR)
             return FALSE;
+        if (++m_cDepth > ES_QUERY_DEPTH_MAX)
+            return FALSE;
         if (!ParseOr(ppExpr, fNot))
             return FALSE;
+        m_cDepth--;
         if (m_token != TOK_RPAREN)
             return FALSE;
         return NextToken() != TOK_ERROR;

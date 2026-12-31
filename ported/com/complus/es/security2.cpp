@@ -137,6 +137,123 @@ HRESULT EsSetCloakingBlanket(IUnknown* punk, DWORD dwCapabilities)
     return hr;
 }
 
+// ---------------------------------------------------------------------------------------------------
+// The port's own, not in XP's binary. The service of XP takes what a caller sends as what tier 1, the
+// part of es.dll that runs in the caller's process, would have sent: checked for type, for length and
+// for the caller's rights there. A caller that talks to the service itself is checked nowhere, and it
+// need not be privileged to do so. These repeat tier 1's rules where they bind: in the service.
+
+// Is the caller an administrator, or the service's own process (no token of a caller to be had)?
+bool EsIsCallerAdministratorOrSelf(void)
+{
+    if (g_dwPlatformId != VER_PLATFORM_WIN32_NT)
+        return true;
+
+    bool fAllowed = false;
+    HANDLE hToken = NULL;
+    __try
+    {
+        EsGetCallerToken(&hToken);
+        fAllowed = (hToken == NULL || EsIsAdministrator(hToken));
+    }
+    __finally
+    {
+        if (hToken != NULL)
+            CloseHandle(hToken);
+    }
+    return fAllowed;
+}
+
+// A key of a row as EsMakePartitionedID makes them: up to three GUIDs. It becomes the name of a registry
+// key: a backslash in it made a parent key without the values of a row, and a name longer than the
+// reader's buffer could not be enumerated; either stopped every scan of the table, over restarts too.
+bool EsIsValidKey(LPCWSTR pszKey)
+{
+    if (pszKey == NULL || pszKey[0] == 0)
+        return false;
+
+    int cch = 0;
+    for (; pszKey[cch] != 0; cch++)
+    {
+        if (cch >= ES_PARTITIONED_ID_CCH - 1 || pszKey[cch] == L'\\' || pszKey[cch] < L' ')
+            return false;
+    }
+    return true;
+}
+
+// The values of a row as a caller sent them: each empty or of the type of its field (a string for the
+// two kinds of string field), and each string of a length its users allow for. The identifiers, which
+// are GUIDs and become parts of key names and of monikers built in buffers of fixed size, are held to
+// the length of one; an owner to that of a SID.
+HRESULT EsValidateFields(const ES_FIELD* pFields, int cFields, const PROPVARIANT* fields)
+{
+    for (int i = 0; i < cFields; i++)
+    {
+        VARTYPE vt = fields[i].vt;
+        if (vt == VT_EMPTY)
+            continue;
+
+        if (pFields[i].vt != VT_BSTR && pFields[i].vt != VT_CLSID)
+        {
+            if (vt != pFields[i].vt)
+                return E_INVALIDARG;
+            continue;
+        }
+
+        if (vt != VT_BSTR)
+            return E_INVALIDARG;
+        if (fields[i].bstrVal == NULL)
+            continue;
+
+        LPCWSTR pszName = pFields[i].pszName;
+        UINT cch = SysStringLen(fields[i].bstrVal);
+        UINT cchMax = 1024;
+        int cchName = lstrlenW(pszName);
+        if (lstrcmpW(pszName, L"OwnerSID") == 0)
+        {
+            cchMax = 184;
+            if (cch < 4 || fields[i].bstrVal[0] != L'S' || fields[i].bstrVal[1] != L'-')
+                return E_INVALIDARG;
+        }
+        else if (pFields[i].vt == VT_CLSID ||
+                 (cchName > 2 && lstrcmpW(pszName + cchName - 2, L"ID") == 0 &&
+                  lstrcmpW(pszName, L"PublisherID") != 0))
+        {
+            cchMax = 38;
+            for (UINT j = 0; j < cch; j++)
+            {
+                if (fields[i].bstrVal[j] == L'\\' || fields[i].bstrVal[j] < L' ')
+                    return E_INVALIDARG;
+            }
+        }
+        else if (lstrcmpW(pszName, L"TypeLib") == 0 || lstrcmpW(pszName, L"MachineName") == 0)
+        {
+            cchMax = MAX_PATH - 1;
+        }
+        else if (lstrcmpW(pszName, L"FilterCriteria") == 0 || lstrcmpW(pszName, L"SubscriberMoniker") == 0)
+        {
+            cchMax = 4096;
+        }
+
+        if (cch > cchMax)
+            return E_INVALIDARG;
+    }
+    return S_OK;
+}
+
+// A proxy the service is about to call with no caller impersonated: the object behind it may identify
+// the service and no more. It is the caller's own argument, meant to be the service itself come back
+// (then it is no proxy, and this does nothing); a caller that passed an object of its own received a
+// call it could impersonate, from LocalSystem.
+void EsLimitToIdentify(IUnknown* punk)
+{
+    if (punk == NULL)
+        return;
+    CoSetProxyBlanket(punk, RPC_C_AUTHN_DEFAULT, RPC_C_AUTHZ_DEFAULT, COLE_DEFAULT_PRINCIPAL,
+                      RPC_C_AUTHN_LEVEL_DEFAULT, RPC_C_IMP_LEVEL_IDENTIFY, COLE_DEFAULT_AUTHINFO,
+                      EOAC_NONE);
+}
+
 // 76b93ec1 (no __FILE__ of its own; it is the last function before notify.cpp's): the page file is
 // short when less than a twentieth of it is free and an allocation of twice that fails. Checked at
 // most once a second (a failing check is not remembered).

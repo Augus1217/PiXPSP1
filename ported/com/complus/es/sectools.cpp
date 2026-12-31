@@ -239,7 +239,7 @@ static HRESULT SidStringToAccountName(LPCWSTR pszSid, LPWSTR pszAccount, DWORD /
     {
         SID_NAME_USE use;
         if (!LookupAccountSidW(NULL, psid, pszName, &cchName, pszDomain, &cchDomain, &use))
-            wcscpy(pszAccount, pszSid);
+            lstrcpynW(pszAccount, pszSid, 1024);        // (the buffers of the callers have 1,024 characters)
         else
         {
             pszAccount[0] = L'\0';

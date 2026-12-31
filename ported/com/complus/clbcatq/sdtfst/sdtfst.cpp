@@ -171,7 +171,10 @@ HRESULT CSimpleDataTableCache::SetupMeta(DWORD i_fTable, ULONG i_cColumns, Simpl
 		if (fST_COLUMNI_VARIABLESIZE & pcolmeta->fMeta)     // variable size data: the row holds a pointer to it
 			cbValueParts += sizeof(LPVOID);
 		else                                                // fixed size data: the row holds it
-			cbValueParts += (pcolmeta->cbSize + 3) & ~3;
+			// (a value has a slot of the row to itself, and a slot is as wide as a pointer: rounded to 4,
+			// two 4-byte columns shared one slot on a 64-bit machine and an odd number of them failed
+			// the table)
+			cbValueParts += (pcolmeta->cbSize + sizeof(LPVOID) - 1) & ~(sizeof(LPVOID) - 1);
 	}
 	ASSERT(fHasPrimaryKey);
 	if (!fHasPrimaryKey)
@@ -371,11 +374,16 @@ HRESULT CSimpleDataTableCache::AddVarDataToWriteCache(ULONG i_cb, LPVOID i_pv, U
 	HRESULT hr = S_OK;
 
 	cbPadded = (i_cb + 3) & ~3;
+	if (cbPadded < i_cb || m_cbWriteVarData + cbPadded < cbPadded)
+		return E_INVALIDARG;
 	if (m_cbWriteVarData + cbPadded > m_cbmaxWriteVarData)
 	{
 		cbmaxVarDataNow = (m_cbmaxWriteVarData < cbPadded ? cbPadded * 2 : m_cbmaxWriteVarData * 2);
 		// (the binary keeps the new maximum when the growth fails)
 		m_cbmaxWriteVarData = (cbmaxVARDATAGROWTH < (cbmaxVarDataNow - m_cbmaxWriteVarData) ? m_cbmaxWriteVarData + cbmaxVARDATAGROWTH : cbmaxVarDataNow);
+		// (the growth is capped, the value is not: room for it at least)
+		if (m_cbmaxWriteVarData < m_cbWriteVarData + cbPadded)
+			m_cbmaxWriteVarData = m_cbWriteVarData + cbPadded;
 		hr = ResizeCache(fST_MCACHE_WRITEVARDATA, m_cbmaxWriteVarData);
 		if (FAILED(hr)) { ASSERT(hr == S_OK); return hr; }
 	}

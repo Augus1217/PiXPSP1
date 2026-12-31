@@ -309,3 +309,40 @@ where it wrote past a buffer before; `route print`. **Not run:** the fonts and p
 Found on the way: 238 components printed an "unbound variable" line from the build script (a helper asked with
 no argument), which `scripts/build/lib.sh` has counted as a failure since batch 3; the helper now answers as it
 did, without the line. `cscript` ends without a word when `CreateObject("Shell.Application")` fails (`GAPS.md`).
+
+### 5c: COM+ (`ported/com/complus`), written anew from the CD's binaries
+
+[`batch5c-complus.md`](batch5c-complus.md): 46 findings (6 high, 22 medium, 18 low), from all 162 files. The six
+high ones are XP's own: its EventSystem service takes what a caller sends as checked, because the part of
+`es.dll` that runs in the caller's process checks it, and a caller need not go through that part. The port's
+service now checks for itself. **This departs from XP's binary**; every departure is marked "the port's" in the
+source. Built for both ports. Run in QEMU on both: `tools/tests/estest.cpp` (a subscription stored, found,
+changed and removed; a subscriber of 300 characters refused, and the subscription it was refused for still
+there; a filter of 30 factors and one of 3,000 parentheses fail, and the service answers afterwards), 13 of
+13; WordPad and Paint (MFC) start. **Not run:** a caller that talks to the service past `es.dll` (the attacks
+themselves), a limited user, a parallel firing, a logon with per-user subscriptions; nothing of `clbcatq` and
+`colbact`, which no card reaches yet.
+
+| # | Finding | State |
+|---|---|---|
+| 1 | Any user has the service register any DLL for any CLSID (high) | fixed: only an administrator stores a new event class or has one registered with COM |
+| 2 | Any user stores a subscription for the machine, with any owner (high) | fixed: the service applies the rules of the in-process part (not per user, or another owner: an administrator) |
+| 3 | The service calls the caller's own object as LocalSystem (high, plausible) | fixed in part: the calls are made at identify level. **Open:** the transient verifier's calls |
+| 4 | A store that is refused deletes the subscription (high) | fixed |
+| 5 | One key name stops every query of the event system (high) | fixed: keys are held to the form of identifiers, and a scan passes over a key it cannot read |
+| 6 | Strings of the store overrun stack buffers of whoever fires an event (high) | fixed: lengths checked where stored and where used |
+| 7, 8 | Types and lengths of values, and enumerations, from the wire are not checked | fixed: one validation of the fields in both store routines; every table index bounded. **Open:** the property bags (`SetPropertyBag`, `WriteBagValue`) |
+| 9 | The address list is allocated with x86 sizes on ARM64 | fixed |
+| 12 | A short filter exhausts the memory or the stack of the service | fixed: 4 MB for a parse, 100 parentheses |
+| 13 | Any user switches another user's subscriptions on and off | fixed: an administrator or the system |
+| 16 | A malformed change notification | fixed in part: the key is checked at both entries and in the split. **Open:** the event and arguments not released when the thread raises |
+| 19 | Stored strings over 130 characters read back without a terminator | fixed |
+| 20 | Six sources compiled without unwinding leave locks held after a caught exception | fixed for the eight locks (released in a `__finally`). **Open:** the three leaked strings; the files are still compiled without unwinding |
+| 22 | Messages used as format strings | fixed |
+| 23 | `comsvcs.dll`'s exports have the ordinals 1 to 8 | fixed: the CD's ordinals. **Open:** the sixteen exports that are missing (`GAPS.md`) |
+| 24, 25 | A row's slots and the cache growth of the catalog tables (latent) | fixed |
+| 31 | A string at some addresses taken for a resource number on ARM64 | fixed, and the same test in MFC (`mfc42/src/strcore.cpp`, `dlgcore.cpp`, `dlgprop.cpp`): one string in 65,536 above 4 GB came out empty there too |
+| 10, 11 | Parallel firing uses a freed firing after a timeout; one enumerator for all firings of a method | **open** |
+| 14, 15, 17, 18, 21 | A missing row at logon; the first caller names the store; one hung client blocks all stores; a thread that fails to start blocks notifications; a row's lock held over calls out | **open** |
+| 26-28 | The load balancer's watcher and the partition cache (latent) | **open** |
+| 29-46 but 31 | Low | **open** |

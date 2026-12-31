@@ -55,8 +55,10 @@ void EsSplitPartitionedID(LPCWSTR pszKey, LPWSTR pszID, LPWSTR pszPartitionID,
                           LPWSTR pszApplicationID)
 {
     size_t cch = wcslen(pszKey);
-    memcpy(pszID, pszKey, GUID_CCH * sizeof(WCHAR));
-    pszID[GUID_CCH] = L'\0';
+    // (a key shorter than an identifier: what there is of it. The binary copies 38 characters whatever
+    // the key, past its end.)
+    memcpy(pszID, pszKey, (cch < GUID_CCH ? cch : GUID_CCH) * sizeof(WCHAR));
+    pszID[cch < GUID_CCH ? cch : GUID_CCH] = L'\0';
     if (pszPartitionID != NULL)
     {
         pszPartitionID[0] = L'\0';

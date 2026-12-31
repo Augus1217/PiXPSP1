@@ -78,7 +78,7 @@ static DWORD GetAddresses(ES_MACHINE_ADDRESSES** ppAddresses)
             cAddresses++;
     }
 
-    ES_MACHINE_ADDRESSES* pa = (ES_MACHINE_ADDRESSES*)CoTaskMemAlloc(8 + cAddresses * 36);
+    ES_MACHINE_ADDRESSES* pa = (ES_MACHINE_ADDRESSES*)CoTaskMemAlloc(sizeof(ES_MACHINE_ADDRESSES) + cAddresses * (sizeof(LPWSTR) + 16 * sizeof(WCHAR)));
     if (pa == NULL)
         return ERROR_OUTOFMEMORY;
     pa->cAddresses = 0;

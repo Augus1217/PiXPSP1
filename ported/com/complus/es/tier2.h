@@ -101,7 +101,13 @@ extern const ES_TIER2_TYPE g_rgTier2Types[2];                           // 76ba0
 #define ES_ACCESS_ENUMERATE         0x8
 
 HRESULT EsGetCallerToken(HANDLE* phToken);                                          // 76b93c25
-bool EsIsCallerUser(LPCWSTR pszSid);                                                // 76b93c6a
+bool EsIsCallerUser(LPCWSTR pszSid);
+// (the port's: what the service checks itself. XP's binary left these to the caller's own process, tier 1,
+// which a caller need not go through.)
+HRESULT EsValidateFields(const ES_FIELD* pFields, int cFields, const PROPVARIANT* fields);
+bool EsIsValidKey(LPCWSTR pszKey);
+bool EsIsCallerAdministratorOrSelf(void);
+void EsLimitToIdentify(IUnknown* punk);                                                // 76b93c6a
 bool EsIsCallerAllowed(DWORD dwAccess, LPCWSTR pszOwnerSid);                        // 76b93d02
 HRESULT EsSetCloakingBlanket(IUnknown* punk, DWORD dwCapabilities);                 // 76b93db4
 BOOL EsIsLowOnMemory(void);                                                         // 76b93ec1

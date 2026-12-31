@@ -775,6 +775,14 @@ STDMETHODIMP CTableCursor::MoveNext()
         LONG lErr = RegEnumKeyExW(m_pTable->m_hkey, m_iKey, szKey, &cchKey, NULL, NULL, NULL, &ft);
         if (lErr == ERROR_NO_MORE_ITEMS)
             return S_FALSE;
+        // (a key whose name is too long to be a row's is passed over, and so is, below, one without
+        // the values of a row: either used to end every scan of the table for good, and any caller
+        // could make one. The service no longer makes them; one left from before is still there.)
+        if (lErr == ERROR_MORE_DATA)
+        {
+            m_iKey++;
+            continue;
+        }
         if (lErr != ERROR_SUCCESS)
             return HRESULT_FROM_WIN32(lErr);
         m_iKey++;
@@ -793,7 +801,9 @@ STDMETHODIMP CTableCursor::MoveNext()
         DWORD dwActive, dwType = REG_DWORD, cb = sizeof(DWORD);
         if (RegQueryValueExW(m_pCurrent->GetHKey(), REGDB_ACTIVE_VALUE, NULL, &dwType,
                              (BYTE*)&dwActive, &cb) != ERROR_SUCCESS)
-            return REGDB_E_ROWINCOMPLETE;
+        {
+            continue;
+        }
         if (dwActive != 0)
             return hr;
     }

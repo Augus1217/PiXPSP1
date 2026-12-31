@@ -31,7 +31,11 @@
 +			delete[] (BYTE*)pData;
 =1 168 43
 +			delete[] (BYTE*)GetData();
-=1 212 348
+=1 212 32
++	if (lpsz != NULL && ((ULONG_PTR)lpsz >> 16) == 0)	// PiXP: the whole pointer above 16 bits, not bits 16 to 31
++	{
++		UINT nID = LOWORD((DWORD)(ULONG_PTR)lpsz);
+=1 247 313
 =1 569 1
 +	LPTSTR lpsz = _tcschr(m_pchData, (_TUCHAR)ch);
 =1 571 108

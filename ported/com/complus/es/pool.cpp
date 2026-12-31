@@ -32,6 +32,7 @@ void* CPoolBlock::Alloc(ULONG cb)
 // 76b8b3bf
 CPool::CPool(ULONG cbBlock)
 {
+    m_cbTotal = 0;
     m_cbBlock = cbBlock;
     m_pBlock = new CPoolBlock(cbBlock, NULL);
     ES_CHECK_ALLOC(m_pBlock, ES_CAT_TIER1);
@@ -52,6 +53,10 @@ CPool::~CPool()
 void* CPool::Alloc(ULONG cb)
 {
     cb = (cb + 7) & ~7;
+
+    if (cb > ES_POOL_MAX || m_cbTotal > ES_POOL_MAX - cb)
+        ES_FAIL_HR(EVENT_E_QUERYSYNTAX, ES_CAT_TIER1);
+    m_cbTotal += cb;
 
     void* pv = m_pBlock->Alloc(cb);
     if (pv == NULL)

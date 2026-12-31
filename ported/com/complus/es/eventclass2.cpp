@@ -149,17 +149,41 @@ STDMETHODIMP CEventClassTier2::Initialize(IEventSystemTier2* pTier2, PROPVARIANT
         if (pTier2 == NULL || fields == NULL)
             return E_POINTER;
 
+        // (the port's checks: see EsValidateFields)
+        hr = EsValidateFields(g_rgEventClassFields, ES_ECF_COUNT, fields);
+        if (FAILED(hr))
+            return hr;
+        if (fields[ES_ECF_ID].vt != VT_BSTR || fields[ES_ECF_ID].bstrVal == NULL)
+            return E_INVALIDARG;
+        // An event class is a COM class the service registers for the machine, with the service's
+        // rights and with the DLL and the names the caller gives (RegisterClass): XP's service does that
+        // for any caller, who can so put a DLL of their own behind any CLSID. Here only an administrator
+        // (or the service itself) stores one. An existing class its owner may still change, as below, but
+        // not register anew.
+        BOOL fAdministrator = EsIsCallerAdministratorOrSelf();
+
         hr = EsSetCloakingBlanket(pTier2, EOAC_DYNAMIC_CLOAKING);
         if (FAILED(hr))
             return hr;
 
         BOOL fNew = FALSE;
+        BOOL fDenied = FALSE;
         PROPVARIANT varOwner;
         __try
         {
             m_pRow->LockWrite();
             PropVariantInit(&varOwner);
             fNew = !m_pRow->IsActivated();
+            if (!fAdministrator && (fNew || pszReserved != NULL))
+            {
+                // (a row made for this call and not filled is taken away again)
+                if (fNew)
+                    m_pRow->MarkDeleted();
+                m_pRow->UnlockWrite();
+                PropVariantClear(&varOwner);
+                fDenied = TRUE;
+                __leave;
+            }
             if (!fNew)
             {
                 hr = m_pRow->GetValue(ES_ECF_OWNER_SID, &varOwner);
@@ -183,16 +207,22 @@ STDMETHODIMP CEventClassTier2::Initialize(IEventSystemTier2* pTier2, PROPVARIANT
         }
         __finally
         {
-            m_pRow->Activate();
-            m_pRow->UnlockWrite();
-            PropVariantClear(&varOwner);
+            if (!fDenied)
+            {
+                m_pRow->Activate();
+                m_pRow->UnlockWrite();
+                PropVariantClear(&varOwner);
+            }
         }
+        if (fDenied)
+            return E_ACCESSDENIED;
         if (FAILED(hr))
             return hr;
 
         WCHAR szKey[ES_PARTITIONED_ID_CCH + 1];
         EsMakePartitionedIDFromFields(fields[ES_ECF_ID], fields[ES_ECF_PARTITION_ID],
                                       fields[ES_ECF_APPLICATION_ID], szKey);
+        EsLimitToIdentify(pTier2);
         hr = pTier2->NotifyChange((ES_OBJECT_TYPE)(fNew ? EOC_NewObject : EOC_ModifiedObject), szKey,
                                   fields[ES_ECF_PARTITION_ID].bstrVal);
     ES_CATCH(hr)

@@ -62,6 +62,12 @@ HRESULT EsLoadTypeLibOfInterface(LPCWSTR pszIID, ITypeLib** pptl)
     __try
     {
         WCHAR szKey[66];
+        // (an interface identifier is 38 characters; a longer string of the store ran over the key)
+        if (pszIID == NULL || lstrlenW(pszIID) > 38)
+        {
+            hr = TYPE_E_LIBNOTREGISTERED;
+            __leave;
+        }
         lstrcpyW(szKey, L"Interface\\");
         lstrcatW(szKey, pszIID);
         lstrcatW(szKey, L"\\TypeLib");

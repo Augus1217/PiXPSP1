@@ -3,6 +3,16 @@
 #crlf
 =1 1 27
 +INT_PTR CALLBACK AfxDlgProc(HWND hWnd, UINT message, WPARAM, LPARAM)
-=1 29 464
+=1 29 134
++	ASSERT(((ULONG_PTR)(lpszTemplateName) >> 16) == 0 ||
+=1 164 243
++	ASSERT(((ULONG_PTR)(lpszTemplateName) >> 16) == 0 ||
+=1 408 85
 +INT_PTR CDialog::DoModal()
-=1 494 402
+=1 494 339
++		if (((ULONG_PTR)(lpszResource) >> 16) != 0)
+=1 834 31
++		if (((ULONG_PTR)(lpszResource) >> 16) != 0)
+=1 866 9
++		if (((ULONG_PTR)(lpszResource) >> 16) != 0)
+=1 876 20

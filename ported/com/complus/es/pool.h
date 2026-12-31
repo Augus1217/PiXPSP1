@@ -37,7 +37,12 @@ public:
 private:
     ULONG m_cbBlock;                        // +00 the size of the next block
     CPoolBlock* m_pBlock;                   // +04 the current block, the others chained to it
+    // (the port's: what the pool has given out. A filter of 25 factors "(a OR b)" joined by AND is under
+    // a kilobyte and multiplies out to 33 million terms; the service takes such a string from any caller
+    // and ran out of memory with all the services of its process. Past ES_POOL_MAX the parse fails.)
+    ULONG m_cbTotal;
 };
+#define ES_POOL_MAX     (4 * 1024 * 1024)
 
 // The nodes of the parser and of a parsed query are allocated with new (pPool): no delete, the pool
 // goes as a whole. The binary checks the result for NULL (the operator is nothrow), so does this.

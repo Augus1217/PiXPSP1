@@ -219,6 +219,9 @@ STDMETHODIMP CEventSystemTier2::NotifyChange(ES_OBJECT_TYPE type, LPCWSTR pszID,
     HRESULT hr = S_OK;
     if (m_bESShutdown)
         return RPC_E_DISCONNECTED;
+    // (the port's: the kind of change is a number from the wire and the index of a table of three)
+    if ((ULONG)type >= 3 || !EsIsValidKey(pszID) || lstrlenW(pszID) < 38)
+        return E_INVALIDARG;
     ES_TRY
         m_notify.NotifyEventClass((EOC_ChangeType)type, pszID, pszOwnerID);
     ES_CATCH(hr)
@@ -234,6 +237,9 @@ STDMETHODIMP CEventSystemTier2::NotifyChange2(ES_OBJECT_TYPE type, LPCWSTR pszID
     HRESULT hr = S_OK;
     if (m_bESShutdown)
         return RPC_E_DISCONNECTED;
+    // (the port's: the kind of change is a number from the wire and the index of a table of three)
+    if ((ULONG)type >= 3 || !EsIsValidKey(pszID) || lstrlenW(pszID) < 38)
+        return E_INVALIDARG;
     ES_TRY
         m_notify.NotifySubscription((EOC_ChangeType)type, pszID, pszOwnerID, pszPartitionID,
                                     pszApplicationID);
@@ -261,6 +267,8 @@ STDMETHODIMP CEventSystemTier2::Query(ES_OBJECT_TYPE type, LPCWSTR pszCriteria, 
         IRegRowEnum* pRows = NULL;
         __try
         {
+            if ((ULONG)type >= (sizeof(g_rgTier2Types) / sizeof(g_rgTier2Types[0])))      // (the port's: a number from the wire)
+                return E_INVALIDARG;
             const ES_TIER2_TYPE* pType = &g_rgTier2Types[type];
             hr = m_pDB->GetTable(pType->iTable, pType->cFields, pType->pFields, &pTable);
             if (FAILED(hr))
@@ -353,6 +361,8 @@ STDMETHODIMP CEventSystemTier2::Remove(ES_OBJECT_TYPE type, LPCWSTR pszCriteria,
     ES_TRY
         __try
         {
+            if ((ULONG)type >= (sizeof(g_rgTier2Types) / sizeof(g_rgTier2Types[0])))      // (the port's: a number from the wire)
+                return E_INVALIDARG;
             const ES_TIER2_TYPE* pType = &g_rgTier2Types[type];
             hr = m_pDB->GetTable(pType->iTable, pType->cFields, pType->pFields, &pTable);
             if (FAILED(hr))
@@ -390,6 +400,8 @@ STDMETHODIMP CEventSystemTier2::GetSubscription(LPCWSTR pszID, BOOL fFlags,
     ES_TRY
         if (!EsIsCallerAllowed(ES_ACCESS_GET, NULL))
             hr = E_ACCESSDENIED;
+        else if (!EsIsValidKey(pszID))
+            hr = E_INVALIDARG;
         else
             hr = GetObjectByID(ES_OBJECT_SUBSCRIPTION, pszID, fFlags, IID_IEventSubscriptionTier2,
                                (IUnknown**)ppSubscription);
@@ -409,6 +421,9 @@ STDMETHODIMP CEventSystemTier2::GetObjectByID(ES_OBJECT_TYPE type, LPCWSTR pszID
     ES_TRY
         if (ppv == NULL)
             ES_FAILFAST(ES_MSG_INTERNAL_ERROR, ES_CAT_TIER2);
+        // (the port's: the type is a number from the wire, the key becomes a registry key)
+        if ((ULONG)type >= (sizeof(g_rgTier2Types) / sizeof(g_rgTier2Types[0])) || !EsIsValidKey(pszID))
+            return E_INVALIDARG;
         IRegTable* pTable = NULL;
         IRegRow* pRow = NULL;
         __try
@@ -449,6 +464,8 @@ STDMETHODIMP CEventSystemTier2::CreateObject(ES_OBJECT_TYPE type, LPCWSTR pszID,
         IRegRow* pRow = NULL;
         __try
         {
+            if ((ULONG)type >= (sizeof(g_rgTier2Types) / sizeof(g_rgTier2Types[0])))      // (the port's: a number from the wire)
+                return E_INVALIDARG;
             const ES_TIER2_TYPE* pType = &g_rgTier2Types[type];
             hr = m_pDB->GetTable(pType->iTable, pType->cFields, pType->pFields, &pTable);
             if (FAILED(hr))
@@ -545,6 +562,12 @@ STDMETHODIMP CEventSystemTier2::ChangeReference(LPCWSTR pszID, BOOL fAddRef)
 
     if (m_bESShutdown)
         return RPC_E_DISCONNECTED;
+
+    // (the port's: a logon or logoff is told by the system, not by any user for any other)
+    if (pszID == NULL)
+        return E_INVALIDARG;
+    if (!EsIsCallerAdministratorOrSelf())
+        return E_ACCESSDENIED;
 
     s_lockUsers.Lock();
     __try
@@ -842,6 +865,8 @@ HRESULT CEventSystemTier2::RemoveByIDImpl(ES_OBJECT_TYPE type, LPCWSTR pszID, BO
 
     ES_TRY
         IRegTable* pTable = NULL;
+        if ((ULONG)type >= (sizeof(g_rgTier2Types) / sizeof(g_rgTier2Types[0])))      // (the port's: a number from the wire)
+            return E_INVALIDARG;
         const ES_TIER2_TYPE* pType = &g_rgTier2Types[type];
         hr = m_pDB->GetTable(pType->iTable, pType->cFields, pType->pFields, &pTable);
         if (FAILED(hr))

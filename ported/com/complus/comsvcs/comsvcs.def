@@ -2,15 +2,16 @@ LIBRARY comsvcs
 
 ;
 ; The exports of the XP SP1 comsvcs.dll that are reconstructed (the others are listed in
-; comsvcs.cpp and in GAPS.md).
+; comsvcs.cpp and in GAPS.md), with the ordinals they have there: a program may import by number, and
+; "rundll32 comsvcs.dll,#25" is MiniDumpW.
 ;
 
 EXPORTS
-    ComSvcsLogError
-    DllCanUnloadNow             PRIVATE
-    DllGetClassObject           PRIVATE
-    DllRegisterServer           PRIVATE
-    DllUnregisterServer         PRIVATE
-    GetObjectContext
-    MiniDumpW
-    SafeRef = SafeRefImpl
+    ComSvcsLogError             @16
+    DllCanUnloadNow             @18 PRIVATE
+    DllGetClassObject           @19 PRIVATE
+    DllRegisterServer           @20 PRIVATE
+    DllUnregisterServer         @21 PRIVATE
+    GetObjectContext            @22
+    MiniDumpW                   @25
+    SafeRef = SafeRefImpl       @28
