@@ -31,7 +31,7 @@ cp -r $NT/shell/themes/themedir/luna/. $O/luna/; chmod -R u+w $O/luna; mkdir -p 
 RES=$(ls $O/luna/out/luna.[Rr][Ee][Ss] 2>/dev/null | head -1)
 [ -s "$RES" ] || { cat $O/packthem.log; echo "make-xpthemes: packthem made no luna.res"; exit 1; }
 cp "$RES" $O/luna.res
-docker run --rm -v "$W/../nt35/msvc":/opt/msvc -v "$W":/work -w /work/RASPI/build --entrypoint bash tenox7/msvc-arm32 -c '
+docker run --rm -e PIXP_NTDIFF_SKIP=1 -v "$W/../nt35/msvc":/opt/msvc -v "$W":/work -w /work/RASPI/build --entrypoint bash tenox7/msvc-arm32 -c '
 . ./msvc.sh > /dev/null 2>&1
 cd /work/RASPI/obj/xp/themes
 link -nologo -dll -noentry -machine:arm -out:luna.mst luna.res < /dev/null > link.log 2>&1 || { cat link.log; exit 1; }

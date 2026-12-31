@@ -37,7 +37,7 @@ if [ -z "${ONLY:-}" ] && [ "${FORCE:-0}" != 1 ] && [ "$(cat "$STAMP" 2>/dev/null
 fi
 rm -f "$STAMP"
 FFM=$FF; case $FF in "$T"/*) FFM=/work/RASPI/${FF#$T/} ;; *) FFM=/work/ffmpeg ;; esac
-docker run --rm -e CJ="${CJ:-4}" -e ONLY="${ONLY:-}" -e FFM="$FFM" -e GLUE="$GLUE" -v "$W/../nt35/msvc":/opt/msvc -v "$W":/work \
+docker run --rm -e PIXP_NTDIFF_SKIP=1 -e CJ="${CJ:-4}" -e ONLY="${ONLY:-}" -e FFM="$FFM" -e GLUE="$GLUE" -v "$W/../nt35/msvc":/opt/msvc -v "$W":/work \
     $( [ "$FFM" != /work/ffmpeg ] || echo "-v $FF:/work/ffmpeg:ro" ) -w /work/RASPI/build --entrypoint bash tenox7/msvc-arm32 -c '
 set -u
 export WINEDEBUG=-all

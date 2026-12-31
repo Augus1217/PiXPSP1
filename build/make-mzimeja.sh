@@ -14,7 +14,7 @@ cd "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 W="$(cd ../.. && pwd)"
 MZ=${MZIMEJA:-$(readlink -f "$W/../mzimeja" 2>/dev/null)}
 [ -d "$MZ/ime" ] || { echo "make-mzimeja: no tree of mzimeja ($W/../mzimeja; build/local.conf MZIMEJA)"; exit 1; }
-docker run --rm -e PARTS="${*:-ime}" -e CJ="${CJ:-4}" -v "$W/../nt35/msvc":/opt/msvc -v "$W":/work -v "$MZ":/mz:ro \
+docker run --rm -e PIXP_NTDIFF_SKIP=1 -e PARTS="${*:-ime}" -e CJ="${CJ:-4}" -v "$W/../nt35/msvc":/opt/msvc -v "$W":/work -v "$MZ":/mz:ro \
     -w /work/RASPI/build --entrypoint bash tenox7/msvc-arm32 -c '
 set -u
 export WINEDEBUG=-all
