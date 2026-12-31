@@ -3,22 +3,24 @@
 Sorted by board, in the order to test: Pi 5 first, from NVMe. Each thing is tested once, on the first board
 where it can be tested. A later board gets only what is different on it.
 
-Nothing of these builds has run on a board. In the emulators the review build was run; the three later
-changes ("deferred") were built and are being installed in the ARM64 emulator as this is written.
+On a board only the first card of this build has run: a Pi 5 with 8 GB stopped with it from the SD card,
+which is corrected in the card named below. In the ARM64 emulator the build installed to the desktop with
+6 GB of memory; the correction was checked there with the DMA test driver, not on a Pi model.
 
 ## Which card
 
-Use the **deferred** card on every board. It is the review build plus the three later changes, so one pass
-over it tests both. Take the **review** card only when a step fails: the same step on the review card tells
-the three changes from everything else. Take the card of 2026-12-30 only when a board does not start with
-either, to tell the build from the board.
+One card: the latest build. It is the review build plus the three later changes, and since 13:20 on
+2026-12-31 the correction of the stop 0xA that the first card of that build gave on a Raspberry Pi 5 with
+8 GB from the SD card (the HAL's new map registers and the SCSI port driver; see the end of
+`docs/review/README.md`).
 
-In `BigDisk/pixp-cards/`, each with a `.sha256` beside it. All ask setup's questions.
+In `BigDisk/pixp-cards/`, with a `.sha256` beside it. It asks setup's questions.
 
 | Card | What it is |
 |---|---|
-| `pixp64-pi-setup-card.deferred-1231.img` | ARM64: the card to test |
-| `pixp64-pi-setup-card.review-1231.img` | ARM64: the review build without the three changes |
+| `pixp64-pi-setup-card.deferred2-1231.img` | ARM64: **the card to test** |
+| `pixp64-pi-setup-card.deferred-1231.DO-NOT-USE-stops-on-8GB-SD.img` | ARM64: the first card of the build, kept; stops on an 8 GB board from SD |
+| `pixp64-pi-setup-card.review-1231.img` | ARM64: the review build without the three changes, kept; not part of this plan |
 | `pixp64-pi-setup-card.sp3-handover-1230.img` | ARM64: the card handed over on 2026-12-30 |
 
 The 32-bit cards are not built yet. Parts C and D wait for them; this table gets their names then.
