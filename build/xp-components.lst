@@ -659,6 +659,7 @@ ds/security/gina/snapins/gptext
 admin/wmi/wbem/common/newthrow
 admin/wmi/wbem/common/stdlibrary/unicode
 admin/wmi/wbem/common/utillib/unicode
+admin/wmi/wbem/common/utillib/ansi
 admin/wmi/wbem/sdk/framedyn/dyn
 shell/osshell/security/dssec/filter
 shell/ext/dsui/common/winnt
@@ -2681,3 +2682,9 @@ termsrv/drivers/rdp/rdpwd
 termsrv/drivers/rdp/tsddd
 windows/advcore/gdiplus/engine/flat/dll
 windows/feime/usa
+base/ntsetup/opktools/opklib
+ds/ds/src/ntdsa/boot
+ds/ds/src/ntdsa/dra
+ds/ds/src/util/ntdscript/src
+inetcore/setup/active/basectl
+multimedia/directx/dplay/dplay/dplay/daytona
