@@ -28,6 +28,7 @@
 +#define EH_STATE_FROM_PC	-2			// State of a frame: that of its address
 +
 +extern "C" PVOID _CallSettingFrame(PVOID, PVOID, PNONVOLATILE_REGISTERS, ULONG);
++extern "C" PVOID _CallOnContext(PVOID (*)(PVOID), PVOID, CONTEXT *);
 +extern "C" VOID _JumpToContinuation(EHADDRESS, CONTEXT *);
 =1 220 1
 +extern "C" CONTEXT *_SaveUnwindContext(CONTEXT *);
@@ -37,6 +38,7 @@
 +extern FRAMEINFO *_CreateFrameInfo(FRAMEINFO *, DispatcherContext *, EHADDRESS *, CONTEXT *, __ehstate_t *, TryBlockMapEntry *, int);
 =1 221 1
 +extern VOID _UnlinkFrame(FRAMEINFO *);
++extern BOOL _TryBlockOfFrame(EHRegistrationNode *, DispatcherContext *, FuncInfo *, TryBlockMapEntry *);
 =1 223 1
 +extern VOID __FrameUnwindToTargetState(EHRegistrationNode *, DispatcherContext *, FuncInfo *);
 +extern __ehstate_t _StateFromControlPc(FuncInfo *, DispatcherContext *, EHADDRESS);

@@ -704,3 +704,11 @@ found on card 27:
   `scripts/build/x86deps.py` takes the sizes from the objects that ask.
 - The free space text setup asks for (`WinDirSpace` of `txtsetup.sif`) is that of XP's x86 CD, 1.06 GB. An ARM64 system
   with its x86 programs needs more: `make-xptxtsetup.sh` adds 650000 KB there. 32-bit keeps XP's numbers.
+- C++ exceptions on a machine with function tables: a catch block runs below the frames the exception left, which are
+  unwound and still on the stack. The frame handler calls it through a frame whose unwind code is "a context record
+  at the stack pointer" (`_CallOnContext` in `crts\crtw32\eh\arm\handlers.asm` and `arm64`), so that a walk from the
+  catch block reaches the function of the catch at once. A new machine needs that routine, an unwinder that knows
+  such a frame, and the three others of the file. `sdktools\ehtest` is the test; `tools/ehdump.py` shows the tables.
+- The order of the try blocks in the compiler's map is not the same on every machine: a try block inside a catch block
+  comes before the try block of that catch on x86 and 32-bit ARM, after it on ARM64. The handler asks each block
+  whether it belongs to the frame (`_TryBlockOfFrame`), not the order.

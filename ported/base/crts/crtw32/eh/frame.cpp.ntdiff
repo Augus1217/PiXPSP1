@@ -9,6 +9,31 @@
 =1 82 30
 +#if defined(_M_IX86) || (defined(_M_MRX000) || (defined(_M_ARM) || defined(_M_ARM64))) || defined(_M_PPC) || defined(_M_ALPHA) /*IFSTRIP=IGN*/
 =1 113 5
++#if (defined(_M_ARM) || defined(_M_ARM64))
++static void *   CatchItCall         ( void * );
++
++//
++// The flag of a context whose address is a return address: the dispatcher
++// takes the address before it for the place control left the function at.
++// It is in the headers of the system, not in those a program has.
++//
++#ifndef CONTEXT_UNWOUND_TO_CALL
++#define CONTEXT_UNWOUND_TO_CALL 0x20000000
++#endif
++
++//
++// What CatchItCall is handed: it is called through _CallOnContext, with one
++// argument.
++//
++typedef struct CatchCall {
++    EHExceptionRecord  *pExcept;
++    FRAMEINFO          *pFrameInfo;
++    CONTEXT            *pContext;
++    FuncInfo           *pFuncInfo;
++    void               *handlerAddress;
++    int                 CatchDepth;
++} CATCHCALL;
++#endif
 +#if (defined(_M_MRX000) || (defined(_M_ARM) || defined(_M_ARM64))) && !(defined(_M_ARM) || defined(_M_ARM64)) /*IFSTRIP=IGN*/
 =1 119 20
 +#if !defined(_M_IX86) && !(defined(_M_MRX000) || (defined(_M_ARM) || defined(_M_ARM64))) && !defined(_M_PPC) && !defined(_M_ALPHA) /*IFSTRIP=IGN*/
@@ -77,7 +102,9 @@
 +                        if (IS_TARGET_UNWIND(PER_FLAGS(pExcept))) {
 +                                __FrameUnwindToTargetState(pRN, pDC, pFuncInfo);
 =1 380 3
-+#if defined(_M_PPC) || (defined(_M_ARM) || defined(_M_ARM64))
++#if (defined(_M_ARM) || defined(_M_ARM64))
++            XP_UNWINDING( __FrameUnwindToEmptyState(pRN, pDC, pFuncInfo) );
+=1 190 1
 =1 384 2
 +            XP_UNWINDING( __FrameUnwindToState(pRN, pDC, pFuncInfo, EH_EMPTY_STATE) );
 =1 387 12
@@ -114,7 +141,27 @@
 +#endif
 +
 +#if _WIN32 && (!(defined(_M_MRX000) || (defined(_M_ARM) || defined(_M_ARM64))) || (defined(_M_ARM) || defined(_M_ARM64))) /*IFSTRIP=IGN*/
-=1 546 24
+=1 546 5
++#if (defined(_M_ARM) || defined(_M_ARM64))
++        //
++        // The range is that of the function: which of its try blocks are of
++        // this frame is asked of each (_TryBlockOfFrame).  The range by the
++        // depth of catch blocks counts on a try block inside a catch block
++        // coming before the try block of that catch in the map, which is not
++        // the order of the ARM64 compiler: a try block in a catch block
++        // caught nothing there.
++        //
++        curTry = 0;
++        end = FUNC_NTRYBLOCKS(*pFuncInfo);
+=1 890 1 4
+=1 549 7
++#if (defined(_M_ARM) || defined(_M_ARM64))
++            if (TBME_LOW(*pEntry) <= curState && curState <= TBME_HIGH(*pEntry)
++              && _TryBlockOfFrame(pRN, pDC, pFuncInfo, pEntry))
++#else
+=1 556 1
++#endif
+=1 557 13
 +#if (defined(_M_ARM) || defined(_M_ARM64))
 +                    const int *ppCatchable = THROW_CTLIST(*PER_PTHROW(pExcept));
 +#define CATCHABLE(pp)   ((CatchableType *)_RVA_TO_PTR(_GetThrowImageBase(), *(pp)))
@@ -147,7 +194,17 @@
 +                _SetImageBase(ImageBase);
 =1 738 12
 +#if (defined(_M_MRX000) || (defined(_M_ARM) || defined(_M_ARM64))) && !(defined(_M_ARM) || defined(_M_ARM64)) /*IFSTRIP=IGN*/
-=1 751 22
+=1 751 5
++#if (defined(_M_ARM) || defined(_M_ARM64))
++        // (as in FindHandler)
++        curTry = 0;
++        end = FUNC_NTRYBLOCKS(*pFuncInfo);
+=1 890 1 4
+=1 754 13
++#if (defined(_M_ARM) || defined(_M_ARM64))
++          && _TryBlockOfFrame(pRN, pDC, pFuncInfo, pEntry)
++#endif
+=1 767 6
 +#if (defined(_M_MRX000) || (defined(_M_ARM) || defined(_M_ARM64))) && !(defined(_M_ARM) || defined(_M_ARM64)) /*IFSTRIP=IGN*/
 =1 774 11
 +#if (defined(_M_ARM) || defined(_M_ARM64))
@@ -213,7 +270,10 @@
 +        _SetImageBase(ImageBase);
 +
 +#elif (defined(_M_MRX000) || (defined(_M_ARM) || defined(_M_ARM64))) || defined(_M_PPC) /*IFSTRIP=IGN*/
-=1 1290 44
+=1 1290 28
++#elif (defined(_M_ARM) || defined(_M_ARM64))
++    XP_UNWINDING( __FrameUnwindToState( pRN, pDC, pFuncInfo, TBME_LOW(*pEntry) ) );
+=1 1318 16
 +#if (defined(_M_ARM) || defined(_M_ARM64))
 +	pFrameInfo = _CreateFrameInfo(&FrameInfo, pDC, pEstablisher, &ExitContext,
 +	  _GetStateOfFrame(pRN, pDC, pFuncInfo), pEntry, CatchDepth + 1);
@@ -222,15 +282,38 @@
 =1 1335 24
 +#if (defined(_M_ARM) || defined(_M_ARM64))
 +    //
-+    // The frame of the catch funclet is its frame info; leaving the catch, by a
-+    // return, a rethrow or an exception, unlinks it.
++    // The frames between the throw and this function have been unwound, and
++    // they are still on the stack: the catch block runs below them, since the
++    // object thrown is in one of them. Nothing that happens in the catch block
++    // may come by them again: an exception raised in it, the same one thrown
++    // again, an unwind out of it. A search would ask the filters of functions
++    // that are gone, and an unwind would run their termination handlers a
++    // second time.
 +    //
-+    __try {
-+        continuationAddress = CallCatchBlock( pExcept, (EHRegistrationNode *)pFrameInfo, pContext, pFuncInfo, HT_HANDLER(*pCatch), CatchDepth, 0x100 );
-+        }
-+    __finally {
-+        _UnlinkFrame(pFrameInfo);
-+        }
++    // So the catch block is called through a frame that is the context of the
++    // function that caught (_CallOnContext): a walk of the stack from the catch
++    // block comes from that frame to the function of the catch at once, at the
++    // address the exception left it, and to no frame in between. A throw of the
++    // same exception again is then raised anew below this frame (CallCatchBlock)
++    // and looked for from there outwards; it is not a return to the search that
++    // led here.
++    //
++    // CatchItCall does not come back for a catch block that ends: it continues
++    // at the continuation address.
++    //
++    {
++    CATCHCALL Call;
++
++    Call.pExcept = pExcept;
++    Call.pFrameInfo = pFrameInfo;
++    Call.pContext = pContext;
++    Call.pFuncInfo = pFuncInfo;
++    Call.handlerAddress = HT_HANDLER(*pCatch);
++    Call.CatchDepth = CatchDepth;
++    ExitContext.Pc = pDC->ControlPc;
++    ExitContext.ContextFlags &= ~CONTEXT_UNWOUND_TO_CALL;
++    continuationAddress = _CallOnContext( CatchItCall, &Call, &ExitContext );
++    }
 +#elif defined(_M_IX86) || (defined(_M_MRX000) || (defined(_M_ARM) || defined(_M_ARM64))) || defined(_M_ALPHA) /*IFSTRIP=IGN*/
 =1 1360 15
 +#if (defined(_M_MRX000) || (defined(_M_ARM) || defined(_M_ARM64))) || defined(_M_PPC) /*IFSTRIP=IGN*/
@@ -242,14 +325,81 @@
 =1 1421 33
 +#if defined(_M_IX86) || (defined(_M_MRX000) || (defined(_M_ARM) || defined(_M_ARM64))) || defined(_M_PPC) || defined(_M_ALPHA) /*IFSTRIP=IGN*/
 =1 1455 11
-+#if (defined(_M_MRX000) || (defined(_M_ARM) || defined(_M_ARM64))) /*IFSTRIP=IGN*/
++#if (defined(_M_ARM) || defined(_M_ARM64))
++        BOOL Rethrown = FALSE;          // The exception left the catch block, thrown again
++#elif (defined(_M_MRX000) || (defined(_M_ARM) || defined(_M_ARM64))) /*IFSTRIP=IGN*/
 =1 1467 28
 +#elif (defined(_M_ARM) || defined(_M_ARM64))
 +                        continuationAddress = _CallSettingFrame( handlerAddress, pRN, ((FRAMEINFO *)pRN)->pNonVolatileRegisters, NLGCode );
 +#elif (defined(_M_MRX000) || (defined(_M_ARM) || defined(_M_ARM64))) || defined(_M_PPC) /*IFSTRIP=IGN*/
-=1 1496 40
-+#if (defined(_M_MRX000) || (defined(_M_ARM) || defined(_M_ARM64))) /*IFSTRIP=IGN*/
-=1 1537 88
+=1 1496 15
++#if (defined(_M_ARM) || defined(_M_ARM64))
++            //
++            // On these machines there is nothing to return to: the search
++            // that led here went by frames that have been unwound since, and
++            // an unwind from it would come by them again.  The exception of
++            // the catch block is raised anew from here, as it was raised
++            // first: with its code and parameters, so that a filter further
++            // out sees an access violation as one, and with its object.  The
++            // frames of the catch block are unwound already; the search goes
++            // from this frame through the context frame (CatchIt) to the
++            // function of the catch and outwards.
++            //
++            Rethrown = TRUE;
++            RaiseException( PER_CODE(pExcept),
++                            PER_FLAGS(pExcept) & EXCEPTION_NONCONTINUABLE,
++                            ((PEXCEPTION_RECORD)pExcept)->NumberParameters,
++                            (ULONG_PTR *)((PEXCEPTION_RECORD)pExcept)->ExceptionInformation );
++#endif
+=1 1511 25
++#if (defined(_M_ARM) || defined(_M_ARM64))
++        //
++        // The object thrown ends with the catch block, with two exceptions.  A
++        // catch block that caught what an enclosing catch block threw again
++        // (the object of the current exception it found was its own) leaves
++        // the object to that block, which is still running.  And a catch
++        // block left by its own exception thrown again leaves it to whoever
++        // catches that.
+=1 492 2 4
++          && !( (pSaveException != NULL) && PER_IS_MSVC_EH(pSaveException)
++             && (PER_PEXCEPTOBJ(pSaveException) == PER_PEXCEPTOBJ(pExcept)) )
++          && !(abnormal_termination() && Rethrown) )
+=1 1546 3
++                }
++#elif (defined(_M_MRX000) || (defined(_M_ARM) || defined(_M_ARM64))) /*IFSTRIP=IGN*/
+=1 1537 53
++#if (defined(_M_ARM) || defined(_M_ARM64))
+=1 98 2
++// CatchItCall - the part of CatchIt that runs on the context frame.
++//
++// Calls the catch block and continues behind it.  The frame of the catch
++// funclet is its frame info; leaving the catch, by a return or an exception,
++// unlinks it.
++//
++// Returns:
++//      Only if the catch block returned no continuation address, or if its
++//      exception was thrown again and a filter had the program continue.
++//
++
++static void *CatchItCall (
++    void *pArgument
++) {
++    CATCHCALL *pCall = (CATCHCALL *)pArgument;
+=1 1250 1
++
++    __try {
++        continuationAddress = CallCatchBlock( pCall->pExcept, (EHRegistrationNode *)pCall->pFrameInfo, pCall->pContext, pCall->pFuncInfo, pCall->handlerAddress, pCall->CatchDepth, 0x100 );
++        }
++    __finally {
++        _UnlinkFrame(pCall->pFrameInfo);
++        }
+=1 1373 2
++        _JumpToContinuation( (EHADDRESS)continuationAddress, _FindAndUnlinkFrame(continuationAddress, pCall->pFrameInfo) );
++        }
++
++    return NULL;
+=1 1305 3
+=1 1590 35
 +#if (defined(_M_ARM) || defined(_M_ARM64))
 +    _SetThrowImageBase( (EHADDRESS)PER_PTHROWIB(pExcept) );
 +#endif

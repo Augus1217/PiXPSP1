@@ -80,6 +80,61 @@ _NLG_Return
 
 ;++
 ;
+; PVOID
+; _CallOnContext (
+;    IN PVOID (*Routine)(PVOID),
+;    IN PVOID Argument,
+;    IN PCONTEXT ContextRecord
+;    )
+;
+; Routine Description:
+;
+;    This function calls a routine in a frame that is a context record: a walk
+;    of the stack from the routine (a search for a handler, an unwind) comes
+;    from this frame to the specified context, and to none of the frames that
+;    lie between the two on the stack. The frame handler calls a catch block
+;    this way, with the context of the function that caught: the frames the
+;    exception left have been unwound, and are on the stack still.
+;
+;    The context record is copied to the stack pointer, where the unwind code
+;    of the frame has it, and the return address is kept above it.
+;
+;    N.B. The part that makes the frame is a leaf function, and the frame
+;         begins with its routine: a frame of unwind codes cannot say that a
+;         context record is at the stack pointer only after it was copied.
+;         The instructions after the call are not described either; nothing
+;         raises an exception in them.
+;
+; Return Value:
+;
+;    The value returned by the routine.
+;
+;--
+
+        LEAF_ENTRY _CallOnContext
+        sub     sp, sp, #ContextFrameLength + 8
+        str     lr, [sp, #ContextFrameLength]   ; return address, above the context record
+        mov     r12, sp
+        mov     r3, #ContextFrameLength / 4
+10      ldr     lr, [r2], #4                    ; copy the context record
+        str     lr, [r12], #4
+        subs    r3, r3, #1
+        bne     %B10
+        mov     r12, r0                         ; routine
+        mov     r0, r1                          ; its argument
+        b       _CallOnContextFrame
+        LEAF_END _CallOnContext
+
+        NESTED_ENTRY _CallOnContextFrame
+        PROLOG_PUSH_CONTEXT
+        blx     r12                             ; call the routine
+        ldr     lr, [sp, #ContextFrameLength]
+        add     sp, sp, #ContextFrameLength + 8
+        bx      lr
+        NESTED_END _CallOnContextFrame
+
+;++
+;
 ; VOID
 ; _UnwindNestedFrames (
 ;    IN EHRegistrationNode *pFrame,

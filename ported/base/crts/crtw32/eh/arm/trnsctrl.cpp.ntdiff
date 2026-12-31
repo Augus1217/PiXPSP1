@@ -63,7 +63,32 @@
 +	    if (((EHADDRESS)(ULONG)pCatch->addressOfHandler & ~(EHADDRESS)1) == BeginAddress) {
 +		return *(FRAMEINFO **)pRN;
 +	    }
-=1 87 11
+=1 87 7
++// Is the try block one this frame looks for a handler in?  The frame of a
++// function looks in all of its try blocks; that a try block inside a catch
++// block is not taken there follows from the state of the frame, which is
++// that of the catch block or of what is around it.  The frame of a catch
++// funclet looks in the try blocks inside its catch block only, those whose
++// states lie between the states of the try block of the catch and the
++// highest state of its catch blocks: a try block around the catch belongs to
++// the frame of the function, which the search comes to next.
++//
++// The order of the try blocks in the map is not asked: the compilers of the
++// two machines do not agree on it.
++
++BOOL _TryBlockOfFrame(
+=1 195 2
++    FuncInfo *pFuncInfo,
++    TryBlockMapEntry *pEntry
++) {
++    FRAMEINFO *pFrameInfo = _CatchFrameInfo(pRN, pDC, pFuncInfo);
+=1 77 2
++	return TRUE;
++    }
++
++    return (TBME_LOW(*pEntry) > TBME_HIGH(*pFrameInfo->pEntry)) &&
++      (TBME_HIGH(*pEntry) <= TBME_CATCHHIGH(*pFrameInfo->pEntry));
+=1 91 7
 +// for the frame that corresponds to the continuation point.  The state of that
 +// frame is again that of its address.
 =1 99 5

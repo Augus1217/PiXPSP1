@@ -267,13 +267,15 @@ sampled; of the Installer `msi3*.cpp` and `execute.cpp`, six cipher files of `rs
 |---|---|---|
 | 1 | The two test roots, whose keys are public, are roots for every purpose (high) | fixed for new installations: setup gives both the usages of their signers (code signing, driver and system component verification) and no other (`syssetup/cmdline.c`). **Open:** a system installed before keeps them unrestricted until it is installed again or the property is set by hand; not run |
 | 2 | exFAT takes the volume lock after the file's | fixed: the file alone in the query path (`info.c`) |
-| 3 | C++: frames below a catch are unwound a second time when the catch throws | **open**: the handler keeps the frames of a throw on the stack while the catch runs, where the handlers of the other table-driven machines unwind first; to change that is to rewrite the transfer of control of both ports, with `ehtest` extended first. `GAPS.md` |
+| 3 | C++: frames below a catch are unwound a second time when the catch throws | fixed on both ports: a catch block is called through a frame that is the context of the function that caught, so a search or an unwind from the catch block goes to that function at once; a `throw;` raises the exception of the catch block anew from the frame that called the block, with its code and parameters (`frame.cpp`, `handlers.asm` of both, `_CallOnContext`). `ehtest` has the cases: 31 of 31 on both ports, 6 and 9 of them wrong before |
 | 4 | exFAT: a walk of the volume can meet a freed entry after a move | fixed: a file moved to another directory goes to the end of the list |
 | 6 | exFAT: the lock of a removal does not refuse an open | fixed |
 | 7 | exFAT: the clean mark is written before the device is flushed | fixed. **Open:** a TexFAT volume on its second FAT |
 | 14 | The port's ftp and nslookup: a name with a drive from the server, an unchecked length of an answer | fixed for those two. **Open:** unbounded copies of the user's own arguments (tftp, nslookup) |
 | 5 | exFAT: a truncation frees clusters before the entry stops naming them | **open** |
-| 8, 9 | `uncaught_exception()` always false; leaving a catch inside a catch | **open**, with 3 |
+| 8 | `uncaught_exception()` always false | fixed: counted around the unwinds of the ARM ports |
+| 9 | Leaving a catch inside a catch for the function at once | not a fault with this compiler: the inner block returns into the outer one (`ehtest`: both objects destroyed, two thousand times over) |
+| - | Found with the test: on ARM64 a `try` block inside a catch block caught nothing, and the program ended (the handler took the order of try blocks in the map for that of the x86 compiler) | fixed: each try block is asked whether it belongs to the frame (`_TryBlockOfFrame`) |
 | 10, 11 | Driver signing policy "Ignore"; the time service may set the clock by any amount | as intended: the port's drivers are signed with public keys and installed without a question, and a board has no clock of its own |
 | 12 | A thread that existed before the feature controls were first asked has all of them off | as SP3 has it (compared on 2026-12-30) |
 | 13, 15, 16 | RSA private key operations slow and not constant in time; the Box86 adapter; pixpsetup | **open** |
