@@ -339,7 +339,47 @@ Transfers(
             }
         }
 
-        KeLowerIrql(OldIrql);
+        //
+        // What the 64-bit SCSI port driver does for a master it treats as a
+        // slave (the SD driver of the Raspberry Pi without DMA): it keeps
+        // the base its routine was given and returns it with
+        // PutScatterGatherList. The HAL has to take that for what it is and
+        // free the registers, which shows in the next request getting the
+        // same run. (A HAL that took it for a list stopped with 0xA here, on
+        // a Raspberry Pi 5 with 8 GB, 2026-12-31.)
+        //
+
+        BaseCount = 0;
+        Status = IoAllocateAdapterChannel(Adapter, DeviceObject, Registers, KeepRoutine, NULL);
+        if (NT_SUCCESS(Status) && BaseCount == 1 && Bases[0] != NULL) {
+            ((PDMA_ADAPTER)Adapter)->DmaOperations->PutScatterGatherList((PDMA_ADAPTER)Adapter,
+                                                                         (PSCATTER_GATHER_LIST)Bases[0],
+                                                                         FALSE);
+            //
+            // (the pool gives the first run that is free: the same one)
+            //
+
+            Status = IoAllocateAdapterChannel(Adapter, DeviceObject, Registers, KeepRoutine, NULL);
+            Good = (BOOLEAN)(NT_SUCCESS(Status) && BaseCount == 2 && Bases[1] == Bases[0]);
+            Pass = BaseCount;
+            if (BaseCount == 2) {
+                IoFreeMapRegisters(Adapter, Bases[1], Registers);
+                if (Bases[1] != Bases[0]) {
+                    IoFreeMapRegisters(Adapter, Bases[0], Registers);
+                }
+            }
+
+            KeLowerIrql(OldIrql);
+            Line(Good, L"a register base returned as a list is freed (requests called)", Pass, 0, 0);
+
+        } else {
+            if (NT_SUCCESS(Status) && BaseCount == 1) {
+                IoFreeMapRegisters(Adapter, Bases[0], Registers);
+            }
+
+            KeLowerIrql(OldIrql);
+            Line((BOOLEAN)NT_SUCCESS(Status), L"no register base to return as a list (the adapter has none)", BaseCount, 0, 0);
+        }
     }
 
     //

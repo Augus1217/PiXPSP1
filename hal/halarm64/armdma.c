@@ -480,11 +480,31 @@ Routine Description:
 --*/
 
 {
-    PHALP_SCATTER_GATHER ScatterGather =
-        CONTAINING_RECORD(ScatterGatherList, HALP_SCATTER_GATHER, List);
-    PVOID MapRegisterBase = ScatterGather->MapRegisterBase;
+    PHALP_SCATTER_GATHER ScatterGather;
+    PVOID MapRegisterBase;
 
-    UNREFERENCED_PARAMETER(DmaAdapter);
+    //
+    // The 64-bit SCSI port driver hands back here what it holds as the
+    // "map register base" of a request, whichever way it got it: for a
+    // master it treats as a slave (one that does not ask for physical
+    // addresses, as the SD driver of the Raspberry Pi without DMA) that is
+    // the base IoAllocateAdapterChannel gave its routine, not a list of
+    // this file. Such a base was NULL, and the driver then calls nothing,
+    // until adapters had map registers; with them it is a run of the pool.
+    // (On a Raspberry Pi 5 with 8 GB this was a stop 0xA at the first
+    // transfer of the SD card: the fields of a list read out of the
+    // registers.) The registers are flushed and freed as IoFlushAdapterBuffers
+    // and IoFreeMapRegisters would have.
+    //
+
+    if (HalpMapIsRegister((PVOID)ScatterGatherList)) {
+        HalpMapFlush((PVOID)ScatterGatherList, NULL, NULL, 0, WriteToDevice);
+        IoFreeMapRegisters((PADAPTER_OBJECT)DmaAdapter, (PVOID)ScatterGatherList, 0);
+        return;
+    }
+
+    ScatterGather = CONTAINING_RECORD(ScatterGatherList, HALP_SCATTER_GATHER, List);
+    MapRegisterBase = ScatterGather->MapRegisterBase;
 
     //
     // What a read left in the transfer's map registers goes to its own
