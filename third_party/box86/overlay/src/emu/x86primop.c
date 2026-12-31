@@ -1160,7 +1160,7 @@ void idiv8(x86emu_t *emu, uint8_t s)
 	div_t p = div(dvd, (int8_t)s);
 	quot = p.quot;
 	mod = p.rem;
-	if (abs(quot) > 0x7f) {
+	if (quot > 0x7f || quot < -0x80) {	/* PiXP: -128 is a quotient (as -32768 and -2147483648 below) */
 		INTR_RAISE_DIV0(emu);
 		return;
 	}
@@ -1184,7 +1184,7 @@ void idiv16(x86emu_t *emu, uint16_t s)
 	div_t p = div(dvd, (int16_t)s);
 	quot = p.quot;
 	mod = p.rem;
-	if (abs(quot) > 0x7fff) {
+	if (quot > 0x7fff || quot < -0x8000) {
 		INTR_RAISE_DIV0(emu);
 		return;
 	}
@@ -1214,7 +1214,7 @@ void idiv32(x86emu_t *emu, uint32_t s)
 	lldiv_t p = lldiv(dvd, (int32_t)s);
 	quot = p.quot;
 	mod = p.rem;
-	if (llabs(quot) > 0x7fffffff) {
+	if (quot > 0x7fffffffLL || quot < -0x80000000LL) {
 		INTR_RAISE_DIV0(emu);
 		return;
 	}

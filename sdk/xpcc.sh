@@ -36,6 +36,13 @@ while [ $# -gt 0 ]; do
 done
 [ ${#srcs[@]} -gt 0 ] || { sed -n '2,16p' "$0" | sed 's/^# \{0,1\}//'; exit 1; }
 if [ -z "$out" ]; then out=${srcs[0]%.*}; out=${out##*/}; [ -n "$dll" ] && out=$out.dll || out=$out.exe; fi
+# (the compiler runs in a container that has this directory and nothing else of the machine: a path that
+# leads out of it named a file in the container, which is gone when the container is. "-o /tmp/hello.exe"
+# said "xpcc: /tmp/hello.exe" and wrote nothing. Names are also handed over joined by spaces.)
+for f in "$out" "${srcs[@]}" ${libs[@]+"${libs[@]}"} ${def:+"$def"}; do
+    case $f in /*|../*|*/../*) echo "xpcc: $f is not below the current directory, which is all the compiler sees" >&2; exit 1 ;; esac
+    case $f in *" "*) echo "xpcc: \"$f\" has a space in its name, which xpcc does not carry" >&2; exit 1 ;; esac
+done
 case $sub:$uni in console:) entry=mainCRTStartup ;; console:1) entry=wmainCRTStartup ;; windows:) entry=WinMainCRTStartup ;; *) entry=wWinMainCRTStartup ;; esac
 lflags="-subsystem:$sub -entry:$entry"
 [ -z "$dll" ] || lflags="-subsystem:windows -dll -entry:_DllMainCRTStartup"
@@ -63,7 +70,8 @@ LIB="Z:\\sdk\\lib\\arm;$(echo "Z:$(ls -d /opt/msvc/VC/Tools/MSVC/*/lib/arm | tai
 grep -E "warning" $T/link.log | tr -d "\r"
 # (the subsystem and operating system version of XP: the linker writes 6.02 at least for ARM)
 perl -e "open(F, q(+<), shift) or die; binmode F; read(F, \$h, 4096); \$pe = unpack(q(V), substr(\$h, 0x3c, 4)); for \$at (40, 48) { seek(F, \$pe + 24 + \$at, 0); print F pack(q(vv), 5, 1); } close F" $T/out.img
-cp $T/out.img "$XP_OUT"; chown --reference=. "$XP_OUT" 2>/dev/null
+cp $T/out.img "$XP_OUT" || { wineserver -k 2>/dev/null; echo "xpcc: $XP_OUT could not be written" >&2; exit 1; }
+chown --reference=. "$XP_OUT" 2>/dev/null
 wineserver -k 2>/dev/null
 echo "xpcc: $XP_OUT"
 '

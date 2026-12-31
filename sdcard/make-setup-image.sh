@@ -41,7 +41,11 @@ docker run --rm -v "$ROOT":/work -v "$ROOT/../../nt40/private":/nt/private:ro -v
 set -e
 rm -rf /tmp/sd /tmp/gen && mkdir -p /tmp/sd /tmp/gen
 cp firmware/bootcode.bin firmware/start.elf firmware/fixup.dat firmware/bcm2709-rpi-2-b.dtb firmware/start4.elf firmware/fixup4.dat /tmp/sd/
-cp config.txt ../obj/arcfw.bin /tmp/sd/
+# (config.txt is one template for both cards: the lines of this one, the 32-bit card, begin @32:. Copied
+# as it was, the card had no kernel line the firmware knew, and did not start. build/make-card.sh is the
+# card script of the port now; this one is of the NT 4.0 port.)
+sed -e "/^@64:/d" -e "s/^@32://" config.txt > /tmp/sd/config.txt
+cp ../obj/arcfw.bin /tmp/sd/
 cp /nt/private/windows/setup/bom/tagfile.tag /tmp/sd/cdrom_w.40
 # desktop.ini of the Fonts folder, as the CD has it (fontext bld\desktop.inx with CR LF)
 sed "s/\$/\r/" /nt/private/windows/shell/fontfldr/fontext/bld/desktop.inx > /tmp/gen/desktop.ini

@@ -52,10 +52,12 @@ static const CH *N(xp_format)(const CH *format, int *made)
         if (p[0] == 'l' && p[1] == 'l') { *o++ = 'I'; *o++ = '6'; *o++ = '4'; p += 2; }
         else if (p[0] == 'j') { *o++ = 'I'; *o++ = '6'; *o++ = '4'; p += 1; }
         else if (p[0] == 'h' && p[1] == 'h') { *o++ = 'h'; p += 2; }
-        else if (p[0] == 'z' || p[0] == 't') { p += 1; }
+        /* (the size of a pointer: 64 bits on ARM64, where dropping the letter printed the low half of a
+           size_t and scanf stored four of its eight bytes) */
+        else if (p[0] == 'z' || p[0] == 't') { p += 1; if (sizeof(void *) == 8) { *o++ = 'I'; *o++ = '6'; *o++ = '4'; } }
         else if (p[0] == 'I' && p[1] == '6' && p[2] == '4') { *o++ = *p++; *o++ = *p++; *o++ = *p++; }
         else if (p[0] == 'I' && p[1] == '3' && p[2] == '2') { p += 3; }
-        else if (p[0] == 'I') { p += 1; }
+        else if (p[0] == 'I') { p += 1; if (sizeof(void *) == 8) { *o++ = 'I'; *o++ = '6'; *o++ = '4'; } }
         else if (p[0] == 'h' || p[0] == 'l' || p[0] == 'L' || p[0] == 'w') { *o++ = *p++; }
 
         /* the conversion */
@@ -68,12 +70,16 @@ static const CH *N(xp_format)(const CH *format, int *made)
     return out;
 }
 
-/* the number of arguments a scanf format stores through, at most max */
-static int N(xp_scan_count)(const CH *format, int max)
+/* the number of arguments a scanf format stores through, at most max; in *bytes a bit for each of them
+   that is a number of one byte ("%hhd"). XP's scanf has no such size: the format is given "h", which stores
+   two bytes, and the callers hand it a short of their own and copy its low byte. (Until 2026-12-31 the
+   two bytes went to the caller's char: "%hhx:%hhx:..." into a 6-byte array wrote a seventh.) */
+static int N(xp_scan_count)(const CH *format, int max, unsigned int *bytes)
 {
     int n = 0;
     const CH *p = format;
 
+    *bytes = 0;
     while (*p) {
         if (*p++ != '%') continue;
         if (*p == '%') { p++; continue; }
@@ -82,6 +88,10 @@ static int N(xp_scan_count)(const CH *format, int max)
         n++;
         /* (a set: its closing bracket may be its first character, and a % in it is no conversion) */
         while (*p && *p != '[' && !((*p >= 'a' && *p <= 'z') || (*p >= 'A' && *p <= 'Z'))) p++;
+        if (p[0] == 'h' && p[1] == 'h' && n <= max && n <= 32 &&
+            (p[2] == 'd' || p[2] == 'i' || p[2] == 'u' || p[2] == 'x' || p[2] == 'X' || p[2] == 'o')) {
+            *bytes |= 1u << (n - 1);
+        }
         while (*p == 'h' || *p == 'l' || *p == 'L' || *p == 'I' || *p == 'j' || *p == 'z' || *p == 't' || *p == 'w' ||
                (*p >= '0' && *p <= '9')) p++;
         if (*p == '[') {
@@ -262,15 +272,24 @@ int __cdecl P_VSPRINTF_P(unsigned __int64 options, CH *buffer, size_t count, con
 int __cdecl P_VFSCANF(unsigned __int64 options, void *stream, const CH *format, void *locale, va_list args)
 {
     void *a[XP_SCAN_MAX] = { 0 };
-    int i, made, result, n = N(xp_scan_count)(format, XP_SCAN_MAX);
+    void *byte[XP_SCAN_MAX];
+    short half[XP_SCAN_MAX];
+    unsigned int bytes;
+    int i, made, result, n = N(xp_scan_count)(format, XP_SCAN_MAX, &bytes);
     const CH *f = N(xp_format)(format, &made);
 
     if (f == NULL) {
         return -1;
     }
 
-    for (i = 0; i < n; i++) a[i] = va_arg(args, void *);
+    for (i = 0; i < n; i++) {
+        a[i] = va_arg(args, void *);
+        if ((bytes >> i) & 1) { byte[i] = a[i]; half[i] = *(unsigned char *)byte[i]; a[i] = &half[i]; }
+    }
     result = FSCANF(stream, f, XP_SCAN_ARGS);
+    for (i = 0; i < n; i++) {
+        if ((bytes >> i) & 1) *(unsigned char *)byte[i] = (unsigned char)half[i];
+    }
     if (made) free((void *)f);
     return result;
 }
@@ -278,7 +297,10 @@ int __cdecl P_VFSCANF(unsigned __int64 options, void *stream, const CH *format, 
 int __cdecl P_VSSCANF(unsigned __int64 options, const CH *buffer, size_t count, const CH *format, void *locale, va_list args)
 {
     void *a[XP_SCAN_MAX] = { 0 };
-    int i, made, result, n = N(xp_scan_count)(format, XP_SCAN_MAX);
+    void *byte[XP_SCAN_MAX];
+    short half[XP_SCAN_MAX];
+    unsigned int bytes;
+    int i, made, result, n = N(xp_scan_count)(format, XP_SCAN_MAX, &bytes);
     const CH *f;
     CH *text = NULL;
     size_t len;
@@ -301,8 +323,14 @@ int __cdecl P_VSSCANF(unsigned __int64 options, const CH *buffer, size_t count, 
         return -1;
     }
 
-    for (i = 0; i < n; i++) a[i] = va_arg(args, void *);
+    for (i = 0; i < n; i++) {
+        a[i] = va_arg(args, void *);
+        if ((bytes >> i) & 1) { byte[i] = a[i]; half[i] = *(unsigned char *)byte[i]; a[i] = &half[i]; }
+    }
     result = SSCANF(buffer, f, XP_SCAN_ARGS);
+    for (i = 0; i < n; i++) {
+        if ((bytes >> i) & 1) *(unsigned char *)byte[i] = (unsigned char)half[i];
+    }
     if (made) free((void *)f);
     free(text);
     return result;

@@ -50,7 +50,12 @@ for n in "$@"; do
     S=$APPS64/src/$n; [ "${A64_CPU:-arm64}" != arm ] || S=$APPS64/src32/$n
     if [ "${FORCE:-0}" = 1 ] || [ ! -f "$S/.fetched" ]; then
         rm -rf "${S:?}"; mkdir -p "$S"
-        (cd "$S" && set -e && fetch) > "$S.fetch.log" 2>&1 || { echo "!! apps/$n: fetch failed ($S.fetch.log)"; bad=$((bad + 1)); continue; }
+        # (each step in a shell of its own whose status is looked at afterwards. Written "(... && set -e &&
+        # fetch) || ...", as these three were, bash switches -e off for all that stands left of the "||",
+        # inside the subshell too: only the last command of a step counted, and a download with the wrong
+        # SHA-256, or a checkout of a pinned commit that failed, was unpacked and built all the same.)
+        ( set -e; cd "$S"; fetch ) > "$S.fetch.log" 2>&1; rc=$?
+        [ $rc -eq 0 ] || { echo "!! apps/$n: fetch failed ($S.fetch.log)"; bad=$((bad + 1)); continue; }
         touch "$S/.fetched"; rm -f "$S/.built"
     fi
     if [ ! -f "$S/.built" ] || [ "$E/$n.sh" -nt "$S/.built" ] || [ "$APPS64/kit/KIT" -nt "$S/.built" ]; then
@@ -63,7 +68,8 @@ for n in "$@"; do
             grep -qi 'processorArchitecture="x86"' "$m" || continue
             perl -0pi -e 'my $n = 0; s/processorArchitecture="x86"/$n++ ? q(processorArchitecture="*") : q(processorArchitecture="arm64")/gie' "$m"
         done
-        (cd "$S" && set -e && build) > "$S.build.log" 2>&1 || { echo "!! apps/$n: build failed ($S.build.log)"; bad=$((bad + 1)); continue; }
+        ( set -e; cd "$S"; build ) > "$S.build.log" 2>&1; rc=$?
+        [ $rc -eq 0 ] || { echo "!! apps/$n: build failed ($S.build.log)"; bad=$((bad + 1)); continue; }
         touch "$S/.built"
     fi
     O=$DISK64/$DEST.new; [ -z "$ONLY" ] || O=$DISK64/.stage.$n
@@ -77,7 +83,8 @@ for n in "$@"; do
         done
     fi
     export O
-    (cd "$S" && set -e && put) || { echo "!! apps/$n: put failed"; rm -rf "${O:?}"; bad=$((bad + 1)); continue; }
+    ( set -e; cd "$S"; put ); rc=$?
+    [ $rc -eq 0 ] || { echo "!! apps/$n: put failed"; rm -rf "${O:?}"; bad=$((bad + 1)); continue; }
     [ ! -d "$E/$n" ] || cp -R "$E/$n/." "$O/"
     # (every program of the 32-bit card's DEST, here as ARM64; with ONLY, the files it names)
     miss=

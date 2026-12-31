@@ -97,7 +97,9 @@ Doom (Chocolate Doom)  \PIXPPORTS\GAMES\DOOM     GPL 2.0, with SDL 1.2 under LGP
 Quake (SDL Quake)      \PIXPPORTS\GAMES\QUAKE    GPL 2.0, with SDL 1.2 under LGPL 2.1
     https://github.com/danifunker/pixpports   (sdlquake, sdl12)
 
-No game data under another licence is on the card: Doom and Quake need the user's own data files.
+Game data on the cards: Freedoom (\PIXPPORTS\GAMES\DOOM\freedoom1.wad) and LibreQuake
+(\PIXPPORTS\GAMES\QUAKE\id1), each under the licence in the file beside it. The original data files of Doom
+and Quake are not on a card; the programs take the user's own where they are put.
 
 
 3. Not GPL, listed so that nothing is left out

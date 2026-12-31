@@ -25,8 +25,14 @@ cd "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 W="$(cd ../.. && pwd)"
 if [ "$PIXP_ARCH" = arm64 ] && { [ "${DEFS:-0}" = 1 ] || [ ! -d ../sdk/defs/arm64 ]; }; then
     # (written into the repository as well, where they are kept: this mirror is a copy of it)
-    L=$(ls ../obj/xp/lib/*.exp | sed 's/\.exp$/.lib/'); L="$L ../obj/xp/lib/kernel32.lib"
-    rm -rf ../sdk/defs/arm64; python3 ../sdk/tools/lib2def.py ../sdk/defs/arm64 $L | tail -1
+    # (the libraries that are there: an .exp without its .lib, rasmans, stopped the tool half way, after
+    # the old set had been deleted, and the next run built a kit from the half. The new set is made beside
+    # the old and takes its place only when the tool came to its end.)
+    L=; for e in ../obj/xp/lib/*.exp; do l=${e%.exp}.lib; [ ! -f "$l" ] || L="$L $l"; done; L="$L ../obj/xp/lib/kernel32.lib"
+    rm -rf ../sdk/defs/arm64.new
+    python3 ../sdk/tools/lib2def.py ../sdk/defs/arm64.new $L > ../sdk/defs/arm64.log 2>&1 || { tail -3 ../sdk/defs/arm64.log; rm -rf ../sdk/defs/arm64.new; echo "make-xpsdk: the definition files were not made; the old ones stay"; exit 1; }
+    tail -1 ../sdk/defs/arm64.log; rm -f ../sdk/defs/arm64.log
+    rm -rf ../sdk/defs/arm64; mv ../sdk/defs/arm64.new ../sdk/defs/arm64
     [ ! -d "${PIXP_REPO:-/nonexistent}/sdk" ] || { rm -rf "$PIXP_REPO/sdk/defs/arm64"; cp -r ../sdk/defs/arm64 "$PIXP_REPO/sdk/defs/"; }
 fi
 docker run --rm -e TEST="${TEST:-1}" -e SDKARCH=$PIXP_ARCH -v "$W/../nt35/msvc":/opt/msvc -v "$W":/work -w /work/RASPI/build --entrypoint bash tenox7/msvc-arm32 -c '

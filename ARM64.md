@@ -474,5 +474,5 @@ mode setup").**
   (miarm64.h, as x86 without PAE): `_HARDWARE_PTE_WORKING_SET_BITS` should become 0 in arm64.h and the
   field of `HARDWARE_PTE` reserved, which is still to be done; the memory manager's own entry
   (`MMPTE_HARDWARE`) has no such field already.
-$1**Which pieces of the 32-bit port are not 64-bit clean**: the W2K winlogon, the modules from Wine, pixpd3d8,
+**Which pieces of the 32-bit port are not 64-bit clean**: the W2K winlogon, the modules from Wine, pixpd3d8,
   the port's own drivers.

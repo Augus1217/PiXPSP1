@@ -131,7 +131,8 @@ Not there:
   the "C" locale: `msvcrt.dll` keeps its own to itself.
 - **Thread-safe statics of functions** (`-Zc:threadSafeInit-` is required) and `thread_local`.
 - **Functions of the Universal CRT not bridged**: only what is listed in `sdk/crt` is added to
-  what `msvcrt.dll` of NT 4.0 exports (the port still runs that one, GAPS.md). A missing one
+  what `msvcrt.dll` of NT 4.0 exports (the port's own is XP's since 2026-11-28, which exports more: a function the
+  kit adds may be there already). A missing one
   shows as an unresolved symbol at link time, never at run time. Locale arguments (`_l`
   functions) and `%a` formats are not handled; `time_t` values past 2038 are refused.
 - **`/MD`**: compile with `/MT`. No code of the static run-time is linked (there are no default

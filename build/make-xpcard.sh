@@ -36,7 +36,11 @@ T=$(mktemp -d)
 trap 'rm -rf "$T"' EXIT
 F=$R/sdcard/firmware
 cp $F/bootcode.bin $F/start.elf $F/fixup.dat $F/bcm2709-rpi-2-b.dtb $F/start4.elf $F/fixup4.dat $T/
-cp $R/sdcard/config.txt $O/arcfw.bin $T/
+# (config.txt is one template for both cards: the lines of this one, the 32-bit card, begin @32:. Copied
+# as it was, the card had no kernel line the firmware knew, and did not start. build/make-card.sh is the
+# card script of the port now; this one is of the NT 4.0 port.)
+sed -e '/^@64:/d' -e 's/^@32://' $R/sdcard/config.txt > $T/config.txt
+cp $O/arcfw.bin $T/
 mkdir -p $T/os/winnt50 $T/WINDOWS/system32/config $T/WINDOWS/Fonts
 cp $O/xp/image/OSLOADER.EXE $T/os/winnt50/osloader.exe
 cp $KERNEL $T/WINDOWS/system32/ntoskrnl.exe

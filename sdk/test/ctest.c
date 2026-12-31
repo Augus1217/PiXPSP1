@@ -57,6 +57,23 @@ int main(int argc, char **argv)
     check("sscanf", n == 3 && a == 12 && b == 34 && strcmp(tiny, "word") == 0);
     n = sscanf("9000000000", "%lld", &big);
     check("sscanf with ll", n == 1 && big == 9000000000LL);
+    printf("     (cbrt %.17g %.17g, log2 %.17g %.17g %.17g)\n", cbrt(64.0), cbrt(-27.0), log2(8.0), log2(1024.0), log2(536870912.0));
+    check("cbrt and log2 of whole results", (int)cbrt(64.0) == 4 && cbrt(-27.0) == -3.0 && (int)log2(8.0) == 3 && log2(1024.0) == 10.0 && (int)log2(536870912.0) == 29);
+    {
+        /* (one-byte numbers: XP's scanf has no such size and stores two bytes; the byte after the last
+           must stay as it is) */
+        unsigned char mac[7] = { 0, 0, 0, 0, 0, 0, 0x5a };
+        size_t wide = 0;
+
+        n = sscanf("00:1a:2B:3c:4d:ff", "%hhx:%hhx:%hhx:%hhx:%hhx:%hhx", &mac[0], &mac[1], &mac[2], &mac[3], &mac[4], &mac[5]);
+        check("sscanf with hh stores one byte each", n == 6 && mac[1] == 0x1a && mac[2] == 0x2b && mac[5] == 0xff && mac[6] == 0x5a);
+        if (sizeof(size_t) == 8) {
+            /* (a size above 4 GB, which only a 64-bit conversion carries) */
+            sprintf(buf, "%zu", (size_t)1 << 33);
+            n = sscanf("8589934592", "%zu", &wide);
+            check("printf and sscanf with z above 4 GB", strcmp(buf, "8589934592") == 0 && n == 1 && wide == (size_t)1 << 33);
+        }
+    }
 
     check("strtoll", strtoll("-123456789012", &end, 10) == -123456789012LL && *end == 0);
     check("strtoull hex", strtoull("0xFFFFFFFFFF", NULL, 0) == 0xFFFFFFFFFFULL);

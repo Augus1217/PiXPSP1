@@ -114,13 +114,31 @@ double __cdecl copysign(double value, double sign)
     return _copysign(value, sign);
 }
 
+/* (the exponent taken apart first: log(x) / ln 2 is not whole for some powers of two, and (int)log2(n)
+   is how programs count bits) */
 double __cdecl log2(double x)
 {
-    return log(x) / 0.69314718055994530942;
+    union { double d; unsigned __int64 u; } v;
+    int e;
+
+    v.d = x;
+    e = (int)((v.u >> 52) & 0x7ff);
+    /* (zero, negative, subnormal, infinite, not a number: as before) */
+    if (!(x > 0) || e == 0 || e == 0x7ff) return log(x) / 0.69314718055994530942;
+    e -= 1023;
+    if ((v.u & 0xfffffffffffffULL) == 0) return (double)e;      /* a power of two */
+    v.u = (v.u & 0xfffffffffffffULL) | ((unsigned __int64)1023 << 52);
+    return log(v.d) / 0.69314718055994530942 + (double)e;
 }
 
+/* (one step of Newton after pow: pow(64, 1.0 / 3.0) is 3.9999999999999996, and (int)cbrt(64) was 3) */
 double __cdecl cbrt(double x)
 {
+    double a, r;
+
     if (x == 0 || _dclass(x) > 0) return x;
-    return x < 0 ? -pow(-x, 1.0 / 3.0) : pow(x, 1.0 / 3.0);
+    a = x < 0 ? -x : x;
+    r = pow(a, 1.0 / 3.0);
+    r = r - (r * r * r - a) / (3.0 * r * r);
+    return x < 0 ? -r : r;
 }

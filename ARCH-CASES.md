@@ -2,7 +2,7 @@
 
 XP's source knows x86, IA64 and AMD64 (and, in older files, MIPS, Alpha and PowerPC). A processor it does
 not know falls silently into the last `#else` of each chain, or into nothing where a block is `#ifdef _X86_`
-only. This file is the list of those places, kept so that the next processor (**ARM64 is planned**) does not
+only. This file is the list of those places, kept so that the next processor (ARM64 was the first, and is done; riscv64 is planned) does not
 have to find them again: each row says what the tree does without a case, what the 32-bit ARM port did, and
 what ARM64 will need.
 

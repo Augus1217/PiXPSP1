@@ -10,8 +10,8 @@ each finding. Line numbers in the reports are those of the day they were written
 | 2 | drivers | [`batch2-drivers.md`](batch2-drivers.md) | fixed in part, see below |
 | 3 | build system, scripts, tools | [`batch3-build.md`](batch3-build.md) | fixed in part, see below |
 | 4 | user mode base: ntdll, kernel32, WOW64, C run-time, setup | [`batch4-usermode-base.md`](batch4-usermode-base.md) | fixed in part, see below |
-| 5 | the rest of user mode | [`batch5a-windows-com.md`](batch5a-windows-com.md), [`batch5b-net-admin.md`](batch5b-net-admin.md) | fixed in part, see below |
-| 6 | the port's part of third_party, sdk, apps, docs | | not begun |
+| 5 | the rest of user mode | [`batch5a-windows-com.md`](batch5a-windows-com.md), [`batch5b-net-admin.md`](batch5b-net-admin.md), [`batch5c-complus.md`](batch5c-complus.md), [`batch5d-gdiplus-rest.md`](batch5d-gdiplus-rest.md) | fixed in part, see below |
+| 6 | the port's part of third_party, sdk, apps, docs | [`batch6-thirdparty-sdk-docs.md`](batch6-thirdparty-sdk-docs.md) | fixed in part, see below |
 
 Part B of each report is about what a further processor (RISC-V 64 first; MIPS, Alpha, PowerPC perhaps) would
 meet. Nothing of it is done yet; it is the list to work from when that port begins.
@@ -346,3 +346,30 @@ themselves), a limited user, a parallel firing, a logon with per-user subscripti
 | 14, 15, 17, 18, 21 | A missing row at logon; the first caller names the store; one hung client blocks all stores; a thread that fails to start blocks notifications; a row's lock held over calls out | **open** |
 | 26-28 | The load balancer's watcher and the partition cache (latent) | **open** |
 | 29-46 but 31 | Low | **open** |
+
+## Batch 6: the port's part of third_party, the kit, the programs, the documents
+
+[`batch6-thirdparty-sdk-docs.md`](batch6-thirdparty-sdk-docs.md): 36 findings (none high, 15 medium, 21 low).
+The kit was built for both ports and its C test run on both in QEMU (0 failed, with new cases for the formats
+and the two math functions). The recipe runner's new form was tried in a script of its own. **Not run:** a
+recipe with a broken hash, the old card scripts, the PowerShell side of the kit (no PowerShell here), anything
+on a Pi 4, an x86 program through the changed division.
+
+| # | Finding | State |
+|---|---|---|
+| 3 | A failed hash check or checkout in a program's recipe is ignored | fixed: each step runs in a shell whose status is tested (`build/apps-source.sh`) |
+| 6, 7 | The kit's `sscanf("%hhx")` writes two bytes; `%zu`, `%td`, `%Id` are 32 bits on ARM64 | fixed (`sdk/crt/stdio.inl`), with tests |
+| 8 | Refreshing the kit's definition files deletes them and stops half way | fixed: made beside the old set, which is replaced only on success. **Open (18):** the set itself is still that of 12-23 |
+| 9 | `xpcc.sh` with a path outside the current directory writes nothing and says it did | fixed: refused, as is a name with a space |
+| 12 | Three card scripts of the NT 4.0 port copy the `config.txt` template unprocessed | fixed: they take the 32-bit lines. Not run; `make-card.sh` is the card script |
+| 13 | Release recipes take the newest release; a missing hash passes in silence | fixed in part: said when a file has no hash. **Open:** tags and hashes pinned in the recipes |
+| 21 | `cbrt(64)` is not 4, `log2` of some powers of two not whole | fixed, with a test |
+| 25 | Box86: `idiv` raises an error for the smallest quotient | fixed in the overlay file; not run |
+| 26, 28, 30, 31, 35, 36 | Statements in `GPL-COMPONENTS.txt`, `GAPS.md`, `ARM32.md`, `ARM64.md`, `ARCH-CASES.md`, `sdk/README.md`, `README.md` that were no longer true | corrected in part: the ones named in the findings' first lines. **Open:** the history in `ARM64.md`, the vendored trees in `sources.lock` |
+| 1, 2 | The Wine patches do not reproduce the vendored tree; four modules (`hlink`, `qcap`, `qdvd`, `msscript.ocx`) are built from outside the repository, without the loader-lock fix of 12-30 | **open**: the four are to be vendored, the missing changes written as patches, and all built again |
+| 4, 5 | GPL programs on the cards that `GPL-COMPONENTS.txt` does not name (NTLDD, NTLDDGUI, the VNC client); the source named for the ARM64 GPL games is not what they were built from | **open: the user's decision** whether the three stay; the forks and commits to be named |
+| 10, 16, 17 | Pi 4 OpenGL: a 16-bit window drawn as 32-bit; an uncovered window; unlocked tables | **open**: needs a Pi 4 |
+| 11 | libxslt 1.1.43 and libxml2 2.12.10 behind `msxml3.dll` lack public security fixes | **open** |
+| 14, 15, 19 | The kit's PowerShell scripts under PowerShell 5.1 | **open**: needs a Windows machine |
+| 20, 22, 23, 24 | The kit's 64-bit file positions on text streams; a format retried to 32 MB; smaller holes; a text stream freed on a read error (Wine's) | **open** |
+| 27, 29, 32, 33, 34 | Other stale documents (`apps/README.md`, `MISSING-COMPONENTS.md`, `docs/APPS64.md`, old plans, names of files that are gone) | **open** |

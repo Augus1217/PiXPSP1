@@ -85,7 +85,11 @@ docker run --rm -v "$ROOT":/work -v "$ROOT/../../nt40/private":/nt/private:ro -v
 set -e
 rm -rf /tmp/sd && mkdir -p /tmp/sd
 cp firmware/bootcode.bin firmware/start.elf firmware/fixup.dat firmware/bcm2709-rpi-2-b.dtb firmware/start4.elf firmware/fixup4.dat /tmp/sd/
-cp config.txt ../obj/arcfw.bin /tmp/sd/
+# (config.txt is one template for both cards: the lines of this one, the 32-bit card, begin @32:. Copied
+# as it was, the card had no kernel line the firmware knew, and did not start. build/make-card.sh is the
+# card script of the port now; this one is of the NT 4.0 port.)
+sed -e "/^@64:/d" -e "s/^@32://" config.txt > /tmp/sd/config.txt
+cp ../obj/arcfw.bin /tmp/sd/
 cp -r root/* /tmp/sd/
 mkdir -p /tmp/sd/WINNT/System32/config /tmp/sd/WINNT/Fonts /tmp/sd/TMP
 # \Program Files and its Common Files, which the setup of NT 4.0 makes (and names in the registry:

@@ -2,7 +2,12 @@
 
 The user, 2026-12-02: "I want something similar to how FX!32 worked, we could call it arm!32", and asked
 whether the code Wine has for x86 on ARM64 can be used on ARMv7. This is the survey of that night and a
-proposal; nothing of it is built into the system yet, and the choices marked **to decide** are the user's.
+proposal as it was written then, kept for its reasons.
+
+**What became of it:** the user decided on 2026-12-03, and it is built and on the 32-bit cards: the shape of
+WOW64, Box86 as the translator (`third_party/box86`, `ported/base/arm32`), the x86 DLLs of the CD installed by
+default and removable. Where the text below says "to decide" or "proposed", read it as the question that was
+then answered so.
 
 ## What FX!32 was, and what is wanted here
 

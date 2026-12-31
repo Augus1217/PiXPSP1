@@ -30,6 +30,10 @@ again for it. The dates are those of the last finding.
 | MMC | `mmc` with a console file that is not there says "MMC cannot open the file..." on ARM64 and "The selected file cannot be found" on 32 bits; XP says the first | 12-31 |
 | Script host | A script that calls `CreateObject("Shell.Application")` ends there, with no message and exit status 0 (`cscript`, both the object and the silence are wrong); `Scripting.FileSystemObject` works | 12-31 |
 | COM+ Events | The service still trusts its callers in places the review of 12-31 names (`docs/review/README.md`, 5c): parallel firing after a timeout uses a freed object, all firings of a method share one enumerator, one hung client blocks every store, the property bags of a subscription are not checked | 12-31 |
+| Wine modules outside the repository | `hlink.dll`, `qcap.dll`, `qdvd.dll` and `msscript.ocx` are built from the Wine tree outside the repository and still have the debug helper that takes the loader lock (the hang at "welcome" of 12-30 was that, in other modules); the 28 patches in `third_party/wine/patches` do not reproduce the vendored tree | 12-31 |
+| XML libraries | libxslt 1.1.43 and libxml2 2.12.10 (`third_party/wine/libs`), behind `msxml3.dll`, lack public security fixes (CVE-2025-7424, CVE-2025-11731, CVE-2025-6021) | 12-31 |
+| GPL list | NTLDD, NTLDDGUI and the VNC client on the cards are GPL and not in `GPL-COMPONENTS.txt`; the ARM64 GPL games name a source without their ARM64 changes. To decide: whether the three stay | 12-31 |
+| Pi 4 OpenGL | A window of 16-bit colour is drawn as 32-bit (two pixels as one, wrong colours); not seen on a board | 12-31 |
 | x86 programs | The registers of another x86 thread: an x86 debugger cannot read or set them on either port (another process is refused), and on ARM64 a thread suspended inside translated code shows the registers of its last exit from it, so an x86 program that suspends its own threads and scans their stacks (a garbage collector, a profiler, a crash reporter) reads the wrong place (`wow64/box64/glue.c`, `arm32/dll/thunk.c`) | 12-31 |
 | Pi 5, USB | The bus driver of bcmusb knows the first of the two USB controllers of the RP1: a storage, sound or network device or a camera in a port of the second (one USB 3 and one USB 2 port of the four) does nothing; keyboards and mice work there | 12-30 |
 | Installer | SP3 gives a product its `UserData\<SID>\Products\<code>\Patches` key, with an empty `AllPatches`, when it is published; the port when its first patch is registered. So a product that is only advertised to another user is not among those `MsiEnumProductsEx` lists for S-1-1-0 (the caller's own are, since 2026-12-30) | 12-30 |
@@ -58,7 +62,7 @@ again for it. The dates are those of the last finding.
 - **Printers.** None of the CD's list can be installed: about 120 resource DLLs and 3,534 data files.
 - **Crash reports.** No Dr. Watson, `ntsd` or `savedump`: `dbgeng.dll` needs an ARM and an ARM64 machine, a
   disassembler and a stack walk. `dbghelp.dll` reads no program database.
-- **Internet Connection Sharing** (`ipnat.sys`, `ipnathlp.dll`), SNMP, IrDA, DirectPlay, the application
+- SNMP, IrDA, DirectPlay, the application
   compatibility shims, smart card readers.
 - **Images that link with names unresolved**, so they stay off the cards: 46 on 32-bit, 36 on ARM64
   (`grep 'gap:unresolved' build/manifest/files.tsv`), among them `bootcfg.exe`, `packager.exe`, `rasppp.dll` and the

@@ -30,6 +30,10 @@ mkdir -p "$O" "$G"
 sum() { if command -v sha256sum > /dev/null; then sha256sum "$1" | cut -d" " -f1; else shasum -a 256 "$1" | cut -d" " -f1; fi; }
 fetch() {  # URL FILE SHA256 (none: unchecked)
     curl -fsSL --retry 3 -o "$2" "$1" || { echo "!! apps/$n: cannot download $1"; return 1; }
+    # (said, when there is no hash to hold the file against: a file taken from a repository has none, and
+    # the hash of a release is GitHub's own word for the file it sends, which shows a download that went
+    # wrong and not a release that was changed)
+    [ -n "$3" ] || echo "   apps/$n: $(basename "$2") taken unchecked (no SHA-256 to compare)"
     [ -z "$3" ] || [ "$(sum "$2")" = "$3" ] || { echo "!! apps/$n: $1 is not the file GitHub has (SHA-256)"; return 1; }
 }
 new=0 same=0 kept=0 bad=0 old=0

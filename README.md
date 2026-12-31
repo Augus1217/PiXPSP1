@@ -230,7 +230,7 @@ edit scripts (`.ntdiff`) that are applied to source trees you supply.
 You need Linux with Docker, about 100 GB of disk, and:
 
 - the source trees named in [`build/local.conf.example`](build/local.conf.example) (XP SP1, Server 2003,
-  Windows 2000, NT 4.0), the XP SP1 CD as an ISO, and checkouts of Wine, Mesa, MZ-IME and ReactOS;
+  Windows 2000, NT 4.0), the XP SP1 CD as an ISO, and checkouts of Wine, MZ-IME and ReactOS (Mesa, FFmpeg, Box64 and Box86 are in `third_party`);
 - a product key in a file of your own (never in the repository).
 
 ```
