@@ -155,6 +155,7 @@ struct _EXF_VCB;
 #define FCB_DELETED         0x0010
 #define FCB_NOCHAIN         0x0020
 #define FCB_DIRTY           0x0040          /* the directory entry is behind */
+#define FCB_EMPTYING        0x0080          /* the entry is written as of a file without clusters */
 
 typedef struct _EXF_FCB {
     FSRTL_ADVANCED_FCB_HEADER Header;       /* first */

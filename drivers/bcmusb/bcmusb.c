@@ -215,6 +215,20 @@ UsbDiagnosticStop(
 static PDEVICE_EXTENSION FunctionHost;
 
 //
+// The host of a device number of the bus driver (usbbus.c). The functions of
+// the two controllers of an RP1 (a Pi 5) are numbered through: those of the
+// second have USB_MAXIMUM_DEVICES added to their slot. (Until 2026-12-31 the
+// bus driver was told of the first controller's alone: a disk, a network
+// adapter or a sound device in a port of the second did nothing, while a
+// keyboard there worked.)
+//
+
+static PUSB_HOST
+UsbFunctionHostOf(
+    IN OUT PULONG Device
+    );
+
+//
 // The devices that are XP's own drivers' business (usbbus.c).
 //
 
@@ -1801,6 +1815,41 @@ Return Value:
 // The interface of the function drivers (bcmusb.h).
 //
 
+static PUSB_HOST
+UsbFunctionHostOf(
+    IN OUT PULONG Device
+    )
+
+/*++
+
+Routine Description:
+
+    This routine returns the host a device number of the bus driver is on,
+    and makes the number the device's slot there.
+
+Return Value:
+
+    The host, or NULL if there is none for the number.
+
+--*/
+
+{
+    if (FunctionHost == NULL) {
+        return NULL;
+    }
+
+    if (*Device < USB_MAXIMUM_DEVICES) {
+        return &FunctionHost->Host;
+    }
+
+    if (*Device < 2 * USB_MAXIMUM_DEVICES && FunctionHost->SecondHost != NULL) {
+        *Device -= USB_MAXIMUM_DEVICES;
+        return FunctionHost->SecondHost;
+    }
+
+    return NULL;
+}
+
 BOOLEAN
 UsbGetFunction(
     IN ULONG Index,
@@ -1836,8 +1885,18 @@ Return Value:
     }
 
     KeWaitForSingleObject(&FunctionHost->HostLock, Executive, KernelMode, FALSE, NULL);
-    for (Slot = 0; Slot < USB_MAXIMUM_DEVICES; Slot += 1) {
-        Device = &FunctionHost->Host.Devices[Slot];
+    for (Slot = 0; Slot < 2 * USB_MAXIMUM_DEVICES; Slot += 1) {
+        if (Slot >= USB_MAXIMUM_DEVICES) {
+            if (FunctionHost->SecondHost == NULL) {
+                break;
+            }
+
+            Device = &FunctionHost->SecondHost->Devices[Slot - USB_MAXIMUM_DEVICES];
+
+        } else {
+            Device = &FunctionHost->Host.Devices[Slot];
+        }
+
         if (!Device->Present || Device->Stage != USB_STAGE_READY || Device->Ports != 0 || Device->Kinds != 0) {
             continue;
         }
@@ -1892,14 +1951,16 @@ Return Value:
 --*/
 
 {
+    PUSB_HOST Host;
     LONG Status;
 
-    if (FunctionHost == NULL) {
+    Host = UsbFunctionHostOf(&Device);
+    if (Host == NULL) {
         return XFER_ERROR;
     }
 
     KeWaitForSingleObject(&FunctionHost->HostLock, Executive, KernelMode, FALSE, NULL);
-    Status = UsbDeviceControl(&FunctionHost->Host, Device, RequestType, Request, Value, Interface,
+    Status = UsbDeviceControl(Host, Device, RequestType, Request, Value, Interface,
                               Data, Length);
     KeReleaseMutex(&FunctionHost->HostLock, FALSE);
     return Status;
@@ -1939,14 +2000,16 @@ Return Value:
 --*/
 
 {
+    PUSB_HOST Host;
     BOOLEAN Opened;
 
-    if (FunctionHost == NULL) {
+    Host = UsbFunctionHostOf(&Device);
+    if (Host == NULL) {
         return FALSE;
     }
 
     KeWaitForSingleObject(&FunctionHost->HostLock, Executive, KernelMode, FALSE, NULL);
-    Opened = UsbOpenPipe(&FunctionHost->Host, Device, Endpoint, In, Maximum, Pipe);
+    Opened = UsbOpenPipe(Host, Device, Endpoint, In, Maximum, Pipe);
     KeReleaseMutex(&FunctionHost->HostLock, FALSE);
     return Opened;
 }
@@ -2151,14 +2214,16 @@ Return Value:
 --*/
 
 {
+    PUSB_HOST Host;
     LONG Status;
 
-    if (FunctionHost == NULL) {
+    Host = UsbFunctionHostOf(&Device);
+    if (Host == NULL) {
         return XFER_ERROR;
     }
 
     KeWaitForSingleObject(&FunctionHost->HostLock, Executive, KernelMode, FALSE, NULL);
-    Status = UsbDeviceInterrupt(&FunctionHost->Host, Device, Endpoint, Maximum, Interval, Toggle, Buffer, Length);
+    Status = UsbDeviceInterrupt(Host, Device, Endpoint, Maximum, Interval, Toggle, Buffer, Length);
     KeReleaseMutex(&FunctionHost->HostLock, FALSE);
     return Status;
 }
@@ -2180,15 +2245,17 @@ UsbFunctionOpenIsoPipe(
     OUT PULONG Split
     )
 {
+    PUSB_HOST Host;
     BOOLEAN Opened;
 
     *Split = 0;
-    if (FunctionHost == NULL) {
+    Host = UsbFunctionHostOf(&Device);
+    if (Host == NULL) {
         return FALSE;
     }
 
     KeWaitForSingleObject(&FunctionHost->HostLock, Executive, KernelMode, FALSE, NULL);
-    Opened = UsbOpenIsoPipe(&FunctionHost->Host, Device, Endpoint, In, Maximum, Pipe, Split);
+    Opened = UsbOpenIsoPipe(Host, Device, Endpoint, In, Maximum, Pipe, Split);
     KeReleaseMutex(&FunctionHost->HostLock, FALSE);
     return Opened;
 }
@@ -2315,15 +2382,21 @@ UsbFunctionXhciIsoOpen(
     IN PULONG Results
     )
 {
+    PUSB_HOST Host;
     BOOLEAN Opened = FALSE;
 
-    if (!UsbFunctionIsXhci() || Device >= USB_MAXIMUM_DEVICES) {
+    if (!UsbFunctionIsXhci()) {
+        return FALSE;
+    }
+
+    Host = UsbFunctionHostOf(&Device);
+    if (Host == NULL) {
         return FALSE;
     }
 
     KeWaitForSingleObject(&FunctionHost->HostLock, Executive, KernelMode, FALSE, NULL);
-    if (FunctionHost->Host.Devices[Device].Present) {
-        Opened = XhciIsoConfigure(&FunctionHost->Host, &FunctionHost->Host.Devices[Device], Endpoint, In, Maximum, Interval,
+    if (Host->Devices[Device].Present) {
+        Opened = XhciIsoConfigure(Host, &Host->Devices[Device], Endpoint, In, Maximum, Interval,
                                   RingMemory, RingAddress, Trbs, Results);
     }
 
@@ -2339,16 +2412,22 @@ UsbFunctionXhciIsoClose(
     IN BOOLEAN Remove
     )
 {
-    if (!UsbFunctionIsXhci() || Device >= USB_MAXIMUM_DEVICES) {
+    PUSB_HOST Host;
+    if (!UsbFunctionIsXhci()) {
+        return;
+    }
+
+    Host = UsbFunctionHostOf(&Device);
+    if (Host == NULL) {
         return;
     }
 
     KeWaitForSingleObject(&FunctionHost->HostLock, Executive, KernelMode, FALSE, NULL);
     if (Remove) {
-        XhciIsoRemove(&FunctionHost->Host, &FunctionHost->Host.Devices[Device], Endpoint, In);
+        XhciIsoRemove(Host, &Host->Devices[Device], Endpoint, In);
 
     } else {
-        XhciIsoStop(&FunctionHost->Host, &FunctionHost->Host.Devices[Device], Endpoint, In);
+        XhciIsoStop(Host, &Host->Devices[Device], Endpoint, In);
     }
 
     KeReleaseMutex(&FunctionHost->HostLock, FALSE);
@@ -2364,15 +2443,21 @@ UsbFunctionXhciIsoQueue(
     IN BOOLEAN Notify
     )
 {
+    PUSB_HOST Host;
     LONG Index = -1;
 
-    if (!UsbFunctionIsXhci() || Device >= USB_MAXIMUM_DEVICES) {
+    if (!UsbFunctionIsXhci()) {
+        return -1;
+    }
+
+    Host = UsbFunctionHostOf(&Device);
+    if (Host == NULL) {
         return -1;
     }
 
     KeWaitForSingleObject(&FunctionHost->HostLock, Executive, KernelMode, FALSE, NULL);
-    if (FunctionHost->Host.Devices[Device].Present) {
-        Index = XhciIsoQueue(&FunctionHost->Host, &FunctionHost->Host.Devices[Device], Endpoint, In, Address, Length, Notify);
+    if (Host->Devices[Device].Present) {
+        Index = XhciIsoQueue(Host, &Host->Devices[Device], Endpoint, In, Address, Length, Notify);
     }
 
     KeReleaseMutex(&FunctionHost->HostLock, FALSE);
@@ -2390,6 +2475,10 @@ UsbFunctionXhciIsoPoll(
 
     KeWaitForSingleObject(&FunctionHost->HostLock, Executive, KernelMode, FALSE, NULL);
     XhciIsoPoll(&FunctionHost->Host);
+    if (FunctionHost->SecondHost != NULL) {
+        XhciIsoPoll(FunctionHost->SecondHost);
+    }
+
     KeReleaseMutex(&FunctionHost->HostLock, FALSE);
 }
 
@@ -2415,15 +2504,21 @@ UsbFunctionXhciOpen(
     IN ULONG Maximum
     )
 {
+    PUSB_HOST Host;
     BOOLEAN Opened = FALSE;
 
-    if (!UsbFunctionIsXhci() || Device >= USB_MAXIMUM_DEVICES) {
+    if (!UsbFunctionIsXhci()) {
+        return FALSE;
+    }
+
+    Host = UsbFunctionHostOf(&Device);
+    if (Host == NULL) {
         return FALSE;
     }
 
     KeWaitForSingleObject(&FunctionHost->HostLock, Executive, KernelMode, FALSE, NULL);
-    if (FunctionHost->Host.Devices[Device].Present) {
-        Opened = XhciConfigureBulk(&FunctionHost->Host, &FunctionHost->Host.Devices[Device], Endpoint, In, Maximum);
+    if (Host->Devices[Device].Present) {
+        Opened = XhciConfigureBulk(Host, &Host->Devices[Device], Endpoint, In, Maximum);
     }
 
     KeReleaseMutex(&FunctionHost->HostLock, FALSE);
@@ -2439,15 +2534,21 @@ UsbFunctionXhciStart(
     IN ULONG Length
     )
 {
+    PUSB_HOST Host;
     BOOLEAN Started = FALSE;
 
-    if (!UsbFunctionIsXhci() || Device >= USB_MAXIMUM_DEVICES) {
+    if (!UsbFunctionIsXhci()) {
+        return FALSE;
+    }
+
+    Host = UsbFunctionHostOf(&Device);
+    if (Host == NULL) {
         return FALSE;
     }
 
     KeWaitForSingleObject(&FunctionHost->HostLock, Executive, KernelMode, FALSE, NULL);
-    if (FunctionHost->Host.Devices[Device].Present) {
-        Started = XhciBulkStart(&FunctionHost->Host, &FunctionHost->Host.Devices[Device], Endpoint, In, Address, Length);
+    if (Host->Devices[Device].Present) {
+        Started = XhciBulkStart(Host, &Host->Devices[Device], Endpoint, In, Address, Length);
     }
 
     KeReleaseMutex(&FunctionHost->HostLock, FALSE);
@@ -2463,15 +2564,21 @@ UsbFunctionXhciResult(
     IN BOOLEAN GiveUp
     )
 {
+    PUSB_HOST Host;
     LONG Result = XFER_ERROR;
 
-    if (!UsbFunctionIsXhci() || Device >= USB_MAXIMUM_DEVICES) {
+    if (!UsbFunctionIsXhci()) {
+        return XFER_ERROR;
+    }
+
+    Host = UsbFunctionHostOf(&Device);
+    if (Host == NULL) {
         return XFER_ERROR;
     }
 
     KeWaitForSingleObject(&FunctionHost->HostLock, Executive, KernelMode, FALSE, NULL);
-    if (FunctionHost->Host.Devices[Device].Present) {
-        Result = XhciBulkResult(&FunctionHost->Host, &FunctionHost->Host.Devices[Device], Endpoint, In, Length, GiveUp);
+    if (Host->Devices[Device].Present) {
+        Result = XhciBulkResult(Host, &Host->Devices[Device], Endpoint, In, Length, GiveUp);
     }
 
     KeReleaseMutex(&FunctionHost->HostLock, FALSE);

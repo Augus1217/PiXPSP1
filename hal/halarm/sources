@@ -28,6 +28,7 @@ ARM_SOURCES=..\bushnd.c      \
             ..\rangesup.c    \
             adjust.c         \
             armdma.c         \
+            armmap.c         \
             armpnp.c         \
             busdata.c        \
             clock.c          \

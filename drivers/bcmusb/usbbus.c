@@ -102,7 +102,7 @@ int __cdecl swprintf(wchar_t *, const wchar_t *, ...);
 #endif
 
 #define BUS_CHILD_SIGNATURE     0x43737542      // "BusC"
-#define BUS_MAXIMUM_CHILDREN    USB_MAXIMUM_DEVICES
+#define BUS_MAXIMUM_CHILDREN    (2 * USB_MAXIMUM_DEVICES)   // the functions of both controllers of an RP1
 #define BUS_MAXIMUM_PIPES       16
 #define BUS_CONFIGURATION_SIZE  USB_BUFFER_SIZE     // what one control transfer brings
 #define BUS_BOUNCE_SIZE         0x10000         // what one start of a bulk transfer moves

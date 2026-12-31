@@ -16,8 +16,10 @@
 +    BCM2711, which is on its system bus and sees SDRAM at the physical address:
 +    the firmware gives it the DMA channel SYSTEM_BUS_CHANNEL. Those of the PCI
 +    bus reach it at the physical address (the inbound window of the root
-+    complex). There is no I/O map, so a transfer maps directly and needs no map
-+    registers. The PCI
++    complex). There is no I/O map, so a transfer maps directly, but for a
++    page its device does not reach (a board with more than a gigabyte and a
++    device of the VideoCore's bus), which goes through a map register
++    (armmap.c). The PCI
 +    memory is the HAL's window, which drivers use without mapping it, as the
 +    QVAs of the Alpha HALs. There is no system (slave) DMA controller in the NT
 +    sense.
@@ -72,8 +74,108 @@
 +                                   0 : BUS_MEMORY_BASE;
 +    KeInitializeDeviceQueue(&AdapterObject->ChannelWaitQueue);
 +
++    //
++    // What the device reaches (map registers, armmap.c): the first gigabyte
++    // through the VideoCore's bus, all memory otherwise.
++    //
++
++    HalpMapAdapter(AdapterObject,
++                   AdapterObject->BusMemoryBase != 0 ? (PFN_NUMBER)(BUS_MEMORY_LIMIT >> PAGE_SHIFT) :
++                                                       (PFN_NUMBER)-1);
++
 +    *NumberOfMapRegisters = AdapterObject->MapRegistersPerChannel;
 =1 1280 1
++}
++
++PVOID
++HalpMapAllocatePool(
++    IN ULONG Length
+=1 747 6
++    This function allocates the memory of the map registers (armmap.c):
++    contiguous memory that every bus master of the machine reaches.
+=1 158 4
++    PHYSICAL_ADDRESS Limit;
++
++    Limit.HighPart = 0;
++    Limit.LowPart = BUS_MEMORY_LIMIT;
++    return MmAllocateContiguousMemory(Length, Limit);
++}
++
++VOID
++HalpMapSweep(
++    IN PVOID BaseAddress,
++    IN ULONG Length
+=1 747 6
++    This function writes a range of the map registers' memory back from the
++    data caches and takes it out of them, where a device reads and writes
++    memory behind the caches (a Raspberry Pi).
+=1 158 4
++    HalSweepDcacheRange(BaseAddress, Length);
++}
++
++static BOOLEAN
++HalpAdapterCall(
+=1 111 2
+=1 1021 7
++    This function calls the execution routine of the request that has the
++    adapter's channel.
+=1 150 3
++    TRUE if the driver keeps the channel.
+=1 158 4
+=1 164 1
++
++    AdapterObject->ChannelBase = HalpMapIsRegister(MapRegisterBase) ? MapRegisterBase : NULL;
++    Action = Wcb->DeviceRoutine(Wcb->DeviceObject,
++                                Wcb->CurrentIrp,
++                                MapRegisterBase,
++                                Wcb->DeviceContext);
++
+=1 1674 1 -8
++        return TRUE;
+=1 178 3
++    // (registers the driver keeps are freed by IoFreeMapRegisters, the
++    // others with the channel)
+=1 294 3 -8
++        AdapterObject->ChannelBase = NULL;
++    }
++
+=2 3990 3
++static VOID
++HalpAdapterGranted(
++    IN PHALP_MAP_WAIT Wait,
+=1 1021 7
++    This function is called when the request that has the adapter's channel
++    gets the map registers it waited for.
+=1 158 4
++    PADAPTER_OBJECT AdapterObject = (PADAPTER_OBJECT)Wait->Context;
++
++    if (!HalpAdapterCall(AdapterObject, AdapterObject->CurrentWcb, MapRegisterBase)) {
+=1 213 1 -8
+=1 310 3 -4
++static BOOLEAN
++HalpAdapterStart(
+=1 111 1
++    IN PWAIT_CONTEXT_BLOCK Wcb
+=1 747 6
++    This function gives the adapter's channel to a request: with map
++    registers, for which the request may have to wait, if the adapter's
++    transfers can need them (armmap.c), and as it always was if not.
+=1 150 3
++    TRUE if the channel is held: by the driver, or by the request while it
++    waits for its registers.
+=1 158 4
++    PVOID MapRegisterBase = AdapterObject->MapRegisterBase;
++
+=1 207 1 -4
++    if (HalpMapChannel(AdapterObject, Wcb->NumberOfMapRegisters)) {
++        AdapterObject->MapWait.Count = Wcb->NumberOfMapRegisters;
++        AdapterObject->MapWait.Granted = HalpAdapterGranted;
++        AdapterObject->MapWait.Context = AdapterObject;
++        MapRegisterBase = HalpMapAllocateOrWait(&AdapterObject->MapWait);
+=2 3265 1 4
++            return TRUE;
+=1 310 3
++    return HalpAdapterCall(AdapterObject, Wcb, MapRegisterBase);
 +}
 +
 =1 109 7
@@ -88,8 +190,6 @@
 =1 146 9
 +    N.B.  The caller is at DISPATCH_LEVEL.
 =1 158 4
-=1 164 1
-+
 =2 381 1 -8
 +        return STATUS_INSUFFICIENT_RESOURCES;
 +    }
@@ -97,12 +197,7 @@
 +    if (KeInsertDeviceQueue(&AdapterObject->ChannelWaitQueue, &Wcb->WaitQueueEntry)) {
 =1 2275 2 4
 +
-=1 207 1 -4
-+    Action = ExecutionRoutine(Wcb->DeviceObject,
-=1 286 2 -9
-+                              Wcb->DeviceContext);
-+
-+    if (Action == DeallocateObject || Action == DeallocateObjectKeepRegisters) {
++    if (!HalpAdapterStart(AdapterObject, Wcb)) {
 =1 213 1 -8
 +    }
 =1 2274 3
@@ -111,16 +206,26 @@
 +    This routine is invoked to deallocate the specified adapter object. The
 +    next request waiting for the channel, if any, is started.
 =2 2284 14
-=1 164 1
++    PVOID MapRegisterBase;
 +
-+    while ((Packet = KeRemoveDeviceQueue(&AdapterObject->ChannelWaitQueue)) != NULL) {
++    for (;;) {
++
++        //
++        // The map registers that go with the channel (armmap.c): those the
++        // driver did not say it keeps.
++        //
++
++        MapRegisterBase = AdapterObject->ChannelBase;
+=2 2847 1 4
++            AdapterObject->ChannelBase = NULL;
++            HalpMapFree(MapRegisterBase);
++        }
++
++        Packet = KeRemoveDeviceQueue(&AdapterObject->ChannelWaitQueue);
++        if (Packet == NULL) {
+=2 1133 3
 +        Wcb = CONTAINING_RECORD(Packet, WAIT_CONTEXT_BLOCK, WaitQueueEntry);
-=1 207 1
-+        Action = Wcb->DeviceRoutine(Wcb->DeviceObject,
-=1 286 2 -3
-+                                    Wcb->DeviceContext);
-+
-=1 1674 1 -4
++        if (HalpAdapterStart(AdapterObject, Wcb)) {
 +            return;
 =1 310 3
 +    AdapterObject->CurrentWcb = NULL;
@@ -131,70 +236,109 @@
 =1 96 1
 +    IN ULONG NumberOfMapRegisters
 =1 747 6
-+    This routine deallocates the map registers for the adapter. A bus master
-+    on the Pi maps memory directly, so no map registers are held.
-=2 766 5
-+    UNREFERENCED_PARAMETER(MapRegisterBase);
++    This routine deallocates the map registers for the adapter: a run of
++    the pool (armmap.c), which those who wait for registers then get. A bus
++    master that reaches all memory maps it directly and holds none.
+=1 158 4
 +    UNREFERENCED_PARAMETER(NumberOfMapRegisters);
-+}
 +
++    if (HalpMapIsRegister(MapRegisterBase)) {
++        if (AdapterObject != NULL && AdapterObject->ChannelBase == MapRegisterBase) {
++            AdapterObject->ChannelBase = NULL;
++        }
++
++        HalpMapFree(MapRegisterBase);
+=1 310 3 -4
 =1 1766 15
-+    to allow a transfer to or from a device. On the Pi the transfer maps to
-+    the bus addresses of the pages directly, so a call maps the physically
-+    contiguous run of pages at CurrentVa.
++    to allow a transfer to or from a device. The transfer maps to the bus
++    addresses of its pages directly, so a call maps the physically
++    contiguous run of pages at CurrentVa, but for a page the device does
++    not reach, and for a device without scatter/gather whose pages do not
++    follow each other: those go through the map registers at
++    MapRegisterBase (armmap.c), if the driver was given any.
 =1 1782 15
 +    Length - Supplies the length of the transfer. This determines the
 =1 1798 8
 +    Returns the logical address that should be used bus master controllers.
 =1 158 4
 +    PHYSICAL_ADDRESS LogicalAddress;
-+    PULONG PageFrame;
-+    PULONG Next;
++    PHYSICAL_ADDRESS Physical;
++    PPFN_NUMBER PageFrame;
++    PPFN_NUMBER Next;
 +    ULONG Offset;
 +    ULONG Mapped;
-+
-+    UNREFERENCED_PARAMETER(MapRegisterBase);
-+    UNREFERENCED_PARAMETER(WriteToDevice);
++    BOOLEAN High;
 +
 +    Offset = BYTE_OFFSET(CurrentVa);
-+    PageFrame = (PULONG)(Mdl + 1) +
-+                (((ULONG)CurrentVa - (ULONG)PAGE_ALIGN(Mdl->StartVa)) >> PAGE_SHIFT);
++    PageFrame = (PPFN_NUMBER)(Mdl + 1) +
++                (((ULONG_PTR)CurrentVa - (ULONG_PTR)PAGE_ALIGN(Mdl->StartVa)) >> PAGE_SHIFT);
 +
++    High = HalpMapPageHigh(AdapterObject, PageFrame[0]);
 +    Mapped = PAGE_SIZE - Offset;
-+    for (Next = PageFrame; Mapped < *Length && Next[1] == Next[0] + 1; Next += 1) {
-+        Mapped += PAGE_SIZE;
-+    }
++    if (!High) {
++        for (Next = PageFrame;
++             Mapped < *Length && Next[1] == Next[0] + 1 && !HalpMapPageHigh(AdapterObject, Next[1]);
++             Next += 1) {
++            Mapped += PAGE_SIZE;
+=2 535 4
++    // Through the map registers: a page the device does not reach, and all
++    // of a transfer that is in pieces for a device that takes one piece.
++    //
++
++    if (AdapterObject != NULL && HalpMapIsRegister(MapRegisterBase) &&
++        (High || (Mapped < *Length && !AdapterObject->ScatterGather))) {
++        if (HalpMapBounce(AdapterObject,
++                            Mdl,
++                            MapRegisterBase,
++                            CurrentVa,
++                            Length,
++                            WriteToDevice,
++                            (BOOLEAN)!AdapterObject->ScatterGather,
++                            &Physical)) {
++            LogicalAddress.QuadPart = Physical.QuadPart | AdapterObject->BusMemoryBase;
++            return LogicalAddress;
+=2 535 4
++    // Directly. (Without registers this is all there is, as it was before
++    // there were any: a page the device does not reach gets the address the
++    // page has, which is wrong for the device, and a transfer in pieces is
++    // cut to its first. A driver comes here without registers if it maps
++    // with a base it was not given by this HAL, or asked for more registers
++    // than the pool has. Stopping the system here was tried on 2026-12-30,
++    // and stopped every Pi 4 with more than a gigabyte at its first read of
++    // the card: the SCSI port driver asked for the addresses of every
++    // transfer of bcmemmc, which made its own and looked at none of these.)
++    //
 +
 +    if (Mapped < *Length) {
 +        *Length = Mapped;
-=1 178 3
-+    // (A device of the internal bus sees the first gigabyte of memory, at
-+    // the bus's base. A page beyond it, on a Pi 4, has no address there, and
-+    // the address made here for one names another page. Nothing uses such
-+    // an address today: the SCSI port driver asks for the addresses of every
-+    // transfer of bcmemmc, whose pages are anywhere, and bcmemmc makes its
-+    // own list and goes through its own buffer. So this cannot stop the
-+    // system for such a page, which was tried on 2026-12-30 and stopped
-+    // every Pi 4 with more than a gigabyte at its first read of the card.
-+    // What is missing is map registers with buffers below the limit: GAPS.)
-+    //
++    }
 +
-+    LogicalAddress.HighPart = 0;
-+    LogicalAddress.LowPart = AdapterObject->BusMemoryBase | ((PageFrame[0] << PAGE_SHIFT) + Offset);
++    LogicalAddress.QuadPart = (LONGLONG)(((ULONGLONG)PageFrame[0] << PAGE_SHIFT) + Offset);
++    if (AdapterObject != NULL) {
++        LogicalAddress.QuadPart |= AdapterObject->BusMemoryBase;
++    }
++
 +    return LogicalAddress;
 +}
 +
 =1 1880 14
-+    This routine flushes the DMA adapter object buffers. A bus master
-+    transfers to memory directly, so nothing is buffered.
++    This routine flushes the DMA adapter object buffers: the map registers
++    the transfer went through, if it went through any. A bus master that
++    reaches the transfer's pages transfers to them directly, and nothing is
++    buffered.
 =1 150 3
 +    TRUE - No errors are detected so the transfer must succeed.
 =2 766 5
-+    UNREFERENCED_PARAMETER(MapRegisterBase);
-+    UNREFERENCED_PARAMETER(CurrentVa);
-=2 771 1
 +
 +    //
++    // What a read left in the map registers of this part of the transfer
++    // goes to the transfer's own pages, and the registers are free for the
++    // next (armmap.c).
++    //
++
++    if ((Mdl != NULL) && HalpMapIsRegister(MapRegisterBase)) {
++        HalpMapFlush(MapRegisterBase, Mdl, CurrentVa, Length, WriteToDevice);
+=1 178 3
 +    // A device of the Raspberry Pi writes to memory behind the caches. A
 +    // driver sweeps its buffer before the transfer (KeFlushIoBuffers); what
 +    // the processor fetched of it ahead while the device wrote is stale, and
@@ -286,13 +430,27 @@
 =1 510 5
 =1 748 5
 =1 519 1
-+    to allocate a number map registers permanently. A bus master needs none,
-+    so the adapter's map register base is returned.
++    to allocate a number map registers permanently: a run of the pool for
++    an adapter that does not reach all memory (armmap.c), at most 17 (64 KB).
++    Another bus master needs none, and gets what it always got.
 =1 135 6
 +    NumberOfMapRegisters - Number of map registers required.
 =1 528 8
-+    UNREFERENCED_PARAMETER(NumberOfMapRegisters);
-=1 621 3
++    PVOID MapRegisterBase;
++    ULONG Count;
++
++    if (AdapterObject->MapLimited) {
++        Count = *NumberOfMapRegisters;
++        if (Count == 0 || Count > 17) {
++            Count = 17;
++        }
++
++        MapRegisterBase = HalpMapAllocate(Count);
+=2 2847 1 4
++            *NumberOfMapRegisters = Count;
++            return MapRegisterBase;
+=1 310 3
+=1 622 2
 +
 =2 1360 15
 +    MmMapIoSpace. The Internal bus addresses are system physical addresses.

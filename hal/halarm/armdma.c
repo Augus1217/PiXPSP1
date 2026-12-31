@@ -12,11 +12,15 @@ Abstract:
     HalpDmaOperations), and HalGetDmaAdapter of the HAL dispatch table returns
     HalGetAdapter's object (HaliGetDmaAdapter).
 
-    The Pi's DMA has no map registers: a bus master is given the bus address
-    of each physically contiguous run of a buffer (IoMapTransfer), and its
-    scatter/gather list is those runs, built at once and handed to the
-    driver's execution routine, as the x86 HAL's HalpAllocateAdapterCallback
-    does after its map registers are allocated.
+    A bus master is given the bus address of each physically contiguous run
+    of a buffer (IoMapTransfer), and its scatter/gather list is those runs,
+    built at once and handed to the driver's execution routine, as the x86
+    HAL's HalpAllocateAdapterCallback does after its map registers are
+    allocated. A transfer with pages the device does not reach gets map
+    registers for them first (armmap.c), and waits for them if the pool has
+    none: its list is then built, and its routine called, when it gets them.
+
+    This file is the same in hal\halarm and hal\halarm64.
 
 Environment:
 
@@ -38,6 +42,18 @@ typedef struct _HALP_SCATTER_GATHER {
     ULONG Length;
     BOOLEAN WriteToDevice;
     BOOLEAN Allocated;
+
+    //
+    // The map registers of the transfer, if it has any, and what calling
+    // the driver's routine needs when they were waited for.
+    //
+
+    PVOID MapRegisterBase;
+    HALP_MAP_WAIT MapWait;
+    PDEVICE_OBJECT DeviceObject;
+    PIRP Irp;
+    PDRIVER_LIST_CONTROL ExecutionRoutine;
+    PVOID Context;
     SCATTER_GATHER_LIST List;
 } HALP_SCATTER_GATHER, *PHALP_SCATTER_GATHER;
 
@@ -182,19 +198,156 @@ Routine Description:
 
 {
     ULONG Elements;
+    ULONG Remaining;
+    ULONG Run;
+    PUCHAR Va;
+    PMDL First = Mdl;
 
-    UNREFERENCED_PARAMETER(DmaAdapter);
-    UNREFERENCED_PARAMETER(Mdl);
+    //
+    // An element for each page each MDL of the chain spans, of what the
+    // transfer takes of it (a transfer without an MDL: of its one range).
+    //
 
-    Elements = ADDRESS_AND_SIZE_TO_SPAN_PAGES(CurrentVa, Length);
+    if (!ARGUMENT_PRESENT(Mdl)) {
+        Elements = ADDRESS_AND_SIZE_TO_SPAN_PAGES(CurrentVa, Length);
+    } else {
+        Elements = 0;
+        Remaining = Length;
+        Va = (PUCHAR)CurrentVa;
+        while ((Remaining != 0) && (Mdl != NULL)) {
+            Run = (ULONG)(((PUCHAR)MmGetMdlVirtualAddress(Mdl) + MmGetMdlByteCount(Mdl)) - Va);
+            if (Run > Remaining) {
+                Run = Remaining;
+            }
+
+            Elements += ADDRESS_AND_SIZE_TO_SPAN_PAGES(Va, Run);
+            Remaining -= Run;
+            Mdl = Mdl->Next;
+            if (Mdl != NULL) {
+                Va = (PUCHAR)MmGetMdlVirtualAddress(Mdl);
+            }
+        }
+
+        if (Elements == 0) {
+            Elements = 1;
+        }
+    }
+
     *ScatterGatherListSize = FIELD_OFFSET(HALP_SCATTER_GATHER, List.Elements) +
                              Elements * sizeof(SCATTER_GATHER_ELEMENT);
 
     if (ARGUMENT_PRESENT(NumberOfMapRegisters)) {
-        *NumberOfMapRegisters = 0;
+        *NumberOfMapRegisters = HalpMapCount((PADAPTER_OBJECT)DmaAdapter, First, CurrentVa, Length);
     }
 
     return STATUS_SUCCESS;
+}
+
+static VOID
+HalpFillScatterGatherList (
+    IN PHALP_SCATTER_GATHER ScatterGather
+    )
+
+/*++
+
+Routine Description:
+
+    This function fills a scatter/gather list with the bus addresses of the
+    runs of its transfer's pages (and of the map registers that stand for
+    the pages the device does not reach), and calls the driver's execution
+    routine with it. The caller is at DISPATCH_LEVEL.
+
+--*/
+
+{
+    PMDL Mdl = ScatterGather->Mdl;
+    PUCHAR Va = (PUCHAR)ScatterGather->CurrentVa;
+    ULONG Remaining = ScatterGather->Length;
+    ULONG Count = 0;
+    ULONG Run;
+
+    //
+    // The buffer's runs, through the MDLs of the chain the buffer starts in.
+    //
+
+    while ((Remaining != 0) && (Mdl != NULL)) {
+
+        //
+        // A run ends where its MDL ends: the next bytes of the transfer are
+        // those of the next MDL of the chain, wherever they are. (IoMapTransfer
+        // ends a run at a page that does not follow the one before and knows
+        // nothing of the length of the MDL: a packet of several buffers went
+        // out as the whole length read from the first, 14 bytes of header and
+        // what lay behind them, 2026-12-10.)
+        //
+
+        Run = (ULONG)(((PUCHAR)MmGetMdlVirtualAddress(Mdl) + MmGetMdlByteCount(Mdl)) - Va);
+        if (Run > Remaining) {
+            Run = Remaining;
+        }
+
+        //
+        // (An MDL with nothing in it has no element: none was counted for
+        // it, and one more than was allocated would be written.)
+        //
+
+        if (Run == 0) {
+            Mdl = Mdl->Next;
+            if (Mdl != NULL) {
+                Va = (PUCHAR)MmGetMdlVirtualAddress(Mdl);
+            }
+
+            continue;
+        }
+
+        ScatterGather->List.Elements[Count].Address = IoMapTransfer(ScatterGather->AdapterObject,
+                                                                    Mdl,
+                                                                    ScatterGather->MapRegisterBase,
+                                                                    Va,
+                                                                    &Run,
+                                                                    ScatterGather->WriteToDevice);
+
+        ScatterGather->List.Elements[Count].Length = Run;
+        ScatterGather->List.Elements[Count].Reserved = 0;
+        Count += 1;
+        Remaining -= Run;
+        Va += Run;
+        if ((Remaining != 0) &&
+            (Va >= (PUCHAR)MmGetMdlVirtualAddress(Mdl) + MmGetMdlByteCount(Mdl))) {
+            Mdl = Mdl->Next;
+            if (Mdl != NULL) {
+                Va = (PUCHAR)MmGetMdlVirtualAddress(Mdl);
+            }
+        }
+    }
+
+    ScatterGather->List.NumberOfElements = Count;
+    ScatterGather->ExecutionRoutine(ScatterGather->DeviceObject,
+                                    ScatterGather->Irp,
+                                    &ScatterGather->List,
+                                    ScatterGather->Context);
+}
+
+static VOID
+HalpScatterGatherGranted (
+    IN PHALP_MAP_WAIT Wait,
+    IN PVOID MapRegisterBase
+    )
+
+/*++
+
+Routine Description:
+
+    This function is called when a scatter/gather list gets the map
+    registers it waited for.
+
+--*/
+
+{
+    PHALP_SCATTER_GATHER ScatterGather = (PHALP_SCATTER_GATHER)Wait->Context;
+
+    ScatterGather->MapRegisterBase = MapRegisterBase;
+    HalpFillScatterGatherList(ScatterGather);
 }
 
 static NTSTATUS
@@ -217,19 +370,30 @@ Routine Description:
 
     This function builds the scatter/gather list of a transfer (in the
     caller's buffer, or one it allocates) from the bus addresses of the runs
-    of its pages, and calls the driver's execution routine with it.
+    of its pages, and calls the driver's execution routine with it: now, or,
+    if the transfer has pages that go through map registers and the pool
+    has none, when it gets them.
 
 --*/
 
 {
     PHALP_SCATTER_GATHER ScatterGather;
-    PUCHAR Va = (PUCHAR)CurrentVa;
-    ULONG Remaining = Length;
     ULONG Size;
-    ULONG Count = 0;
-    ULONG Run;
+    ULONG Registers;
+    KIRQL OldIrql;
 
-    HalpCalculateScatterGatherListSize(DmaAdapter, Mdl, CurrentVa, Length, &Size, NULL);
+    HalpCalculateScatterGatherListSize(DmaAdapter, Mdl, CurrentVa, Length, &Size, &Registers);
+
+    //
+    // (more than a channel of the adapter is given: no driver that keeps to
+    // what HalGetAdapter told it asks for this, and the pool may never have
+    // that many)
+    //
+
+    if (Registers > ((PADAPTER_OBJECT)DmaAdapter)->MapRegistersPerChannel) {
+        return STATUS_INSUFFICIENT_RESOURCES;
+    }
+
     if (ARGUMENT_PRESENT(ScatterGatherBuffer)) {
         if (ScatterGatherBufferLength < Size) {
             return STATUS_BUFFER_TOO_SMALL;
@@ -252,37 +416,34 @@ Routine Description:
     ScatterGather->CurrentVa = CurrentVa;
     ScatterGather->Length = Length;
     ScatterGather->WriteToDevice = WriteToDevice;
+    ScatterGather->MapRegisterBase = NULL;
+    ScatterGather->DeviceObject = DeviceObject;
+    ScatterGather->Irp = DeviceObject->CurrentIrp;
+    ScatterGather->ExecutionRoutine = ExecutionRoutine;
+    ScatterGather->Context = Context;
     ScatterGather->List.Reserved = 0;
 
     //
-    // The buffer's runs, through the MDLs of the chain the buffer starts in.
+    // (the routine is called at DISPATCH_LEVEL, which is the caller's level
+    // by the rules; raised here for one that does not keep them, as the
+    // routine was called at the caller's level before there were registers)
     //
 
-    while ((Remaining != 0) && (Mdl != NULL)) {
-        Run = Remaining;
-        ScatterGather->List.Elements[Count].Address = IoMapTransfer((PADAPTER_OBJECT)DmaAdapter,
-                                                                    Mdl,
-                                                                    NULL,
-                                                                    Va,
-                                                                    &Run,
-                                                                    WriteToDevice);
-
-        ScatterGather->List.Elements[Count].Length = Run;
-        ScatterGather->List.Elements[Count].Reserved = 0;
-        Count += 1;
-        Remaining -= Run;
-        Va += Run;
-        if ((Remaining != 0) &&
-            (Va >= (PUCHAR)MmGetMdlVirtualAddress(Mdl) + MmGetMdlByteCount(Mdl))) {
-            Mdl = Mdl->Next;
-            if (Mdl != NULL) {
-                Va = (PUCHAR)MmGetMdlVirtualAddress(Mdl);
-            }
+    if (Registers != 0) {
+        ScatterGather->MapWait.Count = Registers;
+        ScatterGather->MapWait.Granted = HalpScatterGatherGranted;
+        ScatterGather->MapWait.Context = ScatterGather;
+        KeRaiseIrql(DISPATCH_LEVEL, &OldIrql);
+        ScatterGather->MapRegisterBase = HalpMapAllocateOrWait(&ScatterGather->MapWait);
+        if (ScatterGather->MapRegisterBase != NULL) {
+            HalpFillScatterGatherList(ScatterGather);
         }
+
+        KeLowerIrql(OldIrql);
+        return STATUS_SUCCESS;
     }
 
-    ScatterGather->List.NumberOfElements = Count;
-    ExecutionRoutine(DeviceObject, DeviceObject->CurrentIrp, &ScatterGather->List, Context);
+    HalpFillScatterGatherList(ScatterGather);
     return STATUS_SUCCESS;
 }
 
@@ -321,8 +482,19 @@ Routine Description:
 {
     PHALP_SCATTER_GATHER ScatterGather =
         CONTAINING_RECORD(ScatterGatherList, HALP_SCATTER_GATHER, List);
+    PVOID MapRegisterBase = ScatterGather->MapRegisterBase;
 
     UNREFERENCED_PARAMETER(DmaAdapter);
+
+    //
+    // What a read left in the transfer's map registers goes to its own
+    // pages (of whichever MDL of its chain), and the registers go back to
+    // the pool.
+    //
+
+    if (MapRegisterBase != NULL) {
+        HalpMapFlush(MapRegisterBase, NULL, NULL, 0, WriteToDevice);
+    }
 
     IoFlushAdapterBuffers(ScatterGather->AdapterObject,
                           ScatterGather->Mdl,
@@ -331,8 +503,17 @@ Routine Description:
                           ScatterGather->Length,
                           WriteToDevice);
 
+    //
+    // (the registers last: giving them back calls the routines of those
+    // who waited for them)
+    //
+
     if (ScatterGather->Allocated) {
         ExFreePool(ScatterGather);
+    }
+
+    if (MapRegisterBase != NULL) {
+        HalpMapFree(MapRegisterBase);
     }
 }
 
@@ -348,8 +529,10 @@ HalpBuildMdlFromScatterGatherList (
 
 Routine Description:
 
-    Without map registers a transfer is in the pages of its own MDL, which
-    is the MDL of its scatter/gather list.
+    A transfer without map registers is in the pages of its own MDL, which
+    is the MDL of its scatter/gather list. (For one with map registers this
+    is not right, and nothing in the system asks: the SCSI port driver
+    builds its MDL from the list's addresses itself.)
 
 --*/
 

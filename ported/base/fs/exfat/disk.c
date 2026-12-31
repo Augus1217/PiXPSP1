@@ -589,7 +589,8 @@ ExfSetClusters(PEXF_FCB Fcb, ULONG Count, BOOLEAN Zero)
                 Status = ExfFreeChain(Vcb, Next, Fcb->Clusters - Count, FALSE);
             }
         }
-        if (NT_SUCCESS(Status)) {
+        if (NT_SUCCESS(Status) || Count == 0) {
+            /* (a chain that could not be freed to its end is given up: the file has no first cluster now) */
             Fcb->Clusters = Count;
         }
         ExfForgetMap(Fcb);

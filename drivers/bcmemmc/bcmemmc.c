@@ -3295,6 +3295,28 @@ Return Value:
         return SP_RETURN_ERROR;
     }
 
+#if defined(_ARM_)
+
+    //
+    // (The EMMC2, the controller of the card of a BCM2711: this driver
+    // gives it the addresses of a transfer itself, by the board
+    // (EmmcAdmaBusBase), and has its own buffer for memory the controller
+    // does not reach. The HAL is told that the device is one of the system
+    // bus, DMA channel 1 there, which reaches all memory. Told that it is
+    // one of the VideoCore's bus, the HAL puts the pages above the first
+    // gigabyte through its map registers (armmap.c) when the SCSI port
+    // driver asks it for the addresses of a transfer, which it does with
+    // the load option SDDMA: this driver would not look at them, and what
+    // the registers hold would be copied over a read when it is done. The
+    // addresses of the property buffer are taken either way, below.)
+    //
+
+    if ((ScsiPortConvertPhysicalAddressToUlong(Range[0].RangeStart) & 0xFFFFFF) == EMMC2_OFFSET) {
+        ConfigInfo->DmaChannel = 1;
+    }
+
+#endif
+
     //
     // The VideoCore masters the property buffer.
     //

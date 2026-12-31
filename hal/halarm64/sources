@@ -12,6 +12,7 @@ DLLDEF=hal.src
 SOURCES=
 
 ARM64_SOURCES=armdma.c     \
+              armmap.c     \
               halacpi.c    \
               halasm.asm   \
               halbcm.c     \

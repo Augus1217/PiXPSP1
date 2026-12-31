@@ -249,6 +249,17 @@ HalpPciWriteConfig (
 // NT 5 first: IoGetDmaAdapter, armdma.c.)
 //
 
+//
+// A request for map registers that waits for them (armmap.c).
+//
+
+typedef struct _HALP_MAP_WAIT {
+    LIST_ENTRY Entry;
+    ULONG Count;
+    VOID (*Granted)(struct _HALP_MAP_WAIT *Wait, PVOID Base);
+    PVOID Context;
+} HALP_MAP_WAIT, *PHALP_MAP_WAIT;
+
 typedef struct _ADAPTER_OBJECT {
     DMA_ADAPTER DmaHeader;
     CSHORT Type;
@@ -261,7 +272,102 @@ typedef struct _ADAPTER_OBJECT {
     BOOLEAN MasterDevice;
     BOOLEAN ScatterGather;
     ULONG BusMemoryBase;
+
+    //
+    // Map registers (armmap.c): whether the device does not reach all
+    // memory of this machine, the highest page it reaches, whether every
+    // page goes through a register (the test), the run the channel holds,
+    // and the request of a channel that waits for its run.
+    //
+
+    BOOLEAN MapLimited;
+    BOOLEAN MapAlways;
+    PFN_NUMBER MapLimitPage;
+    PVOID ChannelBase;
+    HALP_MAP_WAIT MapWait;
 } ADAPTER_OBJECT;
+
+//
+// Map registers (armmap.c).
+//
+
+VOID
+HalpMapAdapter (
+    IN PADAPTER_OBJECT AdapterObject,
+    IN PFN_NUMBER LimitPage
+    );
+
+BOOLEAN
+HalpMapChannel (
+    IN PADAPTER_OBJECT AdapterObject,
+    IN ULONG Count
+    );
+
+BOOLEAN
+HalpMapIsRegister (
+    IN PVOID Base
+    );
+
+PVOID
+HalpMapAllocate (
+    IN ULONG Count
+    );
+
+PVOID
+HalpMapAllocateOrWait (
+    IN PHALP_MAP_WAIT Wait
+    );
+
+VOID
+HalpMapFree (
+    IN PVOID Base
+    );
+
+BOOLEAN
+HalpMapPageHigh (
+    IN PADAPTER_OBJECT AdapterObject,
+    IN PFN_NUMBER Page
+    );
+
+BOOLEAN
+HalpMapBounce (
+    IN PADAPTER_OBJECT AdapterObject,
+    IN PMDL Mdl,
+    IN PVOID Base,
+    IN PVOID CurrentVa,
+    IN OUT PULONG Length,
+    IN BOOLEAN WriteToDevice,
+    IN BOOLEAN Whole,
+    OUT PPHYSICAL_ADDRESS Physical
+    );
+
+VOID
+HalpMapFlush (
+    IN PVOID Base,
+    IN PMDL Mdl OPTIONAL,
+    IN PVOID CurrentVa,
+    IN ULONG Length,
+    IN BOOLEAN WriteToDevice
+    );
+
+ULONG
+HalpMapCount (
+    IN PADAPTER_OBJECT AdapterObject,
+    IN PMDL Mdl,
+    IN PVOID CurrentVa,
+    IN ULONG Length
+    );
+
+PVOID
+HalpMapAllocatePool (
+    IN ULONG Length
+    );
+
+VOID
+HalpMapSweep (
+    IN PVOID BaseAddress,
+    IN ULONG Length
+    );
 
 extern const DMA_OPERATIONS HalpDmaOperations;
 

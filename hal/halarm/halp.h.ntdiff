@@ -245,7 +245,17 @@
 +// physical memory zero for the bus masters of its bus.
 =4 308 3
 +// (An adapter object is a DMA adapter of NT 5 first: IoGetDmaAdapter, armdma.c.)
-=1 38 3
+=4 308 3
++// A request for map registers that waits for them (armmap.c).
++//
++
++typedef struct _HALP_MAP_WAIT {
++    LIST_ENTRY Entry;
++    ULONG Count;
++    VOID (*Granted)(struct _HALP_MAP_WAIT *Wait, PVOID Base);
++    PVOID Context;
++} HALP_MAP_WAIT, *PHALP_MAP_WAIT;
+=1 39 2
 +    DMA_ADAPTER DmaHeader;
 =1 41 2
 =1 44 1
@@ -253,7 +263,70 @@
 =2 76 1
 =2 78 1
 +    ULONG BusMemoryBase;
-=1 60 6
++
++    //
++    // Map registers (armmap.c): whether the device does not reach all
++    // memory of this machine, the highest page it reaches, whether every
++    // page goes through a register (the test), the run the channel holds,
++    // and the request of a channel that waits for its run.
++    //
++
++    BOOLEAN MapLimited;
++    BOOLEAN MapAlways;
++    PFN_NUMBER MapLimitPage;
++    PVOID ChannelBase;
++    HALP_MAP_WAIT MapWait;
+=1 60 3
++// Map registers (armmap.c).
+=4 253 3
++HalpMapAdapter (
+=1 94 1
++    IN PFN_NUMBER LimitPage
+=2 100 3
++HalpMapChannel (
+=1 94 1
++    IN ULONG Count
+=2 100 3
++HalpMapIsRegister (
++    IN PVOID Base
+=4 458 3
++HalpMapAllocate (
++    IN ULONG Count
+=4 458 3
++HalpMapAllocateOrWait (
++    IN PHALP_MAP_WAIT Wait
+=1 69 3
++HalpMapFree (
++    IN PVOID Base
+=2 100 3
++HalpMapPageHigh (
+=1 94 1
++    IN PFN_NUMBER Page
+=2 100 3
++HalpMapBounce (
+=4 652 2
++    IN PVOID Base,
++    IN PVOID CurrentVa,
++    IN OUT PULONG Length,
++    IN BOOLEAN WriteToDevice,
++    IN BOOLEAN Whole,
++    OUT PPHYSICAL_ADDRESS Physical
+=1 69 3
++HalpMapFlush (
++    IN PVOID Base,
++    IN PMDL Mdl OPTIONAL,
+=4 655 6
++HalpMapCount (
+=4 652 2
++    IN PVOID CurrentVa,
+=4 673 3
++PVOID
++HalpMapAllocatePool (
+=4 813 4
++HalpMapSweep (
++    IN PVOID BaseAddress,
+=4 673 3
+=1 62 4
 =4 260 2
 +    IN PVOID Routine,
 =2 122 4

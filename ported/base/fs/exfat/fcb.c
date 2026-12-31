@@ -216,6 +216,8 @@ ExfSetFileSize(PEXF_FCB Fcb, PFILE_OBJECT FileObject, ULONGLONG Size)
     PEXF_VCB Vcb = Fcb->Vcb;
     ULONGLONG Old = (ULONGLONG)Fcb->Header.FileSize.QuadPart;
     ULONG Clusters;
+    LONGLONG OldValid;
+    ULONGLONG OldOnDisk;
     NTSTATUS Status = STATUS_SUCCESS;
 
     if (Size > ((ULONGLONG)Vcb->ClusterCount << Vcb->ClusterShift)) {
@@ -232,6 +234,8 @@ ExfSetFileSize(PEXF_FCB Fcb, PFILE_OBJECT FileObject, ULONGLONG Size)
     }
 
     ExAcquireResourceExclusiveLite(&Fcb->Paging, TRUE);
+    OldValid = Fcb->Header.ValidDataLength.QuadPart;
+    OldOnDisk = Fcb->ValidOnDisk;
     Fcb->Header.FileSize.QuadPart = (LONGLONG)Size;
     if ((ULONGLONG)Fcb->Header.ValidDataLength.QuadPart > Size) {
         Fcb->Header.ValidDataLength.QuadPart = (LONGLONG)Size;
@@ -240,6 +244,29 @@ ExfSetFileSize(PEXF_FCB Fcb, PFILE_OBJECT FileObject, ULONGLONG Size)
         Fcb->ValidOnDisk = Size;
     }
     if (Clusters < Fcb->Clusters) {
+
+        /*
+         * The entry stops naming the clusters before they are free on the disk. In the other order a
+         * card pulled in between has an entry that names clusters marked free, and once they belong to
+         * another file, deleting this one frees them under it. In this order the worst that is left is
+         * clusters marked used that no file has, which a check of the volume gives back.
+         */
+        Status = ExfMarkVolume(Vcb, TRUE);
+        if (NT_SUCCESS(Status)) {
+            if (Clusters == 0) {
+                Fcb->Flags |= FCB_EMPTYING;
+            }
+            Status = ExfUpdateEntry(Fcb);
+            Fcb->Flags &= ~FCB_EMPTYING;
+        }
+        if (!NT_SUCCESS(Status)) {
+            /* nothing was freed: the file is what it was */
+            Fcb->Header.FileSize.QuadPart = (LONGLONG)Old;
+            Fcb->Header.ValidDataLength.QuadPart = OldValid;
+            Fcb->ValidOnDisk = OldOnDisk;
+            ExReleaseResourceLite(&Fcb->Paging);
+            return Status;
+        }
         Status = ExfSetClusters(Fcb, Clusters, FALSE);
     }
     Fcb->Header.AllocationSize.QuadPart = (LONGLONG)((ULONGLONG)Fcb->Clusters << Vcb->ClusterShift);

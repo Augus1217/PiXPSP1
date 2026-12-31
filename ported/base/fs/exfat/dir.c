@@ -515,6 +515,7 @@ static VOID
 ExfFillSet(PEXF_FCB Fcb, PEXF_ENTRY Set)
 {
     PEXF_VCB Vcb = Fcb->Vcb;
+    ULONG Clusters;
 
     Set[0].File.Attributes = Fcb->Attributes;
     ExfNtToTime(Vcb, &Fcb->Create, &Set[0].File.Create, &Set[0].File.Create10, &Set[0].File.CreateTz);
@@ -525,13 +526,16 @@ ExfFillSet(PEXF_FCB Fcb, PEXF_ENTRY Set)
         ExfNtToTime(Vcb, &Fcb->Access, &Set[0].File.Access, &Ms10, &Set[0].File.AccessTz);
     }
 
+    /* (a file that is being emptied has its entry written before its clusters go: ExfSetFileSize) */
+    Clusters = (Fcb->Flags & FCB_EMPTYING) ? 0 : Fcb->Clusters;
+
     Set[1].Stream.Flags = EXF_STREAM_ALLOCATED;
-    if (Fcb->Clusters != 0 && (Fcb->Flags & FCB_NOCHAIN)) {
+    if (Clusters != 0 && (Fcb->Flags & FCB_NOCHAIN)) {
         Set[1].Stream.Flags |= EXF_STREAM_NOCHAIN;
     }
-    Set[1].Stream.FirstCluster = Fcb->Clusters != 0 ? Fcb->FirstCluster : 0;
+    Set[1].Stream.FirstCluster = Clusters != 0 ? Fcb->FirstCluster : 0;
     if (IsDir(Fcb)) {
-        Set[1].Stream.DataLength = (ULONGLONG)Fcb->Clusters << Vcb->ClusterShift;
+        Set[1].Stream.DataLength = (ULONGLONG)Clusters << Vcb->ClusterShift;
         Set[1].Stream.ValidLength = Set[1].Stream.DataLength;
     } else {
         ULONGLONG Size = (ULONGLONG)Fcb->Header.FileSize.QuadPart;
