@@ -1638,6 +1638,16 @@ FwConfigValue (
 static ULONG FwConfigWidth, FwConfigHeight;
 static ULONG FwInitialWidth, FwInitialHeight;
 
+//
+// A Raspberry Pi 5 does not change its frame buffer when asked (FwPi5RetainedFrame): its boot
+// firmware has chosen a signal for the monitor (1920x1080 for one whose own mode is 1280x1024,
+// its user, 2026-12-31) and the buffer stays as that signal wants it. framebuffer_width and
+// framebuffer_height of config.txt are therefore carried out here, by setting the mode of the
+// display hardware (FwPi5SetMode); pi5_mode_set=0 leaves the firmware's signal alone.
+//
+
+static BOOLEAN FwPi5ModeSet = TRUE;
+
 static ULONG
 FwDisplayDimension(PCHAR Value)
 {
@@ -1655,6 +1665,233 @@ FwDisplayDimension(PCHAR Value)
     return (*Value == 0 || *Value == '\r' || *Value == '#') ? Size : 0;
 }
 
+#ifdef _ARM64_
+
+//
+// The display of a Raspberry Pi 5: the compositor (HVS) scans the frame buffer out of a
+// display list into one of two outputs, each with a timing generator (pixel valve) and an
+// HDMI transmitter whose clock is a PLL of its own. The boot firmware leaves the output
+// with a monitor running. A mode is set by the four of them, in the layout the firmware's
+// own values have (read from a board at 1920x1080 and at 640x480; the PLL by the rule of
+// Linux's vc4 driver, which the firmware's values follow to the bit): the list's source
+// size and the output's size, the timings of the pixel valve (in pairs of pixels) and of
+// the transmitter, and the PLL's divider and rate offset for ten times the pixel clock
+// times a divider that puts the oscillator between 8 and 12 GHz. Tried from the running
+// system first (drivers\pixppoke), on a monitor of 1280x1024.
+//
+// Not done: the chip's D0 stepping, whose compositor has other registers; the packet that
+// names the video format, which stays the firmware's; more than the sizes of the table.
+//
+
+typedef struct _FW_PI5_MODE {
+    USHORT Width, Height;
+    ULONG ClockKhz;
+    USHORT HFront, HSync, HBack;
+    USHORT VFront, VSync, VBack;
+    BOOLEAN HPositive, VPositive;
+} FW_PI5_MODE;
+
+static const FW_PI5_MODE FwPi5Modes[] = {
+    {  640,  480,  25175,  16,  96,  48, 10, 2, 33, FALSE, FALSE },
+    {  800,  600,  40000,  40, 128,  88,  1, 4, 23, TRUE,  TRUE  },
+    { 1024,  768,  65000,  24, 136, 160,  3, 6, 29, FALSE, FALSE },
+    { 1280,  720,  74250, 110,  40, 220,  5, 5, 20, TRUE,  TRUE  },
+    { 1280,  800,  83500,  72, 128, 200,  3, 6, 22, FALSE, TRUE  },
+    { 1280,  960, 108000,  96, 112, 312,  1, 3, 36, TRUE,  TRUE  },
+    { 1280, 1024, 108000,  48, 112, 248,  1, 3, 38, TRUE,  TRUE  },
+    { 1360,  768,  85500,  64, 112, 256,  3, 6, 18, TRUE,  TRUE  },
+    { 1400, 1050, 121750,  88, 144, 232,  3, 4, 32, FALSE, TRUE  },
+    { 1440,  900, 106500,  80, 152, 232,  3, 6, 25, FALSE, TRUE  },
+    { 1600,  900, 108000,  24,  80,  96,  1, 3, 96, TRUE,  TRUE  },
+    { 1680, 1050, 146250, 104, 176, 280,  3, 6, 30, FALSE, TRUE  },
+};
+
+#define PI5_HVS             (FW_PI5_IO + 0x580000)
+#define PI5_HVS_LIST        (PI5_HVS + 0x4000)
+#define PI5_PIXEL_VALVE(n)  (FW_PI5_IO + 0x410000 + (n) * 0x1000)
+#define PI5_HDMI(n)         (FW_PI5_IO + 0x701400 + (n) * 0x5000)
+#define PI5_HDMI_PHY(n)     (FW_PI5_IO + 0x701D00 + (n) * 0x5000)
+#define PI5_HDMI_RM(n)      (FW_PI5_IO + 0x702000 + (n) * 0x5000)
+#define PI5_REG(Base, Offset) (*(volatile ULONG *)((Base) + (Offset)))
+
+static BOOLEAN
+FwPi5SetMode(ULONG Width, ULONG Height, ULONG Pitch)
+{
+    const FW_PI5_MODE *Mode = NULL;
+    ULONG Stepping = *(volatile ULONG *)0x1001504004ui64;
+    ULONG Index;
+    ULONG Output;
+    ULONG Done = 0;
+    ULONG64 Tmds;
+    ULONG64 Vco;
+    ULONG Divider;
+    ULONG MinDivider;
+    ULONG Offset;
+
+    for (Index = 0; Index < sizeof(FwPi5Modes) / sizeof(FwPi5Modes[0]); Index += 1) {
+        if (FwPi5Modes[Index].Width == Width && FwPi5Modes[Index].Height == Height) {
+            Mode = &FwPi5Modes[Index];
+        }
+    }
+
+    if (Mode == NULL) {
+        FwPrint("Pi 5: no mode of %lux%lu in the firmware's table: the firmware's signal stays\r\n", Width, Height);
+        return FALSE;
+    }
+
+    if ((Stepping >> 16) == 0x2712 && (Stepping & 0xFF) >= 0x30) {
+        FwPrint("Pi 5: mode setting is not written for this stepping (%08lx)\r\n", Stepping);
+        return FALSE;
+    }
+
+    //
+    // The PLL: the oscillator at pixel clock x 10 x divider, the divider the middle of
+    // those that keep it between 8 and 12 GHz; the rate offset is the oscillator over the
+    // 54 MHz crystal, in 22 fraction bits, halved.
+    //
+
+    Tmds = (ULONG64)Mode->ClockKhz * 1000;
+    Divider = 0;
+    while (Tmds * Divider * 10 < 8000000000ui64) {
+        Divider += 1;
+    }
+
+    MinDivider = Divider;
+    while (Tmds * (Divider + 1) * 10 < 12000000000ui64) {
+        Divider += 1;
+    }
+
+    Divider = MinDivider + (Divider - MinDivider) / 2;
+    Vco = Tmds * Divider * 10;
+    Offset = (ULONG)((((Vco * 2) << 22) / 54000000) >> 2);
+
+    for (Output = 0; Output < 2; Output += 1) {
+        ULONG64 Hdmi = PI5_HDMI(Output);
+        ULONG64 Phy = PI5_HDMI_PHY(Output);
+        ULONG64 Valve = PI5_PIXEL_VALVE(Output);
+        ULONG Control = PI5_REG(PI5_HVS, 0x30 + Output * 0x20);
+        ULONG Head = PI5_REG(PI5_HVS, 0x3C + Output * 0x20) & 0xFFF;
+        volatile ULONG *List = (volatile ULONG *)(PI5_HVS_LIST + Head * 4);
+
+        //
+        // The output that shows the frame buffer: on, of the firmware's size, its list one
+        // plane of that size without scaling, with the buffer's scan line; and a PLL
+        // that runs with a divider, as the firmware sets it.
+        //
+
+        if ((Control & 0x80000000) == 0 ||
+            ((Control >> 16) & 0x1FFF) != FwInitialWidth - 1 || (Control & 0x1FFF) != FwInitialHeight - 1 ||
+            (List[0] & 0x40008000) != 0x40008000 ||
+            List[3] != (((FwInitialHeight - 1) << 16) | (FwInitialWidth - 1)) || List[7] != Pitch ||
+            (PI5_REG(Phy, 0x2C) & 0x400) == 0) {
+            continue;
+        }
+
+        List[3] = ((Height - 1) << 16) | (Width - 1);
+        PI5_REG(PI5_HVS, 0x30 + Output * 0x20) = (Control & 0xE000E000) | ((Width - 1) << 16) | (Height - 1);
+
+        PI5_REG(Valve, 0x0C) = ((ULONG)(Mode->HBack / 2) << 16) | (Mode->HSync / 2);
+        PI5_REG(Valve, 0x10) = ((ULONG)(Mode->HFront / 2) << 16) | (Width / 2);
+        PI5_REG(Valve, 0x14) = ((ULONG)Mode->VBack << 16) | Mode->VSync;
+        PI5_REG(Valve, 0x18) = ((ULONG)Mode->VFront << 16) | Height;
+        PI5_REG(Valve, 0x6C) = Width / 2;
+
+        PI5_REG(Hdmi, 0xEC) = (Mode->VPositive ? 0x8000 : 0) | (Mode->HPositive ? 0x4000 : 0) |
+                              ((ULONG)Mode->HFront << 16) | Width;
+        PI5_REG(Hdmi, 0xF0) = ((ULONG)Mode->HBack << 16) | Mode->HSync;
+        PI5_REG(Hdmi, 0xF4) = ((ULONG)Mode->VSync << 24) | Height;
+        PI5_REG(Hdmi, 0xF8) = Mode->VBack;
+        PI5_REG(Hdmi, 0xFC) = Mode->VFront;
+        PI5_REG(Hdmi, 0x100) = ((ULONG)Mode->VSync << 24) | Height;
+        PI5_REG(Hdmi, 0x104) = Mode->VBack;
+        PI5_REG(Hdmi, 0x108) = Mode->VFront;
+
+        PI5_REG(PI5_HDMI_RM(Output), 0x18) = 0x80000000 | Offset;
+        PI5_REG(Phy, 0x2C) = 0x400 | Divider;
+        PI5_REG(Phy, 0x190) = PI5_REG(Phy, 0x190) & ~1UL;
+        FwStallExecution(2000);
+        PI5_REG(Phy, 0x190) = PI5_REG(Phy, 0x190) | 1;
+        FwStallExecution(50000);
+        PI5_REG(Valve, 0x00) = PI5_REG(Valve, 0x00) | 2;
+
+        FwPrint("Pi 5: HDMI %lu set to %lux%lu: pixel clock %lu kHz, PLL divider %lu, rate offset %08lx\r\n",
+                Output, Width, Height, Mode->ClockKhz, Divider, Offset);
+        Done += 1;
+    }
+
+    if (Done == 0) {
+        FwPrint("Pi 5: no output shows the frame buffer as the firmware leaves it: its signal stays\r\n");
+    }
+
+    return (BOOLEAN)(Done != 0);
+}
+
+#endif
+
+#ifdef _ARM64_
+
+//
+// What the monitor says of itself, as the VideoCore read it (the property GET_EDID_BLOCK):
+// into the firmware's log, for a board whose picture is not in the monitor's own mode (a
+// Raspberry Pi 5 that gives a 1280x1024 monitor 1920x1080, 2026-12-31). The first block
+// with its name and its preferred mode in words, then every block in hexadecimal.
+//
+
+static VOID
+FwPi5LogEdid(VOID)
+{
+    static __declspec(align(16)) volatile ULONG Message[40];
+    PUCHAR Edid = (PUCHAR)&Message[7];
+    ULONG Block;
+    ULONG Blocks = 1;
+    ULONG Index;
+
+    for (Block = 0; Block < Blocks && Block < 4; Block += 1) {
+        for (Index = 0; Index < 40; Index += 1) {
+            Message[Index] = 0;
+        }
+
+        Message[0] = sizeof(Message);
+        Message[2] = 0x00030020;
+        Message[3] = 136;
+        Message[5] = Block;
+        if (MailboxPropertyCall(Message) != 0 || (Message[4] & 0x80000000) == 0) {
+            FwPrint("Pi 5: EDID block %lu: the firmware does not answer (%08lx %08lx)\r\n",
+                    Block, Message[1], Message[4]);
+            return;
+        }
+
+        if (Message[6] != 0) {
+            FwPrint("Pi 5: EDID block %lu: status %08lx (no monitor data)\r\n", Block, Message[6]);
+            return;
+        }
+
+        if (Block == 0) {
+            if (Edid[0] != 0 || Edid[1] != 0xFF || Edid[7] != 0) {
+                FwPrint("Pi 5: EDID block 0 has no EDID header\r\n");
+            } else {
+                FwPrint("Pi 5: EDID %c%c%c product %02x%02x, version %u.%u, %u extension(s), preferred %ux%u (pixel clock %u0 kHz)\r\n",
+                        '@' + ((Edid[8] >> 2) & 31), '@' + (((Edid[8] & 3) << 3) | (Edid[9] >> 5)),
+                        '@' + (Edid[9] & 31), Edid[11], Edid[10], Edid[18], Edid[19], Edid[126],
+                        Edid[56] | ((Edid[58] & 0xF0) << 4), Edid[59] | ((Edid[61] & 0xF0) << 4),
+                        Edid[54] | (Edid[55] << 8));
+                Blocks = 1 + Edid[126];
+            }
+        }
+
+        for (Index = 0; Index < 128; Index += 16) {
+            FwPrint("Pi 5: EDID %lu.%02lx: %02x %02x %02x %02x %02x %02x %02x %02x %02x %02x %02x %02x %02x %02x %02x %02x\r\n",
+                    Block, Index,
+                    Edid[Index], Edid[Index + 1], Edid[Index + 2], Edid[Index + 3],
+                    Edid[Index + 4], Edid[Index + 5], Edid[Index + 6], Edid[Index + 7],
+                    Edid[Index + 8], Edid[Index + 9], Edid[Index + 10], Edid[Index + 11],
+                    Edid[Index + 12], Edid[Index + 13], Edid[Index + 14], Edid[Index + 15]);
+        }
+    }
+}
+
+#endif
+
 VOID
 FwPi5DisplaySize(PULONG Width, PULONG Height)
 {
@@ -1668,6 +1905,9 @@ FwPi5DisplaySize(PULONG Width, PULONG Height)
     FwInitialHeight = *Height;
     FwPrint("Pi 5: firmware %lux%lu, config.txt framebuffer %lux%lu\r\n",
             *Width, *Height, FwConfigWidth, FwConfigHeight);
+#ifdef _ARM64_
+    FwPi5LogEdid();
+#endif
     if (FwConfigWidth >= 640 && FwConfigHeight >= 480) {
         *Width = FwConfigWidth;
         *Height = FwConfigHeight;
@@ -1677,10 +1917,26 @@ FwPi5DisplaySize(PULONG Width, PULONG Height)
 BOOLEAN
 FwPi5RetainedFrame(ULONG Width, ULONG Height, ULONG Pitch, ULONG Size)
 {
+    BOOLEAN Retained;
+
     // A padded scanline alone is valid. Check the entire original layout.
-    return Width < FwInitialWidth && Height <= FwInitialHeight &&
-           Pitch == FwInitialWidth * 4 && Pitch != 0 &&
-           Size / Pitch == FwInitialHeight && Size % Pitch == 0;
+    Retained = (BOOLEAN)(Width <= FwInitialWidth && Height <= FwInitialHeight &&
+                         (Width < FwInitialWidth || Height < FwInitialHeight) &&
+                         Pitch == FwInitialWidth * 4 && Pitch != 0 &&
+                         Size / Pitch == FwInitialHeight && Size % Pitch == 0);
+
+#ifdef _ARM64_
+    //
+    // The buffer is as it was: the display is given the mode of the size asked for, and
+    // the picture is the top left of the buffer, with the buffer's scan line.
+    //
+
+    if (Retained && FwPi5ModeSet && FwPi5SetMode(Width, Height, Pitch)) {
+        return FALSE;
+    }
+#endif
+
+    return Retained;
 }
 
 VOID
@@ -1975,6 +2231,8 @@ FwCrashDumpRequested (
                 FwConfigWidth = FwDisplayDimension(Value);
             } else if ((Value = FwConfigValue(Key, "framebuffer_height")) != NULL) {
                 FwConfigHeight = FwDisplayDimension(Value);
+            } else if ((Value = FwConfigValue(Key, "pi5_mode_set")) != NULL) {
+                FwPi5ModeSet = (BOOLEAN)(*Value != '0');
             }
         }
 #endif

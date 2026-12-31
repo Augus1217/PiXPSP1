@@ -31,6 +31,10 @@ disable_overscan=1
 # The size of the screen for the loader, the blue screens and Setup; Windows starts in it
 # the first time and from then on uses the size chosen in Display Properties. The Pi scales
 # it to the monitor's own signal. Delete both lines to take the monitor's size as it is.
+# A Pi 5 does not scale: there the monitor is given a signal of this size, for the sizes
+# 640x480 800x600 1024x768 1280x720 1280x800 1280x960 1280x1024 1360x768 1400x1050 1440x900
+# 1600x900 1680x1050, none larger than the Pi's own choice (1920x1080 as a rule). Set the
+# monitor's own size here if the Pi chose another. pi5_mode_set=0 turns this off.
 framebuffer_width=1920
 framebuffer_height=1080
 # On a monitor that is not 16:9, set its size above and its signal here (60 Hz), or the

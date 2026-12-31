@@ -1,0 +1,10 @@
+MAJORCOMP=ntos
+MINORCOMP=dd
+
+TARGETNAME=pixppoke
+TARGETPATH=obj
+TARGETTYPE=DRIVER
+
+INCLUDES=..\..\inc
+
+SOURCES=pixppoke.c
