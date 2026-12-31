@@ -176,7 +176,7 @@ names (8d1cd71c). The first run produced no file, and showed that **no Wine modu
 a FIXME**: build/make-winelib.sh compiled them with `-DWINE_NO_DEBUG_MSGS`, which in Wine's debug.h removes
 FIXME and WARN, though its comment said fixmes stayed. Removed. The modules are rebuilt, and the run is repeated.
 wscript.exe and cscript.exe do not link Wine's debug output at all. The five modules built from the full Wine
-tree (hlink, dispex, msscript.ocx, qdvd, qcap) use that tree's unchanged winecrt0 until step 5.
+tree (hlink, dispex, msscript.ocx, qdvd, qcap) used that tree's unchanged winecrt0 until 2026-12-31, when they were put in the repository too.
 
 **Scenarios** (`pixp-build/scratch/card29/parity`: pscrrun.vbs, pjs.js, prun.cmd; outputs in `out/`):
 

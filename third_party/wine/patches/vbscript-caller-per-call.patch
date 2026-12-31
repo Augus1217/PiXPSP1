@@ -34,7 +34,7 @@ Every call into a script has a caller object of its own, so that the chain SID_G
      return hres;
  }
  
-@@ -1461,7 +1460,8 @@
+@@ -1426,7 +1425,8 @@
          VARIANT *pvarRes, EXCEPINFO *pei, IServiceProvider *pspCaller)
  {
      ScriptDisp *This = ScriptDisp_from_IDispatchEx(iface);
@@ -44,7 +44,7 @@ Every call into a script has a caller object of its own, so that the chain SID_G
      HRESULT hres;
  
      TRACE("(%p)->(%lx %lx %x %p %p %p %p)\n", This, id, lcid, wFlags, pdp, pvarRes, pei, pspCaller);
-@@ -1469,10 +1469,10 @@
+@@ -1434,10 +1434,10 @@
      if (!This->ctx)
          return E_UNEXPECTED;
  
@@ -59,7 +59,7 @@ Every call into a script has a caller object of its own, so that the chain SID_G
  
      if (id & DISPID_FUNCTION_MASK)
      {
-@@ -1511,9 +1511,7 @@
+@@ -1476,9 +1476,7 @@
      hres = invoke_variant_prop(This->ctx, &This->global_vars[id - 1]->v, wFlags, pdp, pvarRes);
  
  done:
@@ -81,16 +81,7 @@ Every call into a script has a caller object of its own, so that the chain SID_G
              return IActiveScriptSite_QueryInterface(This->ctx->site, riid, ppv);
          *ppv = NULL;
          return E_NOINTERFACE;
-@@ -441,7 +441,7 @@
-      * itself goes to the host, through the IServiceProvider of the script site: MSHTML answers SID_SContainerDispatch
-      * there with the calling document, which the Help Center needs to trust a page's calls; WMI's scripting asks
-      * for an IWbemContext (seen from prnmngr.vbs). WINE-PARITY.md, step 3. */
--    if(This->ctx->site) {
-+    if(This->ctx && This->ctx->site) {
-         IServiceProvider *sp;
-         HRESULT hres;
- 
-@@ -478,6 +478,36 @@
+@@ -463,6 +463,36 @@
      return ret;
  }
  

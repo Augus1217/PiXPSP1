@@ -1,0 +1,40 @@
+# The patches of the port over Wine as released, in the order they are applied (tools/wine-vendor.sh,
+# build/make-winelib.sh from a whole tree, tools/wine-check.sh). The files of Wine in third_party/wine are
+# Wine's with exactly these applied: tools/wine-check.sh compares.
+asm-block-end.patch
+jscript-arraybuf-align.patch
+jscript-assign-default-member.patch
+jscript-author.patch
+jscript-caller-per-call.patch
+jscript-member-function-expression.patch
+msxml3-legacy-classes.patch
+msxml3-readystatechange.patch
+msxml3-unicode-encoding-name.patch
+oleaut32-lpsafearray-size.patch
+oleaut32-regtypelib-filename.patch
+oleaut32-typeattr-vtable-size.patch
+qcap-avimux-msvc.patch
+rpcndr-arm-clientcall2.patch
+rsaenh-genkey-persist.patch
+rsaenh-import-simpleblob-container-key.patch
+scrobj-autoregister.patch
+scrobj-package-resources.patch
+scrobj-property-variable.patch
+usp10-standalone.patch
+usp10-then-lpk-kashida.patch
+vbscript-assign-default-member.patch
+vbscript-caller-per-call.patch
+vbscript-const-forward.patch
+vbscript-getdispid-ensure.patch
+winecrt0-debug-log.patch
+winecrt0-xp-registrar.patch
+winnt-msvc-arm64-128.patch
+jscript-event-sinks-host-services.patch
+msxml3-dllregisterserver.patch
+oleaut32-regtypelib-for-user.patch
+scrobj-register-by-file.patch
+scrrun-textstream-pipes-drives.patch
+vbscript-builtins-host-services.patch
+wshom-run-inherit-handles.patch
+libxml2-buildqname-overflow.patch
+libxslt-document-self-copy.patch

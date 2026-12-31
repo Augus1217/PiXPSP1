@@ -50,7 +50,7 @@ public:
     HRESULT SetPublisherFilter(IPublisherFilter* pFilter);                          // 76b7d66d
     void SetSubscriptions(IEnumEventObject* pEnum);                                 // 76b7d6d9
     // fires the call to every subscription of m_pEnum through pFiring
-    HRESULT FireAll(CFiringControl* pFiring);                                       // 76b7d707
+    HRESULT FireAll(CFiringControl* pFiring, IEnumEventObject* pEnum);                                       // 76b7d707
     // lets the publisher filter fire the call (it gets the call too when it has the interface)
     HRESULT PrepareToFire(IMultiInterfacePublisherFilter* pMultiFilter, ICallFrame* pFrame,
                           CFiringControl* pFiring);                                 // 76b7d76c

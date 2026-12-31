@@ -549,7 +549,8 @@ static HRESULT read_more_data(struct textstream *stream)
             stream->eof = TRUE;
             return S_OK;
         }
-        ITextStream_Release(&stream->ITextStream_iface);
+        /* PiXP: the stream is the script's, which releases it itself. Wine releases it here, as in the function
+         * that opens one, where nobody has it yet: after a read error the script's own release was of freed memory. */
         return create_error(GetLastError());
     }
 

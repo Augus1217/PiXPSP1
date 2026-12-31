@@ -35,8 +35,17 @@ apply to them in place of Wine's.
   needs neither a tree of Wine nor its tools: the headers `widl` makes of the `.idl` files
   (`gen/include`), and for each module its parsers (`bison`), type libraries and registration
   resources (`gen/mod`).
-- `patches/` — the changes the port makes to the files of Wine, each with its reason. They are
-  already applied to the copies here; everything else is as Wine released it.
+- `patches/` — the changes the port makes to the files of Wine, each with its reason at its head, and
+  `patches/series`, the order they are applied in. They are already applied to the copies here;
+  everything else is as Wine released it. `tools/wine-check.sh` proves that against a tree of
+  Wine 11.0: every patch applies without a reject, and the result is these files byte for byte.
+  (Until 2026-12-31 it was not so: two patches did not apply and the changes of eight modules were in
+  no patch. The seven patches that hold them now are the last of the series.)
+- The modules `hlink`, `qcap`, `qdvd` and `msscript.ocx`, with `libs/strmbase` and `libs/strmiids`,
+  are here since 2026-12-31. Before, they were built from the whole tree of Wine outside the
+  repository, with `winecrt0` as Wine has it.
+
+The table below does not list every module and patch: `MODULES` and `patches/series` are the lists.
 
 ## Changes to Wine
 

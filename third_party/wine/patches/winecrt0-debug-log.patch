@@ -2,10 +2,49 @@ The FIXME and ERR lines of a module go to the file the environment variable PIXP
 with the process), "con" for the console, and nowhere when it is not set: Wine prints them to stderr, where
 every console program that uses a module of Wine showed them between its own lines (cscript, 2026-12-24).
 (The part that writes the file is of 2026-12-19 and was in the vendored copy without a patch.)
+The helper no longer asks the loader for ntdll.dll's functions when a module writes its first message: with
+the loader lock taken there, two threads waited for each other's lock and a first start stood at "welcome"
+(2026-12-30). That fix was in the vendored copy without a patch, and so was not in the four modules built
+from Wine's whole tree (hlink, qcap, qdvd, msscript.ocx), which are vendored since 2026-12-31.
 
---- a/dlls/winecrt0/debug.c	2026-12-24 17:25:52.678710768 -0500
-+++ b/dlls/winecrt0/debug.c	2026-12-24 17:25:52.679684698 -0500
-@@ -172,13 +172,62 @@
+--- a/dlls/winecrt0/debug.c
++++ b/dlls/winecrt0/debug.c
+@@ -25,6 +25,8 @@
+ #include <stdlib.h>
+ #include "windef.h"
+ #include "winbase.h"
++#include "winnls.h"
++#include "winternl.h"
+ #include "wine/debug.h"
+ 
+ WINE_DECLARE_DEBUG_CHANNEL(pid);
+@@ -45,16 +47,17 @@
+ static struct __wine_debug_channel *debug_options;
+ static DWORD partial_line_tid;  /* id of the last thread to output a partial line */
+ 
++/* PiXP: the ntdll.dll here is Windows' own and has none of these functions, so the one of this file is taken
++ * without asking for the other. Asking (GetModuleHandle, GetProcAddress) takes the loader lock, and the first
++ * debug channel a module looks at may be looked at inside a lock of its own: oleaut32's SysFreeString has
++ * WARN_ON(heap) inside cs_bstr_cache. A thread that holds the loader lock and wants that lock (the DllMain of
++ * ipnathlp.dll loads a type library, which allocates a BSTR) then waits for this one for good, and everything
++ * that needs the loader lock of the process behind it: the first start of a system with the firewall on stayed
++ * at "welcome", the Themes service being in the same process (2026-12-30). */
+ static void load_func( void **func, const char *name, void *def )
+ {
+-    if (!*func)
+-    {
+-        DWORD err = GetLastError();
+-        HMODULE module = GetModuleHandleW( L"ntdll.dll" );
+-        void *proc = GetProcAddress( module, name );
+-        InterlockedExchangePointer( func, proc ? proc : def );
+-        SetLastError( err );
+-    }
++    (void)name;
++    if (!*func) InterlockedExchangePointer( func, def );
+ }
+ #define LOAD_FUNC(name) load_func( (void **)&p ## name, #name, fallback ## name )
+ 
+@@ -172,13 +175,68 @@
      return ret;
  }
  
@@ -32,8 +71,14 @@ every console program that uses a module of Wine showed them between its own lin
 +        if (!lstrcmpiA( path, "con" )) lstrcpyA( path, "CONOUT$" );
 +        log_file = CreateFileA( path, FILE_APPEND_DATA, FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE,
 +                                NULL, OPEN_ALWAYS, FILE_ATTRIBUTE_NORMAL, NULL );
++        /* (the name of the program from the parameters of the process, not by GetModuleFileName: that takes the
++         * loader lock, and the first message of a module may be written inside a lock of its own, see load_func) */
 +        image[0] = 0;
-+        GetModuleFileNameA( NULL, image, sizeof(image) );
++        {
++            UNICODE_STRING *path_name = &NtCurrentTeb()->Peb->ProcessParameters->ImagePathName;
++            WideCharToMultiByte( CP_ACP, 0, path_name->Buffer, path_name->Length / sizeof(WCHAR),
++                                 image, sizeof(image) - 1, NULL, NULL );
++        }
 +        image[sizeof(image) - 1] = 0;
 +        name = strrchr( image, '\\' );
 +        lstrcpynA( log_process, name ? name + 1 : image, sizeof(log_process) );
@@ -69,7 +114,7 @@ every console program that uses a module of Wine showed them between its own lin
  }
  
  static int __cdecl fallback__wine_dbg_header( enum __wine_debug_class cls,
-@@ -197,13 +246,16 @@
+@@ -197,13 +255,16 @@
          UINT ticks = GetTickCount();
          pos += sprintf( pos, "%3u.%03u:", ticks / 1000, ticks % 1000 );
      }

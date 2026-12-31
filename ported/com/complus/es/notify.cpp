@@ -617,10 +617,23 @@ void CNotifyThread::Post(EOC_ChangeType changeType, LPCWSTR pszKey, ES_OBJECT_TY
         }
         m_fIdle = FALSE;
     }
-    if (WaitForSingleObject(m_hStarted, INFINITE) != WAIT_OBJECT_0)
+    // (the port's: for the event or the end of the thread. A thread that could not start COM ends without
+    // setting the event, and the wait for the event alone never ended, with the lock held, so that every
+    // store after it waited too. The thread is then taken for idle, and the next call makes a new one.)
     {
-        lock.UnLock();
-        ES_FAIL_WIN32("WaitForSingleObject", 0x36);
+        HANDLE rgh[2] = { m_hStarted, m_threadHandle };
+        DWORD dwWait = WaitForMultipleObjects(m_threadHandle != NULL ? 2 : 1, rgh, FALSE, INFINITE);
+        if (dwWait == WAIT_OBJECT_0 + 1 && WaitForSingleObject(m_hStarted, 0) != WAIT_OBJECT_0)
+        {
+            m_fIdle = TRUE;
+            lock.UnLock();
+            ES_FAIL_HR(E_FAIL, 0x36);
+        }
+        if (dwWait != WAIT_OBJECT_0 && dwWait != WAIT_OBJECT_0 + 1)
+        {
+            lock.UnLock();
+            ES_FAIL_WIN32("WaitForSingleObject", 0x36);
+        }
     }
 
     if (changeType == EOC_DeletedObject)
@@ -783,7 +796,27 @@ Failed:
 }
 
 // one change fired to both event classes (part of 76b95a34)
+// (the port's: whatever becomes of the firing, the one who posted it is told and the arguments go. In the
+// binary both stand at the end of the function, which a failure leaves by an exception: the poster of a
+// removal then waited its two minutes, and the event and the arguments were lost.)
 void CNotifyThread::FireChange(CNotifyArgs* args)
+{
+    __try
+    {
+        FireChangeBody(args);
+    }
+    __finally
+    {
+        if (args->m_hDone != NULL)
+        {
+            SetEvent(args->m_hDone);
+            CloseHandle(args->m_hDone);
+        }
+        delete args;
+    }
+}
+
+void CNotifyThread::FireChangeBody(CNotifyArgs* args)
 {
     WCHAR szID[40], szPartition[40], szApplication[40];
     GUID guidPartition = GUID_NULL;
@@ -837,13 +870,6 @@ void CNotifyThread::FireChange(CNotifyArgs* args)
     SysFreeString(info.objectId);
     SysFreeString(info.partitionId);
     SysFreeString(info.applicationId);
-
-    if (args->m_hDone != NULL)
-    {
-        SetEvent(args->m_hDone);
-        CloseHandle(args->m_hDone);
-    }
-    delete args;
 }
 
 // the end of a wait without messages (part of 76b95a34): with nothing posted meanwhile, the thread
@@ -1134,8 +1160,18 @@ void CTransientVerifier::Verify(LPCWSTR pszID)
             return;
         m_fIdle = FALSE;
     }
-    if (WaitForSingleObject(m_hStarted, INFINITE) != WAIT_OBJECT_0)
-        return;
+    // (the port's: as in CNotifyThread::Post, the end of the thread ends the wait too)
+    {
+        HANDLE rgh[2] = { m_hStarted, m_threadHandle };
+        DWORD dwWait = WaitForMultipleObjects(m_threadHandle != NULL ? 2 : 1, rgh, FALSE, INFINITE);
+        if (dwWait == WAIT_OBJECT_0 + 1 && WaitForSingleObject(m_hStarted, 0) != WAIT_OBJECT_0)
+        {
+            m_fIdle = TRUE;
+            return;
+        }
+        if (dwWait != WAIT_OBJECT_0 && dwWait != WAIT_OBJECT_0 + 1)
+            return;
+    }
 
     CVerifyArgs* pArgs = new CVerifyArgs(pszID);
     if (pArgs != NULL)

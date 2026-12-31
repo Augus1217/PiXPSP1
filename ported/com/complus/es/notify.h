@@ -102,6 +102,7 @@ private:
     BOOL RunMessages();
     BOOL GoIdle();
     void FireChange(CNotifyArgs* pArgs);
+    void FireChangeBody(CNotifyArgs* pArgs);        // (the port's: see FireChange)
     void GetEventClasses(IEventObjectChange** ppEventClass,
                          IEventObjectChange2** ppEventClass2);                     // 76b95759
     void ReleaseEventClasses();                                                     // 76b940e8

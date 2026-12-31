@@ -476,12 +476,15 @@ void CMethodInfo::SetSubscriptions(IEnumEventObject* pEnum)
 }
 
 // 76b7d707
-HRESULT CMethodInfo::FireAll(CFiringControl* pFiring)
+// (the port's: with an enumerator of the firing's own. The binary walks the one enumerator of the method for
+// every firing, without a lock: two threads that fired a method at once, or a subscriber that fired it again
+// from its handler, moved each other's place, and subscribers got an event twice or not at all.)
+HRESULT CMethodInfo::FireAll(CFiringControl* pFiring, IEnumEventObject* pEnum)
 {
     IEventSubscription* pSub = NULL;
     ULONG cFetched;
 
-    HRESULT hr = m_pEnum->Next(1, (IUnknown**)&pSub, &cFetched);
+    HRESULT hr = pEnum->Next(1, (IUnknown**)&pSub, &cFetched);
     if (FAILED(hr))
         return hr;
     while (hr != S_FALSE)
@@ -490,7 +493,7 @@ HRESULT CMethodInfo::FireAll(CFiringControl* pFiring)
             break;
         pFiring->FireSubscription(pSub);
         pSub->Release();
-        hr = m_pEnum->Next(1, (IUnknown**)&pSub, &cFetched);
+        hr = pEnum->Next(1, (IUnknown**)&pSub, &cFetched);
         if (FAILED(hr))
             return hr;
     }
@@ -843,6 +846,7 @@ cleanup:
 CParallelFireItem::~CParallelFireItem()
 {
     m_pSub->Release();
+    m_pFiring->Release();
 }
 
 // 76b7de12
@@ -1771,6 +1775,9 @@ CParallelFireItem::CParallelFireItem(CParallelFiring* pFiring, IEventSubscriptio
 {
     m_cRef = 1;
     m_pFiring = pFiring;
+    // (the port's: the item holds its firing. The binary does not: after the parallel firing timeout the
+    // publisher released the firing while a worker was still in, or only coming to, InvokeSubscriber of it.)
+    m_pFiring->AddRef();
     m_pSub = pSub;
     m_pFrame = NULL;
     _psuccesses = psuccesses;
@@ -1977,6 +1984,9 @@ CParallelFiring::CParallelFiring(CMethodInfo* pMethod, CInterfaceInfo* pInterfac
     m_hAllFired = NULL;
     m_cCookies = 0;
     m_pGIT = NULL;
+    // (the port's: a firing that its items keep past the publisher's call keeps the event class object, whose
+    // interface and method information it points into)
+    pInterface->m_pAgent->AddRef();
 
     HRESULT hr = CoCreateInstance(CLSID_StdGlobalInterfaceTable, NULL, CLSCTX_ALL,
                                   IID_IGlobalInterfaceTable, (void**)&m_pGIT);
@@ -2014,6 +2024,7 @@ CParallelFiring::~CParallelFiring()
             ES_FAIL_HR(hr, ES_CAT_AGENT);
     }
     m_pGIT->Release();
+    m_pInterface->m_pAgent->Release();
 }
 
 // 76b80582
@@ -2377,19 +2388,38 @@ HRESULT CMethodInfo::Fire(ICallFrame* pFrame, CInterfaceInfo* pInterface)
                 return hr;
         }
 
-        hr = m_pEnum->Reset();
+        // (an enumerator of this firing's own, cloned under the lock that SetSubscriptions exchanges the
+        // method's under: see FireAll)
+        IEnumEventObject* pEnum = NULL;
+        m_lock.Lock();
+        hr = m_pEnum->Clone(&pEnum);
+        m_lock.Unlock();
         if (FAILED(hr))
             ES_FAIL_HR(hr, ES_CAT_AGENT);
+        ES_CHECK_PTR(pEnum, ES_CAT_AGENT);
+
+        hr = pEnum->Reset();
+        if (FAILED(hr))
+        {
+            pEnum->Release();
+            ES_FAIL_HR(hr, ES_CAT_AGENT);
+        }
         if (hr == S_FALSE)
+        {
+            pEnum->Release();
             return EVENT_S_NOSUBSCRIBERS;
+        }
 
         if (fParallel)
             pFiring = new CParallelFiring(this, pInterface, pFrame);
         else
             pFiring = new CSequentialFiring(this, pInterface, pFrame);
+        if (pFiring == NULL)
+            pEnum->Release();
         ES_CHECK_ALLOC(pFiring, ES_CAT_AGENT);
 
-        hr = FireAll(pFiring);
+        hr = FireAll(pFiring, pEnum);
+        pEnum->Release();
         if (FAILED(hr))
             return hr;          // Note: pFiring is not released (the binary's)
     }

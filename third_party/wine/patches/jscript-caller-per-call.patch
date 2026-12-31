@@ -2,7 +2,7 @@ Every call into a script has a caller object of its own, so that the chain SID_G
 
 --- a/dlls/jscript/jsutils.c
 +++ b/dlls/jscript/jsutils.c
-@@ -1120,3 +1120,36 @@
+@@ -1105,3 +1105,36 @@
      ctx->jscaller = ret;
      return S_OK;
  }
@@ -39,17 +39,6 @@ Every call into a script has a caller object of its own, so that the chain SID_G
 +    if(caller)
 +        IServiceProvider_Release(caller);
 +}
---- a/dlls/jscript/jscript.h
-+++ b/dlls/jscript/jscript.h
-@@ -485,6 +485,8 @@
- 
- IUnknown *create_ax_site(script_ctx_t*);
- HRESULT create_jscaller(script_ctx_t*);
-+HRESULT push_jscaller(script_ctx_t*,IServiceProvider*,JSCaller**);
-+void pop_jscaller(script_ctx_t*,JSCaller*);
- void release_event_sinks(script_ctx_t*); /* PiXP */
- 
- #define REM_CHECK_GLOBAL   0x0001
 --- a/dlls/jscript/dispex.c
 +++ b/dlls/jscript/dispex.c
 @@ -2113,7 +2113,7 @@

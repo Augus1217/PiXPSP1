@@ -335,15 +335,16 @@ themselves), a limited user, a parallel firing, a logon with per-user subscripti
 | 9 | The address list is allocated with x86 sizes on ARM64 | fixed |
 | 12 | A short filter exhausts the memory or the stack of the service | fixed: 4 MB for a parse, 100 parentheses |
 | 13 | Any user switches another user's subscriptions on and off | fixed: an administrator or the system |
-| 16 | A malformed change notification | fixed in part: the key is checked at both entries and in the split. **Open:** the event and arguments not released when the thread raises |
+| 16 | A malformed change notification | fixed: the key is checked at both entries and in the split, and the event and the arguments are released on every exit |
 | 19 | Stored strings over 130 characters read back without a terminator | fixed |
 | 20 | Six sources compiled without unwinding leave locks held after a caught exception | fixed for the eight locks (released in a `__finally`). **Open:** the three leaked strings; the files are still compiled without unwinding |
 | 22 | Messages used as format strings | fixed |
 | 23 | `comsvcs.dll`'s exports have the ordinals 1 to 8 | fixed: the CD's ordinals. **Open:** the sixteen exports that are missing (`GAPS.md`) |
 | 24, 25 | A row's slots and the cache growth of the catalog tables (latent) | fixed |
 | 31 | A string at some addresses taken for a resource number on ARM64 | fixed, and the same test in MFC (`mfc42/src/strcore.cpp`, `dlgcore.cpp`, `dlgprop.cpp`): one string in 65,536 above 4 GB came out empty there too |
-| 10, 11 | Parallel firing uses a freed firing after a timeout; one enumerator for all firings of a method | **open** |
-| 14, 15, 17, 18, 21 | A missing row at logon; the first caller names the store; one hung client blocks all stores; a thread that fails to start blocks notifications; a row's lock held over calls out | **open** |
+| 10, 11 | Parallel firing uses a freed firing after a timeout; one enumerator for all firings of a method | fixed: an item holds its firing, and the firing the event class object; each firing walks an enumerator of its own. Built; not run with a parallel event class |
+| 18 | A service thread that fails to start blocks all notifications | fixed: the wait ends with the thread too |
+| 14, 15, 17, 21 | A missing row at logon; the first caller names the store; one hung client blocks all stores; a row's lock held over calls out | **open** |
 | 26-28 | The load balancer's watcher and the partition cache (latent) | **open** |
 | 29-46 but 31 | Low | **open** |
 
@@ -366,10 +367,11 @@ on a Pi 4, an x86 program through the changed division.
 | 21 | `cbrt(64)` is not 4, `log2` of some powers of two not whole | fixed, with a test |
 | 25 | Box86: `idiv` raises an error for the smallest quotient | fixed in the overlay file; not run |
 | 26, 28, 30, 31, 35, 36 | Statements in `GPL-COMPONENTS.txt`, `GAPS.md`, `ARM32.md`, `ARM64.md`, `ARCH-CASES.md`, `sdk/README.md`, `README.md` that were no longer true | corrected in part: the ones named in the findings' first lines. **Open:** the history in `ARM64.md`, the vendored trees in `sources.lock` |
-| 1, 2 | The Wine patches do not reproduce the vendored tree; four modules (`hlink`, `qcap`, `qdvd`, `msscript.ocx`) are built from outside the repository, without the loader-lock fix of 12-30 | **open**: the four are to be vendored, the missing changes written as patches, and all built again |
+| 1, 2 | The Wine patches do not reproduce the vendored tree; four modules (`hlink`, `qcap`, `qdvd`, `msscript.ocx`) are built from outside the repository, without the loader-lock fix of 12-30 | fixed: the four and their two libraries are in `third_party/wine`; the changes that were in no patch are seven new patches, the two that did not apply are what of them does, and `patches/series` orders all 37; `tools/wine-check.sh` compares a tree of Wine 11.0 with the patches against the repository (950 files, equal); a patch that does not apply ends a build. All modules built again on both ports; scripts through `jscript`, `msxml3`, `scrrun` and the Script Control run on both |
 | 4, 5 | GPL programs on the cards that `GPL-COMPONENTS.txt` does not name (NTLDD, NTLDDGUI, the VNC client); the source named for the ARM64 GPL games is not what they were built from | **open: the user's decision** whether the three stay; the forks and commits to be named |
 | 10, 16, 17 | Pi 4 OpenGL: a 16-bit window drawn as 32-bit; an uncovered window; unlocked tables | **open**: needs a Pi 4 |
-| 11 | libxslt 1.1.43 and libxml2 2.12.10 behind `msxml3.dll` lack public security fixes | **open** |
+| 11 | libxslt 1.1.43 and libxml2 2.12.10 behind `msxml3.dll` lack public security fixes | fixed in part: CVE-2025-6021 (`xmlBuildQName`) and CVE-2025-7424 (`document('')`, libxslt 1.1.44's change carried over by hand) as patches of the series; a stylesheet that reads itself runs on both ports. CVE-2025-11731 is in libexslt, which Wine does not have. **Open:** CVE-2025-7425, whose mitigation is written for a libxml2 newer than Wine's |
 | 14, 15, 19 | The kit's PowerShell scripts under PowerShell 5.1 | **open**: needs a Windows machine |
-| 20, 22, 23, 24 | The kit's 64-bit file positions on text streams; a format retried to 32 MB; smaller holes; a text stream freed on a read error (Wine's) | **open** |
+| 24 | A text stream freed on a read error while the script holds it (Wine's) | fixed, in `scrrun-textstream-pipes-drives.patch` |
+| 20, 22, 23 | The kit's 64-bit file positions on text streams; a format retried to 32 MB; smaller holes | **open** |
 | 27, 29, 32, 33, 34 | Other stale documents (`apps/README.md`, `MISSING-COMPONENTS.md`, `docs/APPS64.md`, old plans, names of files that are gone) | **open** |

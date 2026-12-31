@@ -107,7 +107,8 @@ fi
 PMOUNTS=(); PDIRS=
 if [ -z "$VENDORED" ]; then
     PT=$(mktemp -d); trap 'rm -rf "$PT"' EXIT
-    for p in ../third_party/wine/patches/*.patch; do
+    PBAD=
+    for p in $(grep -v "^#" ../third_party/wine/patches/series | sed "s|^|../third_party/wine/patches/|"); do
         [ -f "$p" ] || continue
         for f in $(sed -n 's|^+++ b/\([^[:space:]]*\).*|\1|p' "$p"); do
             # (a file the patch adds, author.c of jscript: a file that is not in the tree cannot be mounted
@@ -119,8 +120,11 @@ if [ -z "$VENDORED" ]; then
             fi
             mkdir -p "$PT/$(dirname "$f")"; [ -f "$PT/$f" ] || cp "$WINE/$f" "$PT/$f"
         done
-        patch -s -p1 -d "$PT" < "$p" > /dev/null 2>&1 || echo "   $(basename "$p") does not apply to this tree of Wine"
+        patch -s -p1 -d "$PT" < "$p" > /dev/null 2>&1 || { echo "   $(basename "$p") does not apply to this tree of Wine"; PBAD=1; }
     done
+    # (a module built without a change of the port is not the module of the port: that was a line in a log,
+    # and four modules were built for weeks without the fix of a hang)
+    [ -z "$PBAD" ] || { echo "make-winelib: patches of third_party/wine/patches do not apply to $WINE; nothing built"; exit 1; }
     for d in $PDIRS; do PMOUNTS+=(-v "$PT/$d":"/work/wine/$d":ro); done
     for f in $(cd "$PT" && find . -type f ! -name "*.orig" ! -name "*.rej" | sed 's|^\./||'); do
         case " $PDIRS " in *" $(dirname "$f") "*) continue ;; esac
@@ -128,7 +132,10 @@ if [ -z "$VENDORED" ]; then
     done
 fi
 
-docker run --rm -e CJ="${CJ:-4}" -e MOD="$MOD" -e XLIBS="$*" -e ONLY="${ONLY:-}" -v "$W/../nt35/msvc":/opt/msvc -v "$W":/work \
+# (/nt35: the trees the edit scripts of the port are made over, which msvc.sh applies; without it the ARC
+# kit was "not there", a line in a log until msvc.sh made that an error, 2026-12-30, and then no module of
+# Wine built in a mirror that had not applied that script before)
+docker run --rm -e CJ="${CJ:-4}" -e MOD="$MOD" -e XLIBS="$*" -e ONLY="${ONLY:-}" -v "$W/../nt35/msvc":/opt/msvc -v "$W/../nt35":/nt35:ro -v "$W":/work \
     -v "$W/../nt40/private":/work/private:ro -v "$W/../nt40/public":/work/public:ro -v "$W/../XPSP1":/work/nt:ro -v "$W/../w2k":/work/w2k:ro -v "$W/../ws03":/work/ws03:ro \
     -v "$WINE":/work/wine:ro "${PMOUNTS[@]}" -v "$WINEGEN":/work/winegen:ro -w /work/RASPI/build --entrypoint bash tenox7/msvc-arm32 -c '
 set -u
