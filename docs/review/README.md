@@ -13,6 +13,14 @@ each finding. Line numbers in the reports are those of the day they were written
 | 5 | the rest of user mode | [`batch5a-windows-com.md`](batch5a-windows-com.md), [`batch5b-net-admin.md`](batch5b-net-admin.md), [`batch5c-complus.md`](batch5c-complus.md), [`batch5d-gdiplus-rest.md`](batch5d-gdiplus-rest.md) | fixed in part, see below |
 | 6 | the port's part of third_party, sdk, apps, docs | [`batch6-thirdparty-sdk-docs.md`](batch6-thirdparty-sdk-docs.md) | fixed in part, see below |
 
+**Where it stands (2026-12-31):** every batch has been read, checked against the code, fixed in part, built for
+both ports and run in QEMU; nothing has run on a board, and the one full build of both ports is still to come.
+The tables below give the state of every finding: "fixed" with where and how it was checked, "open" with
+why. What is open and matters is also in `GAPS.md`. Commits, oldest first: batch 1 `dbbea871`, `ca326ebd`;
+batch 2 `dea9e44e`; batch 3 `9409bcf3`, `2787de2c`; batch 4 `898b74f9`; batch 5 `ab314cd2`; the C++ exception
+handler `f028f20b`; the build cache and the static run-time `47b9d2d7`; 5d `cd271034`; 5c `b7da1134`;
+batch 6 `dc1c05f1`; Wine, the XML libraries and COM+ firing `b6d2ce9b`; the last COM+ mediums `e369ff21`.
+
 Part B of each report is about what a further processor (RISC-V 64 first; MIPS, Alpha, PowerPC perhaps) would
 meet. Nothing of it is done yet; it is the list to work from when that port begins.
 
@@ -384,3 +392,20 @@ on a Pi 4, an x86 program through the changed division.
 | 24 | A text stream freed on a read error while the script holds it (Wine's) | fixed, in `scrrun-textstream-pipes-drives.patch` |
 | 20, 22, 23 | The kit's 64-bit file positions on text streams; a format retried to 32 MB; smaller holes | **open** |
 | 27, 29, 32, 33, 34 | Other stale documents (`apps/README.md`, `MISSING-COMPONENTS.md`, `docs/APPS64.md`, old plans, names of files that are gone) | **open** |
+
+## Found and fixed outside the reports
+
+Things the fixing itself turned up, which no report has:
+
+| What | State |
+|---|---|
+| A DLL was not linked again when only a library named in an included file had changed (197 components name their libraries so; `msvcrt.dll` after its exception library) | fixed: `tools/srclibs.pl` reads the included files for the cache of `make-xplib.sh` |
+| The ARM64 static run-time (`libcmt.lib`, `libc.lib`: 36 components) was in no build list | fixed: in `build/xp-components.lst`, left out on 32 bits. **Open:** the 32-bit static run-time is the NT 4.0 build's and has the C++ handler of before |
+| On ARM64 a `try` block inside a catch block caught nothing and the program ended | fixed with finding 3 of 5b; `sdktools/ehtest` has 31 cases, all right on both ports |
+| 238 components printed an "unbound variable" line that `scripts/build/lib.sh` counts as a failure | fixed (`inview` of `make-xplib.sh`) |
+| No module of Wine built in the ARM64 mirror after batch 3 made a missing base of an edit script an error: the container of `make-winelib.sh` did not have the base trees | fixed |
+| `ftp.exe` of ARM64 had not been built since 12-10: a stale owner record refused it, and the old wrapper hid the refusal | built; the wrapper reports it since batch 3 |
+| The same 16-bit test of a pointer as COM+'s `CString` (5c, 31) in MFC: one string in 65,536 above 4 GB came out empty on ARM64 | fixed (`mfc42/src/strcore.cpp`, `dlgcore.cpp`, `dlgprop.cpp`) |
+| `cscript` ends without a word when `CreateObject("Shell.Application")` fails | **open** (`GAPS.md`) |
+| `mmc` with a console file that is not there gives another message on each port | **open** (`GAPS.md`) |
+| A transient subscription of COM+ Events is stored and not found on 32 bits | **open** (`GAPS.md`) |
