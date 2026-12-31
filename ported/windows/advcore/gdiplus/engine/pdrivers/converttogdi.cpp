@@ -1603,7 +1603,10 @@ ConvertBitmapToGdi::ConvertBitmapToGdi(
             {
                 ColorPalette *palette = surface->PaletteTable;
 
-                for (UINT i = 0; i < palette->Count; i++)
+                // (a program may set a palette of any count on its bitmap: the header has room for 256)
+                UINT paletteCount = palette->Count > 256 ? 256 : palette->Count;
+
+                for (UINT i = 0; i < paletteCount; i++)
                 {
                     ARGB argb = palette->Entries[i];
 
@@ -1613,8 +1616,8 @@ ConvertBitmapToGdi::ConvertBitmapToGdi(
                     Info.bmiColors[i].rgbReserved = 0;
                 }
 
-                Info.bmiHeader.biClrUsed = palette->Count;
-                Info.bmiHeader.biClrImportant = palette->Count;
+                Info.bmiHeader.biClrUsed = paletteCount;
+                Info.bmiHeader.biClrImportant = paletteCount;
             }
             goto CopyNative;
 
@@ -2028,7 +2031,8 @@ ConvertBitmapToGdi::ConvertBitmapToGdi(
 
         if (flags & AllowScaling)
         {
-            // 565 for the screen (DriverMeta, DriverGdi)
+            // 555 for the screen (DriverMeta, DriverGdi): 16 bits with BI_RGB, which the header says, are
+            // 555 to GDI, and SP1's binary asks for that format here. 565 gave wrong colours.
 
             GpStatus status = GenericError;
             GpBitmap *bitmap = new GpBitmap((BITMAPINFO*)&Info, Bits, FALSE);
@@ -2043,7 +2047,7 @@ ConvertBitmapToGdi::ConvertBitmapToGdi(
                     {
                         status = Bitmap16->LockBits(NULL,
                                                     IMGLOCK_READ,
-                                                    PixelFormat16bppRGB565,
+                                                    PixelFormat16bppRGB555,
                                                     &Bitmap16Data);
                     }
                 }
@@ -2513,7 +2517,10 @@ CachedGdiBrush::SetBrush(
     {
         FPUStateSandbox fpsb;
 
+        // (the handle is cleared with the brush: if the new one cannot be made, the old handle, which may
+        // be another object's by then, is not deleted a second time)
         DeleteObject(Brush);
+        Brush = NULL;
 
         if (Type == BrushTypeTextureFill)
         {

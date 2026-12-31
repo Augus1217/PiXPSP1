@@ -518,14 +518,20 @@ static void UnpackClusters(
                 }
             }
 
-            GpMemmove(&charMap[info->iChar + info->cchLig], &charMap[info->iChar], before * sizeof(WORD));
+            // (a ligature that joins characters around a mark gives clusters whose characters are not
+            // neighbours: the place worked out for such a one can lie past the map, which has "length"
+            // entries. It is then left where the map ends; the map of such a font is not right either way.)
+            if (info->iChar + info->cchLig + before <= length)
+            {
+                GpMemmove(&charMap[info->iChar + info->cchLig], &charMap[info->iChar], before * sizeof(WORD));
+            }
         }
         else
         {
             info->iChar = (USHORT)character;
         }
 
-        for (INT c = info->iChar; c < info->iChar + info->cchLig; c++)
+        for (INT c = info->iChar; c < info->iChar + info->cchLig && c < length; c++)
         {
             charMap[c] = (WORD)glyph;
         }
@@ -568,8 +574,17 @@ HRESULT WINAPI OtlMapGlyphs(
 
     while (character < length)
     {
+        // (the clusters are taken to be runs of neighbouring characters and of neighbouring glyphs. A font
+        // whose ligature joins characters around a mark gives others; every count is held against the
+        // arrays, and such a run is refused: its text is not drawn.)
+        if (glyph >= (INT)glyphInfoList->length())
+            return E_FAIL;
+
         INT characters = glyphInfo[glyph].cchLig;
         INT glyphs, oldClusterGlyphs;
+
+        if (characters <= 0 || character + characters > length)
+            return E_FAIL;
 
         if (character + characters == length)
         {
@@ -580,6 +595,12 @@ HRESULT WINAPI OtlMapGlyphs(
         {
             glyphs    = charMap[character + characters] - glyph;
             oldClusterGlyphs = oldCharMap[character + characters] - oldGlyph;
+        }
+
+        if (    glyphs < 0 || glyph + glyphs > (INT)glyphInfoList->length()
+            ||  oldClusterGlyphs < 0 || oldGlyph + oldClusterGlyphs > oldGlyphCount)
+        {
+            return E_FAIL;
         }
 
         for (INT c = character; c < character + characters; c++)

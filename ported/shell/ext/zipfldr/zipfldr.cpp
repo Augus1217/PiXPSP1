@@ -153,7 +153,7 @@ static BOOL MakeTempDir(LPCWSTR zip, LPWSTR dir)
     WCHAR base[MAX_PATH];
     if (!GetTempPathW(MAX_PATH, base)) return FALSE;
     for (int i = 1; i < 1000; i++) {
-        if (wnsprintfW(dir, MAX_PATH, L"%sTemporary Directory %d for %s", base, i, PathFindFileNameW(zip)) < 0) return FALSE;
+        if (wnsprintfW(dir, MAX_PATH, L"%sTemporary Directory %d for %s", base, i, PathFindFileNameW(zip)) < 0) { SetLastError(ERROR_FILENAME_EXCED_RANGE); return FALSE; }
         if (CreateDirectoryW(dir, NULL)) return TRUE;
         if (GetLastError() != ERROR_ALREADY_EXISTS) return FALSE;
     }
@@ -285,11 +285,14 @@ public:
         if (fe->cfFormat != CF_HDROP || !(fe->tymed & TYMED_HGLOBAL)) return DV_E_FORMATETC;
         HCURSOR old = SetCursor(LoadCursor(NULL, IDC_WAIT));
         HRESULT hr = S_OK;
-        if (!_tmp[0] && !MakeTempDir(_zip, _tmp)) hr = HRESULT_FROM_WIN32(GetLastError());
+        if (!_tmp[0] && !MakeTempDir(_zip, _tmp)) { _tmp[0] = 0; hr = HRESULT_FROM_WIN32(GetLastError()); if (SUCCEEDED(hr)) hr = E_FAIL; }
         SIZE_T cb = sizeof(DROPFILES) + sizeof(WCHAR);
         WCHAR path[MAX_PATH];
         int i;
         for (i = 0; i < _n && SUCCEEDED(hr); i++) {
+            // (the name is the archive's: with the temporary directory before it, it may not fit. ExtractItem
+            // checks that too, and was asked after the path had been written)
+            if (lstrlenW(_tmp) + lstrlenW(_names[i]) + 2 >= MAX_PATH) { hr = HRESULT_FROM_WIN32(ERROR_FILENAME_EXCED_RANGE); break; }
             StrCpyW(path, _tmp); PathAddBackslashW(path); StrCatW(path, _names[i]);
             if (GetFileAttributesW(path) == INVALID_FILE_ATTRIBUTES) hr = ExtractItem(_zip, _prefix, _names[i], _dirs[i], _tmp, path);
             cb += (lstrlenW(path) + 1) * sizeof(WCHAR);
@@ -522,7 +525,8 @@ public:
             if (len <= 0 || len >= MAX_PATH || lstrlenW(pre) + len + 2 >= MAX_PATH * 2) { hr = E_INVALIDARG; break; }
             StrCpyNW(part, p, len + 1);
             LPITEMIDLIST *kids; int n, i; LPITEMIDLIST one = NULL;
-            ListChildren(&z, pre, &kids, &n);
+            hr = ListChildren(&z, pre, &kids, &n);
+            if (FAILED(hr)) break;
             for (i = 0; i < n; i++) { WCHAR have[MAX_PATH]; ZName(ZItem(kids[i]), have, MAX_PATH); if (!lstrcmpiW(have, part)) { one = ILClone(kids[i]); break; } }
             FreeList(kids, n);
             if (!one) { hr = HRESULT_FROM_WIN32(ERROR_FILE_NOT_FOUND); break; }

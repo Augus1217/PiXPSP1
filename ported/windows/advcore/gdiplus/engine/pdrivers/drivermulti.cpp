@@ -179,6 +179,13 @@ DriverMulti::EnumMonitorProc(
 
     INT i = driver->NumDevices;
 
+    // (the arrays have MULTI_MAX_MONITORS places: further monitors are left out)
+    if (i >= MULTI_MAX_MONITORS)
+    {
+        delete device;
+        return TRUE;
+    }
+
     driver->Monitors[i] = hMonitor;
 
     driver->Bounds[i].X      = device->ScreenOffsetX;

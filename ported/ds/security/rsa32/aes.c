@@ -32,6 +32,22 @@ static UCHAR AesSbox[256];
 static UCHAR AesInverseSbox[256];
 static LONG AesTablesMade = 0;
 
+//
+// The tables are published by the flag: the stores into them reach the other
+// processors before the store of the flag does, and a processor that has
+// seen the flag reads the tables after it, only with a barrier on each side.
+// An ARM processor keeps neither order by itself: the first encryptions after
+// start-up, on two processors at once, could use a table half filled.
+//
+
+#if defined(_M_ARM) || defined(_M_ARM64)
+void __dmb(unsigned int);
+#pragma intrinsic(__dmb)
+#define AesBarrier() __dmb(0xF)
+#else
+#define AesBarrier()
+#endif
+
 static
 UCHAR
 AesMultiply(
@@ -76,6 +92,7 @@ Routine Description:
     ULONG Shift;
 
     if (AesTablesMade) {
+        AesBarrier();
         return;
     }
 
@@ -100,6 +117,7 @@ Routine Description:
         AesInverseSbox[Result] = (UCHAR)Value;
     }
 
+    AesBarrier();
     AesTablesMade = 1;
 }
 

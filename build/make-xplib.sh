@@ -281,7 +281,11 @@ case_path() {
   echo "${r%/}"
 }
 inview() {
-  local p=$(echo "$1" | tr "\\\\" /)
+  # (asked with nothing, by a macro that expands to nothing, it gives the directory of the component, as it
+  # always did: "$1" then raised the "unbound variable" line of set -u inside the substitution alone, which
+  # 238 components printed and scripts/build/lib.sh counts as a failure. An include path counts on the
+  # answer: msiutil.cpp of the Installer finds winsaferp.h by it.)
+  local p=$(echo "${1:-}" | tr "\\\\" /)
   # (and one from the root of the tree, $(_NTROOT)\public\internal\qfe\inc: \nt)
   case $p in /nt/*) p=/work$p ;; esac
   case $p in /work/nt/*) p=$V/${p#/work/nt/} ;; /work/nt) p=$V ;; /*) ;; *) p=$VD/$p ;; esac

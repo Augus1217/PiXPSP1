@@ -443,7 +443,18 @@ PrintPersistentRoutes (
         ULONG Count = 0;
         PSTR Scan;
 
-        if (RegEnumValueA(Key, Index, Name, &NameLength, NULL, NULL, NULL, NULL) != ERROR_SUCCESS) {
+        LONG Enumerated = RegEnumValueA(Key, Index, Name, &NameLength, NULL, NULL, NULL, NULL);
+
+        //
+        // (a name too long to be a route is passed over: it used to end the
+        // list, and the routes after it were neither shown nor deleted)
+        //
+
+        if (Enumerated == ERROR_MORE_DATA) {
+            continue;
+        }
+
+        if (Enumerated != ERROR_SUCCESS) {
             break;
         }
 
@@ -586,7 +597,18 @@ Return Value:
         ULONG Count = 0;
         PSTR Scan;
 
-        if (RegEnumValueA(Key, Index, Name, &NameLength, NULL, NULL, NULL, NULL) != ERROR_SUCCESS) {
+        LONG Enumerated = RegEnumValueA(Key, Index, Name, &NameLength, NULL, NULL, NULL, NULL);
+
+        //
+        // (a name too long to be a route is passed over: it used to end the
+        // list, and the routes after it were neither shown nor deleted)
+        //
+
+        if (Enumerated == ERROR_MORE_DATA) {
+            continue;
+        }
+
+        if (Enumerated != ERROR_SUCCESS) {
             break;
         }
 

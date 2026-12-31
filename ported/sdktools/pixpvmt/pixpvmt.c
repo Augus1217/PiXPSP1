@@ -1288,6 +1288,7 @@ Routine Description:
 --*/
 
 {
+    int Failed;
     FILE *Local;
     ULONG Length;
     ULONG Handle;
@@ -1318,6 +1319,7 @@ Routine Description:
     }
 
     Handle = Get32(HgfsIn + 10);
+    Failed = 0;
     for (;;) {
         if (Put) {
             Count = (ULONG)fread(HgfsOut + 2 + 25, 1, HGFS_CHUNK, Local);
@@ -1332,6 +1334,7 @@ Routine Description:
             Status = Hgfs(HGFS_WRITE, 25 + Count);
             if (Status != 0 || HgfsInLength < 14 || Get32(HgfsIn + 10) != Count) {
                 printf("hgfs: writing at %I64u: status %ld\n", Offset, Status);
+                Failed = 1;
                 break;
             }
 
@@ -1342,6 +1345,7 @@ Routine Description:
             Status = Hgfs(HGFS_READ, 24);
             if (Status != 0 || HgfsInLength < 14) {
                 printf("hgfs: reading at %I64u: status %ld\n", Offset, Status);
+                Failed = 1;
                 break;
             }
 
@@ -1350,7 +1354,11 @@ Routine Description:
                 break;
             }
 
-            fwrite(HgfsIn + 14, 1, Count, Local);
+            if (fwrite(HgfsIn + 14, 1, Count, Local) != Count) {
+                printf("hgfs: writing the local file at %I64u failed\n", Offset);
+                Failed = 1;
+                break;
+            }
         }
 
         Offset += Count;
@@ -1358,9 +1366,18 @@ Routine Description:
 
     Put32(HgfsOut + 2 + 8, Handle);
     Hgfs(HGFS_CLOSE, 12);
-    fclose(Local);
-    printf("hgfs: %I64u bytes %s \"%s\"\n", Offset, Put ? "written to" : "read from", Path);
-    return 0;
+    if (fclose(Local) != 0 && !Put) {
+        printf("hgfs: the local file could not be closed\n");
+        Failed = 1;
+    }
+
+    //
+    // (a copy that stopped half way is no copy: a script that fetches a file
+    // from the host took a cut one for a good one)
+    //
+
+    printf("hgfs: %I64u bytes %s \"%s\"%s\n", Offset, Put ? "written to" : "read from", Path, Failed ? ", NOT all of it" : "");
+    return Failed;
 }
 
 static void

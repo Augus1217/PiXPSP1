@@ -313,6 +313,10 @@ BOOL GpFamilyFallback::GetSurrogateFamily(INT codepoint, INT style, const GpFont
     if (!Globals::SurrogateFontsTable)
         return FALSE;
 
+    // (a lone surrogate comes here with its own value, below 0x10000: plane 0 has no place in the table)
+    if (codepoint < 0x10000 || codepoint > 0x10FFFF)
+        return FALSE;
+
     *family = Globals::SurrogateFontsTable[((codepoint >> 16) & 0x1F) - 1];
 
     return     *family

@@ -171,7 +171,15 @@ LONG CKey3::Value(const ICHAR* szName, CText& rText, DWORD* pdwType) const
 
 bool CKey3::EnumKey(DWORD i, ICHAR* szName, DWORD cchName) const
 {
-	return RegEnumKeyExW(m_h, i, szName, &cchName, 0, 0, 0, 0) == ERROR_SUCCESS;
+	// (a name too long for the caller's buffer is no key the Installer made: it is given as an empty name,
+	// which is no product, patch or user, and the keys after it are still seen. It used to end the list.)
+	LONG lError = RegEnumKeyExW(m_h, i, szName, &cchName, 0, 0, 0, 0);
+	if (lError == ERROR_MORE_DATA)
+	{
+		szName[0] = 0;
+		return true;
+	}
+	return lError == ERROR_SUCCESS;
 }
 
 LONG CKey3::EnumValue(DWORD i, CText& rName) const
@@ -373,7 +381,7 @@ const DWORD cMaxSources3 = 255;
 class CSourceList3
 {
 public:
-	CSourceList3() : m_c(0), m_fMayModify(false) {}
+	CSourceList3() : m_c(0), m_fMayModify(false), m_fElevate(true) {}
 	UINT Open(const CWho3& rWho, const ICHAR* szSquid, bool fPatch, bool fWrite);
 
 	UINT EnumSource(ICHAR chType, DWORD iIndex, CText& rSource);
@@ -400,6 +408,7 @@ private:
 	CText m_rgstr[cMaxSources3 + 1];   // the sources in order, from 1
 	DWORD m_c;
 	bool  m_fMayModify;
+	bool  m_fElevate;                  // the keys are not the user's own (see Open)
 };
 
 // as CMsiSourceList::NonAdminAllowedToModifyByPolicy of srclist.cpp
@@ -418,8 +427,13 @@ UINT CSourceList3::Open(const CWho3& rWho, const ICHAR* szSquid, bool fPatch, bo
 {
 	CKey3 keyProduct;
 	const ICHAR* szWhat = fPatch ? L"Patches" : L"Products";
+	// The source list of a product a user installed for themself is in the user's own hive, where the user
+	// can make of any key a link to a key of the machine. Written with the rights of the service, such a link
+	// took the text of MsiSourceListSetInfo, or the deletions of ClearAll, wherever it pointed. The user has
+	// the rights to their own keys: nothing of this list is done with more.
+	m_fElevate = rWho.dwContext != MSIINSTALLCONTEXT_USERUNMANAGED;
 	{
-		CElevate elevate(fWrite);
+		CElevate elevate(fWrite && m_fElevate);
 		if (OpenAdvertised3(rWho, szWhat, szSquid, 0, keyProduct) != ERROR_SUCCESS)
 			return fPatch ? ERROR_UNKNOWN_PATCH : ERROR_UNKNOWN_PRODUCT;
 		if (OpenAdvertised3(rWho, szWhat, szSquid, L"SourceList", m_key, fWrite ? KEY_WRITE : 0) != ERROR_SUCCESS)
@@ -434,7 +448,7 @@ UINT CSourceList3::Open(const CWho3& rWho, const ICHAR* szSquid, bool fPatch, bo
 
 UINT CSourceList3::Load(ICHAR chType, bool fWrite)
 {
-	CElevate elevate(fWrite);
+	CElevate elevate(fWrite && m_fElevate);
 	m_c = 0;
 	LONG lError = fWrite ? m_keyType.Create(m_key, SourceSubKey(chType)) : m_keyType.Open(m_key, SourceSubKey(chType));
 	if (lError == ERROR_FILE_NOT_FOUND)
@@ -457,7 +471,7 @@ UINT CSourceList3::Load(ICHAR chType, bool fWrite)
 // writes the list numbered from 1
 UINT CSourceList3::Store()
 {
-	CElevate elevate;
+	CElevate elevate(m_fElevate);
 	ICHAR szIndex[12];
 	DWORD i;
 	for (i = 1; i <= m_c; i++)
@@ -518,7 +532,7 @@ bool CSourceList3::LastUsed(ICHAR& rchType, CText& rPath) const
 
 UINT CSourceList3::ClearLastUsed()
 {
-	CElevate elevate;
+	CElevate elevate(m_fElevate);
 	LONG lError = RegDeleteValueW(m_key, L"LastUsedSource");
 	return lError == ERROR_SUCCESS || lError == ERROR_FILE_NOT_FOUND ? ERROR_SUCCESS : ERROR_FUNCTION_FAILED;
 }
@@ -681,7 +695,7 @@ UINT CSourceList3::ClearAll(ICHAR chType)
 	if (!m_fMayModify)
 		return ERROR_ACCESS_DENIED;
 	{
-		CElevate elevate;
+		CElevate elevate(m_fElevate);
 		CText strName;
 		if (m_keyType.Create(m_key, SourceSubKey(chType)) != ERROR_SUCCESS)
 			return ERROR_FUNCTION_FAILED;
@@ -700,7 +714,7 @@ UINT CSourceList3::AddDisk(DWORD dwDisk, const ICHAR* szLabel, const ICHAR* szPr
 {
 	if (!m_fMayModify)
 		return ERROR_ACCESS_DENIED;
-	CElevate elevate;
+	CElevate elevate(m_fElevate);
 	CKey3 key;
 	ICHAR szDisk[12];
 	CText str;
@@ -715,7 +729,7 @@ UINT CSourceList3::ClearDisk(DWORD dwDisk)
 {
 	if (!m_fMayModify)
 		return ERROR_ACCESS_DENIED;
-	CElevate elevate;
+	CElevate elevate(m_fElevate);
 	CKey3 key;
 	ICHAR szDisk[12];
 	wsprintfW(szDisk, L"%u", dwDisk);
@@ -732,6 +746,9 @@ UINT CSourceList3::SetInfo(srcpropEnum prop, const ICHAR* szValue, ICHAR chType)
 	{
 		if (!szValue)
 			return ClearLastUsed();
+		// (no kind of source given: there is no list to find the source in, and no letter for the value)
+		if (chType != chNetSource && chType != chURLSource && chType != chMediaSource)
+			return ERROR_INVALID_PARAMETER;
 		UINT ui = Load(chType, false);
 		if (ui != ERROR_SUCCESS)
 			return ui;
@@ -743,14 +760,16 @@ UINT CSourceList3::SetInfo(srcpropEnum prop, const ICHAR* szValue, ICHAR chType)
 		wsprintfW(rgch, L"%c;%d;", chType, i);
 		str.Set(rgch);
 		str.Add(szValue);
-		CElevate elevate;
+		CElevate elevate(m_fElevate);
 		return m_key.SetText(L"LastUsedSource", str, REG_EXPAND_SZ) == ERROR_SUCCESS ? ERROR_SUCCESS : ERROR_FUNCTION_FAILED;
 	}
 	if (prop == srcpropLastUsedType || prop == srcpropNone)
 		return ERROR_UNKNOWN_PROPERTY;
 	if (!m_fMayModify)
 		return ERROR_ACCESS_DENIED;
-	CElevate elevate;
+	if (szValue && lstrlenW(szValue) > cchSource3)
+		return ERROR_INVALID_PARAMETER;
+	CElevate elevate(m_fElevate);
 	CKey3 key;
 	const ICHAR* szName = L"PackageName";
 	HKEY hKey = m_key;
@@ -1109,6 +1128,8 @@ static bool NextUser(const ICHAR* szSid, bool fEveryone, const ICHAR* szMe, DWOR
 				IStrCopy(rWho.szSid, szMe);
 				break;
 			}
+			if (!rWho.szSid[0])
+				continue;
 			if (!lstrcmpiW(rWho.szSid, szMe))
 				fMeSeen = true;
 			if (lstrcmpiW(rWho.szSid, szLocalSystemSID) && !iUser--)
@@ -1134,7 +1155,7 @@ static bool NextProduct(const CWho3& rWho, const ICHAR* szOnly, DWORD iProduct, 
 	if (lError != ERROR_SUCCESS)
 		return false;
 	for (DWORD i = 0; key.EnumKey(i, szSquid, cchGUIDPacked + 1); i++)
-		if (ProductState3(rWho, szSquid, is) && !iProduct--)
+		if (szSquid[0] && ProductState3(rWho, szSquid, is) && !iProduct--)
 			return true;
 	return false;
 }
@@ -1324,7 +1345,7 @@ UINT EnumPatches3(const CWho3& rWho, const ICHAR* szProduct, DWORD dwFilter, DWO
 	if (fKnown && dwFilter)
 		for (DWORD i = 0; keyKnown.EnumKey(i, szPatch, cchGUIDPacked + 1); i++)
 		{
-			rdwState = PatchState(rWho, szPatch, szProduct);
+			rdwState = szPatch[0] ? PatchState(rWho, szPatch, szProduct) : 0;
 			if ((rdwState & dwFilter) && !iIndex--)
 				return ERROR_SUCCESS;
 		}
@@ -1338,7 +1359,7 @@ static bool RegisteredPatch(const CWho3& rWho, DWORD& riIndex, ICHAR* szPatch)
 	if (OpenAdvertised3(rWho, L"Patches", 0, 0, key) != ERROR_SUCCESS)
 		return false;
 	for (DWORD i = 0; key.EnumKey(i, szPatch, cchGUIDPacked + 1); i++)
-		if (OpenUserData3(rWho, L"Patches", szPatch, 0, keyPackage) == ERROR_FILE_NOT_FOUND && !riIndex--)
+		if (szPatch[0] && OpenUserData3(rWho, L"Patches", szPatch, 0, keyPackage) == ERROR_FILE_NOT_FOUND && !riIndex--)
 			return true;
 	return false;
 }

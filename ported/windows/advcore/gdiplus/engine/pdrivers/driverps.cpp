@@ -1797,6 +1797,13 @@ DriverPS::OutputMaskLevel2(
 
     INT stripBits = (0x20000 / height) & ~7;
 
+    // (a mask of more than 16,384 lines: a strip of no width never advanced, and the print file grew
+    // without end)
+    if (stripBits < 8)
+    {
+        stripBits = 8;
+    }
+
     if (stripBits >= 3200)
     {
         stripBits = 3200;

@@ -37,7 +37,14 @@ void LoadVerticalSubstitution(
     *originals         = NULL;
     *substitutions     = NULL;
 
+    // (every offset below is the font's: each is held against the size of the table before it is
+    // followed. SP1 checks the feature list alone, and a damaged font had the rest read outside the
+    // table, here and later through the two arrays returned.)
     UINT32 tableSize   = *(const UINT32 *)gsub;
+
+    if (tableSize < 10)
+        return;
+
     UINT   featureList = BE16(gsub + 6);
 
     if (tableSize < featureList + 2)
@@ -59,7 +66,14 @@ void LoadVerticalSubstitution(
     if (i >= featureCount)
         return;
 
-    const BYTE *feature = gsub + featureList + BE16(featureRecords + 6*i + 4);
+#define GSUB_HAS(offset, bytes)  ((UINT)(offset) <= tableSize && (UINT)(bytes) <= tableSize - (UINT)(offset))
+
+    UINT featureOffset = featureList + BE16(featureRecords + 6*i + 4);
+
+    if (!GSUB_HAS(featureOffset, 6))
+        return;
+
+    const BYTE *feature = gsub + featureOffset;
 
     if (BE16(feature + 2) != 1)                 // LookupCount
         return;
@@ -67,11 +81,21 @@ void LoadVerticalSubstitution(
     UINT16 lookupIndex = BE16(feature + 4);
     UINT   lookupList  = BE16(gsub + 8);
 
+    if (!GSUB_HAS(lookupList, 2))
+        return;
+
     if (lookupIndex >= BE16(gsub + lookupList))
         return;
 
-    UINT        lookupOffset = BE16(gsub + lookupList + 2 + 2*lookupIndex);
-    const BYTE *lookup       = gsub + lookupList + lookupOffset;
+    if (!GSUB_HAS(lookupList + 2 + 2*lookupIndex, 2))
+        return;
+
+    UINT lookupOffset = lookupList + BE16(gsub + lookupList + 2 + 2*lookupIndex);
+
+    if (!GSUB_HAS(lookupOffset, 8))
+        return;
+
+    const BYTE *lookup = gsub + lookupOffset;
 
     if (    BE16(lookup) != 1                   // LookupType: single substitution
         ||  BE16(lookup + 4) != 1)              // SubTableCount
@@ -79,18 +103,37 @@ void LoadVerticalSubstitution(
         return;
     }
 
-    const BYTE *subtable = lookup + BE16(lookup + 6);
+    UINT subtableOffset = lookupOffset + BE16(lookup + 6);
+
+    if (!GSUB_HAS(subtableOffset, 6))
+        return;
+
+    const BYTE *subtable = gsub + subtableOffset;
 
     if (BE16(subtable) != 2)                    // SubstFormat 2: substitute glyph array
         return;
 
-    const BYTE *coverage = subtable + BE16(subtable + 2);
+    UINT coverageOffset = subtableOffset + BE16(subtable + 2);
+
+    if (!GSUB_HAS(coverageOffset, 4))
+        return;
+
+    const BYTE *coverage = gsub + coverageOffset;
 
     if (    BE16(coverage) != 1                 // CoverageFormat 1: glyph array
         ||  *(const UINT16 *)(coverage + 2) != *(const UINT16 *)(subtable + 4))
     {
         return;
     }
+
+    // (the two arrays, of as many glyphs as the coverage table says)
+    if (    !GSUB_HAS(coverageOffset, 4 + 2 * (UINT)BE16(coverage + 2))
+        ||  !GSUB_HAS(subtableOffset, 6 + 2 * (UINT)BE16(coverage + 2)))
+    {
+        return;
+    }
+
+#undef GSUB_HAS
 
     *substitutionCount = BE16(coverage + 2);
     *originals         = (const UINT16 *)(coverage + 4);
@@ -118,6 +161,10 @@ void LoadMortVerticalSubstitution(
     *substitutionCount = 0;
     *originals         = NULL;
     *substitutions     = NULL;
+
+    // (the count is at 0x44: a table shorter than that has none)
+    if (*(UINT32 *)mort < 0x4C)
+        return;
 
     UINT16 count = (UINT16)((mort[0x44] << 8) | mort[0x45]);
     *substitutionCount = count;

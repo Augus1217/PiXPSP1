@@ -279,3 +279,33 @@ sampled; of the Installer `msi3*.cpp` and `execute.cpp`, six cipher files of `rs
 | 10, 11 | Driver signing policy "Ignore"; the time service may set the clock by any amount | as intended: the port's drivers are signed with public keys and installed without a question, and a board has no clock of its own |
 | 12 | A thread that existed before the feature controls were first asked has all of them off | as SP3 has it (compared on 2026-12-30) |
 | 13, 15, 16 | RSA private key operations slow and not constant in time; the Box86 adapter; pixpsetup | **open** |
+
+### 5d: what batch 5 only sampled (GDI+ printing and text, the Installer, the ciphers, setup files)
+
+[`batch5d-gdiplus-rest.md`](batch5d-gdiplus-rest.md): 27 findings (1 high, 5 medium, 21 low). Built for both
+ports. Run in QEMU: both to the desktop with the changed files; an archive opens in Explorer on both; on ARM64
+an item with a name of 250 characters copied out of an archive gives "The filename or extension is too long"
+where it wrote past a buffer before; `route print`. **Not run:** the fonts and palettes of findings 4 to 6 and
+13 (they need crafted files), printing, the Installer's source list calls.
+
+| # | Finding | State |
+|---|---|---|
+| 1 | Compressed folders: a long name in an archive written past a stack buffer when the item is copied out (high) | fixed: the length is checked before the path is made (`zipfldr.cpp`). Run on ARM64 |
+| 2 | The Installer writes a user's own source list keys with the rights of the service | fixed: no elevation for a product the user installed for themself. Not run |
+| 3 | 16-bit pixels locked as 565 and described to GDI as 555 | fixed: 555, as SP1's binary asks |
+| 4, 5 | OpenType clusters that are not runs of neighbours write past the shaping buffers | fixed: every count is held against the arrays; such a run is not drawn |
+| 6, 22 | Offsets of a font's GSUB table followed unchecked; `mort` read before its size | fixed: each offset against the size of the table |
+| 7 | The AES tables published without a barrier | fixed |
+| 10, 12 | An over-long registry name ends an enumeration (Installer, `route`) | fixed: passed over |
+| 11 | `MsiSourceListSetInfo`: last used source without a kind; text of any length | fixed: refused |
+| 13, 14, 15, 16 | A palette of more than 256 entries; a brush handle deleted twice; a mask strip of no width; more than 16 monitors | fixed |
+| 23 | A lone surrogate indexes in front of the fallback table | fixed |
+| 26 | Compressed folders: a list freed uninitialised; a cut temporary path taken for good | fixed. **Open:** the quadratic listing of a large directory |
+| 27 | `pixpvmt`: a copy from the host that stops half way returns success | fixed |
+| 8, 9 | The ciphers' speed; key material left on the stack | **open** |
+| 17-21 | Printing: state not restored on error returns, leaks, two overflows not shown to be reachable | **open** |
+| 24, 25 | `JSTF` offsets unchecked (reads); the Thai breaker's seven words in six places (a wrong break, as SP1) | **open** |
+
+Found on the way: 238 components printed an "unbound variable" line from the build script (a helper asked with
+no argument), which `scripts/build/lib.sh` has counted as a failure since batch 3; the helper now answers as it
+did, without the line. `cscript` ends without a word when `CreateObject("Shell.Application")` fails (`GAPS.md`).
