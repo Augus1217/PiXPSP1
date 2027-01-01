@@ -19,10 +19,6 @@ In `BigDisk/pixp-cards/`, with a `.sha256` beside it. It asks setup's questions.
 | Card | What it is |
 |---|---|
 | `pixp64-pi-setup-card.deferred3-1231.img` | ARM64: **the card to test** |
-| `pixp64-pi-setup-card.deferred2-1231.img` | ARM64: the card of the afternoon, without the Pi 5 display firmware and the exFAT folder move; kept |
-| `pixp64-pi-setup-card.deferred-1231.DO-NOT-USE-stops-on-8GB-SD.img` | ARM64: the first card of the build, kept; stops on an 8 GB board from SD |
-| `pixp64-pi-setup-card.review-1231.img` | ARM64: the review build without the three changes, kept; not part of this plan |
-| `pixp64-pi-setup-card.sp3-handover-1230.img` | ARM64: the card handed over on 2026-12-30 |
 
 | `xp-setup-sd.deferred3-1231.img` | 32-bit: **the card to test** (parts C and D) |
 | `xp-setup-sd.deferred2-1231.img` | 32-bit: the card of the afternoon, without the exFAT folder move; kept |
