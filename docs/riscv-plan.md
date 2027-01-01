@@ -2,6 +2,8 @@
 
 Written 2026-12-31. **State: on hold.** No code changes for this port until the user says to start; the ARM64 builds are being finished first.
 
+First of four ports: the order, and the work they share, are in [new-ports-plan.md](new-ports-plan.md).
+
 This replaces `OrangePiRV2-RESUME-PROMPT.md` for work in this repository. That prompt was written for a separate LiberNT session and tells its reader to stay out of PiXPSP1, so do not paste it here. The hardware facts in `OrangePiRV2-rv2-handoff.tar.gz` still apply.
 
 State words: **todo**, **source** (written, not built), **built**, **qemu** (shown in an emulator), **board** (shown by the user on the RV2).
@@ -33,8 +35,8 @@ State words: **todo**, **source** (written, not built), **built**, **qemu** (sho
 |---|---|---|---|
 | D1 | When does the hold end, and on which branch? | After the ARM64 builds, on a branch of its own from `main` | Phase 1 |
 | D2 | May LiberNT code be linked into the kernel, HAL or `ntdll`? | Keep it in separate drivers and only use it as a reference for the core. Linking it in puts GPL-3.0 and Microsoft code in one file, which could be a problem if cards are shared. | Phase 3 |
-| D3 | Calling convention: `lp64`, or `lp64d` with the unwind format extended? | `lp64` (see "The compiler"). It must be one choice for the whole system, and changing it later means rebuilding everything. Programs built for LiberNT's default convention would not be compatible. | Phase 2 |
-| D4 | C++ `catch`: add it to the compiler, or convert the components? | Add it to the compiler, after the kernel runs | Phase 6 |
+| D3 | Calling convention: `lp64` or `lp64d`? | Open again: the newer clang accepts `lp64d` (see "A newer clang"). Decide after its unwinding has been run. It must be one choice for the whole system, and changing it later means rebuilding everything. Programs built for LiberNT's default convention would not be compatible. | Phase 2 |
+| D4 | Which clang: LiberNT's release, or the newer `sjljeh/llvm-project`? | The newer one, which has C++ `catch`, once step 3.5 passes with it | Phase 2 |
 
 ## The board
 
@@ -74,6 +76,17 @@ Tested on 2026-12-31 by compiling and linking only. **Nothing it produced has be
 | DLLs with imports, exports and unwind data; delay loading; `.def` libraries; resources | Unwind data for saved floating-point or vector registers |
 | Driver-style images marked 5.1, EFI programs | Some Visual C++ 7 habits (implicit `int`, member pointers without `&`) |
 | `-volatile:ms`, destructors, `throw`, RTTI | |
+
+### A newer clang
+
+`sjljeh/llvm-project`, commit `d1bab072e8453e7d582dcbb491a38d780aa168d0`, built from source on 2026-12-31 (details in [new-ports-plan.md](new-ports-plan.md)). Compiled and linked only, nothing run. Against the table above:
+
+- C++ `catch` compiles, using `__CxxFrameHandler4`. The run-time library must supply that handler.
+- Code that saves floating-point registers compiles with both `lp64` and `lp64d`.
+- Its default processor has no vector extension, so it no longer assumes RVA23.
+- Its unwind format is newer than the release's. Hard part 7 below describes the older one and must be checked again.
+
+The rule that nothing goes back to LiberNT covers this compiler too, small fixes included, until the user says otherwise.
 
 Rules that follow:
 
@@ -180,7 +193,7 @@ Step 5.1 changes nothing in the repository and can be done at any time. It needs
 | Step | Work | State |
 |---|---|---|
 | 6.1 | Win32k, GDI, user mode and setup, widening the component list as the source compiles | todo |
-| 6.2 | C++ `catch` (D4) | todo |
+| 6.2 | C++ `catch`: the run-time part, `__CxxFrameHandler4` (D4) | todo |
 | 6.3 | The components that need it: WMI, pchealth, parts of the shell | todo |
 | 6.4 | XP's GUI setup, then the Welcome screen and Explorer, in QEMU and then on the board | todo |
 
@@ -196,7 +209,7 @@ Two licence points: Linux code is GPL-2.0, so take register facts from it, not c
 
 ## Size
 
-The ARM64 code to rework is about 36,000 lines: HAL 12,700, `ke` 11,500, `rtl` 6,200, `mm` 6,000. Much of it is C that changes little. There is no time estimate: the page-table design and `catch` in the compiler are both unknown until tried.
+The ARM64 code to rework is about 36,000 lines: HAL 12,700, `ke` 11,500, `rtl` 6,200, `mm` 6,000. Much of it is C that changes little. There is no time estimate: the page-table design and the new compiler are both unknown until tried.
 
 ## Next action
 
