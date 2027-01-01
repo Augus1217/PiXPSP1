@@ -175,6 +175,7 @@ typedef struct _WLAN_ADAPTER {
 
     ULONG KeyExchange;                      // wifi_key_exchange of config.txt
     BOOLEAN HostSupplicant;
+    BOOLEAN GroupCipherTried;
     UCHAR GroupCipher;                      // of the network to join, as its RSN element says (2 TKIP, 4 AES)
     BOOLEAN PmkReady;
     WPA_STATE Wpa;

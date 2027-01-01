@@ -1263,6 +1263,24 @@ ChipEvent(
         }
         break;
 
+    case E_ASSOC:
+
+        //
+        // The association refused for the group cipher (status 41) with the
+        // supplicant here: the RSN element named another one than the
+        // network has. The scan tells which it is when it saw the network;
+        // when it did not, the other one is tried at the next join (AES, or
+        // TKIP for a network that also takes WPA).
+        //
+
+        if (Adapter->HostSupplicant && Status != E_STATUS_SUCCESS && Reason == 41 && !Adapter->GroupCipherTried) {
+            Adapter->GroupCipher = Adapter->GroupCipher == 2 ? 4 : 2;
+            Adapter->GroupCipherTried = TRUE;
+            WlanLog(Adapter, "WPA2: the network refused the group cipher; the next join says %s",
+                    Adapter->GroupCipher == 2 ? "TKIP" : "AES");
+        }
+        break;
+
     case E_LINK:
         if (Status == E_STATUS_SUCCESS && (Flags & E_FLAG_LINK) != 0) {
             Adapter->Associated = TRUE;
@@ -2288,6 +2306,7 @@ Return Value:
     Adapter->JoinStarted.LowPart = NowMs();
     Adapter->HostSupplicant = FALSE;
     Adapter->EapolLength = 0;
+    Adapter->GroupCipherTried = FALSE;
 
     if (Security == SECURITY_OPEN) {
         ChipSetIoctl32(Adapter, WLC_SET_WSEC, 0);
