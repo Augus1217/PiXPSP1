@@ -118,7 +118,7 @@ as XP SP1 has none on an x86). Not a finding of the review and not changed.
 | 28 | The fan's check of the RP1; a halt resets | fixed (`halfan.c`, `halmisc.c`); the check is not run, and the rig's RP1 model may read as absent |
 | 30 | A frame buffer size over 60 MB gets no boot screen | fixed: the size of the mode is mapped (`bootvid/armvid.c`, `haldisp.c`) |
 | 31 | An environment value that does not fit loses the old one | fixed in the firmware and the 32-bit HAL |
-| 23, 29 | `IoMapTransfer`: a shortened length without scatter/gather; a page above 1 GB on the 32-bit internal bus | **open**, to be done with batch 2: map registers with buffers below the limit, the entry "bounce buffers" of `GAPS.md`. (Batch 2 found that on a board the SCSI port driver asks for these addresses only with the `SDDMA` option; in QEMU always) |
+| 23, 29 | `IoMapTransfer`: a shortened length without scatter/gather; a page above 1 GB on the 32-bit internal bus | **fixed on the branch `sp3-work-plus-review-deferred`** (2026-12-31): map registers in both HALs (`armmap.c`): a pool of pages every bus master reaches, a register for each page a device does not reach and for all of a transfer in pieces of a device without scatter/gather, a queue when the pool has none. Adapters that reach all memory are as before. bcmemmc keeps its own buffer for the Pi 4's controller and says so to the 32-bit HAL. Test: load option `DMABOUNCE`, driver `pixpdma` |
 
 ## Batch 2: the drivers
 
@@ -135,7 +135,7 @@ the "uncached extension" of a SCSI miniport that takes 64-bit addresses is cache
 | # | Finding | State |
 |---|---|---|
 | 1 | 3D: a buffer's pages freed while another process has them mapped (high) | fixed: the process of a view is referenced; a buffer freed from another process while that one lives is taken from the core and kept until the process has ended (`bcmv3d.c`). Not run |
-| 2 | Pi 5: devices on the second RP1 USB controller get no device object | **open**: the bus driver knows one controller; `GAPS.md` |
+| 2 | Pi 5: devices on the second RP1 USB controller get no device object | **fixed on the branch `sp3-work-plus-review-deferred`** (2026-12-31): the functions of the second controller are numbered behind those of the first, and each routine the bus driver calls takes the controller from the number |
 | 3 | Control transfers cut at 1024 bytes | fixed in part: the transfer buffer and the child's copy of the configuration are a page (4096). A longer descriptor is still cut |
 | 4 | HID indicator field taken from the device unchecked | fixed (`usbhost.c`, the firmware's too) |
 | 5 | The same serial number twice: 0xCA | fixed: the later device is taken by its port (`usbbus.c`). Not run |
@@ -281,7 +281,7 @@ sampled; of the Installer `msi3*.cpp` and `execute.cpp`, six cipher files of `rs
 | 6 | exFAT: the lock of a removal does not refuse an open | fixed |
 | 7 | exFAT: the clean mark is written before the device is flushed | fixed. **Open:** a TexFAT volume on its second FAT |
 | 14 | The port's ftp and nslookup: a name with a drive from the server, an unchecked length of an answer | fixed, and the two copies of the user's own arguments that had no bound (tftp's file name, nslookup's address) |
-| 5 | exFAT: a truncation frees clusters before the entry stops naming them | **open** |
+| 5 | exFAT: a truncation frees clusters before the entry stops naming them | **fixed on the branch `sp3-work-plus-review-deferred`** (2026-12-31): the entry is written with the new size first (`ExfSetFileSize`); a write of the entry that fails leaves the file as it was |
 | 8 | `uncaught_exception()` always false | fixed: counted around the unwinds of the ARM ports |
 | 9 | Leaving a catch inside a catch for the function at once | not a fault with this compiler: the inner block returns into the outer one (`ehtest`: both objects destroyed, two thousand times over) |
 | - | Found with the test: on ARM64 a `try` block inside a catch block caught nothing, and the program ended (the handler took the order of try blocks in the map for that of the x86 compiler) | fixed: each try block is asked whether it belongs to the frame (`_TryBlockOfFrame`) |

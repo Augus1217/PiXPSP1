@@ -1,6 +1,6 @@
 # Gaps
 
-What is open in PiXPSP1, as of 2026-12-30. Remove an entry when it is closed; git keeps the history.
+What is open in PiXPSP1, as of 2026-12-31. Remove an entry when it is closed; git keeps the history.
 
 - What XP has that a card does not, file by file, and what was left out on purpose:
   [`MISSING-COMPONENTS.md`](MISSING-COMPONENTS.md).
@@ -15,8 +15,11 @@ again for it. The dates are those of the last finding.
 
 | Where | What is wrong | Seen |
 |---|---|---|
-| 32-bit HAL | A DMA scatter/gather list over a chain of buffers is wrong, and its size is counted too small. Corrected on ARM64 only. [Resume prompt](clanker/resumes/scatter-gather-arm32.md) | 12-28 |
-| Pi 5 | One screen size only, the one the boot firmware picked. [Resume prompt](clanker/resumes/pi5-scaler-handover.md) | 12-28 |
+| 32-bit HAL | The DMA scatter/gather code is the ARM64 port's since 12-31 (one file for both), which handles a chain of buffers. Not run with a chain on 32 bits, and the map registers were never forced on there: the port has no way to pass `DMABOUNCE` short of the firmware's stored variables | 12-31 |
+| Pi 5 | The screen size is the one of `framebuffer_width` and `framebuffer_height` in `config.txt`, set by the ARC firmware at the start (twelve sizes, run with one monitor at 1280x1024). Display Properties still offers that one size. Not on the chip's D0 stepping. The video format packet stays the boot firmware's. [Resume prompt](clanker/resumes/pi5-scaler-handover.md) | 12-31 |
+| exFAT | A folder cannot be moved or renamed while the cache still holds files below it, which is the case right after copying into it: "Access is denied" (`ExfHasOpenDescendant` counts files nobody has open). FAT purges them first | 12-31 |
+| Build | Components built four at a time read headers and libraries a neighbour is still writing: some 20 to 30 fail in each full build and have to be built again singly; `enduser/stuff/oledbdll` writes its import library over the GUID library `oledb.lib` of `build/make-xpguidlibs.sh`; `build-xp.sh unresolved` does not run on the ARM64 tree | 12-31 |
+| HAL test option | `DMABOUNCE=ALL` puts map registers on adapters of 64-bit SCSI miniports too, which no HAL does and the port driver does not expect: the NVMe boot disk is not found. Use `DMABOUNCE` | 12-31 |
 | Pi 5 | The processor clock reads 1500 MHz. Not looked into | 12-28 |
 | x86 programs | Exceptions that differ from XP: a failed `xchg` is reported as a read, not a write (both ports); a divide overflow as divide by zero, C0000094 for C0000095 (32-bit); the address of a failed BCD store is 8 too high (ARM64) | 12-29 |
 | Remote Desktop, boards | The console can come back at 640x480. `bcmvideo` now records the mode it was asked for and its answer; the next time it happens, that says why. [Map](clanker/docs/remote-desktop-map.md), section 6 | 12-29 |
@@ -35,7 +38,6 @@ again for it. The dates are those of the last finding.
 | GPL list | The ARM64 GPL games name a source without their ARM64 changes (`GPL-COMPONENTS.txt`; the forks and commits are to be named) | 12-31 |
 | Pi 4 OpenGL | A window of 16-bit colour is drawn as 32-bit (two pixels as one, wrong colours); not seen on a board | 12-31 |
 | x86 programs | The registers of another x86 thread: an x86 debugger cannot read or set them on either port (another process is refused), and on ARM64 a thread suspended inside translated code shows the registers of its last exit from it, so an x86 program that suspends its own threads and scans their stacks (a garbage collector, a profiler, a crash reporter) reads the wrong place (`wow64/box64/glue.c`, `arm32/dll/thunk.c`) | 12-31 |
-| Pi 5, USB | The bus driver of bcmusb knows the first of the two USB controllers of the RP1: a storage, sound or network device or a camera in a port of the second (one USB 3 and one USB 2 port of the four) does nothing; keyboards and mice work there | 12-30 |
 | Installer | SP3 gives a product its `UserData\<SID>\Products\<code>\Patches` key, with an empty `AllPatches`, when it is published; the port when its first patch is registered. So a product that is only advertised to another user is not among those `MsiEnumProductsEx` lists for S-1-1-0 (the caller's own are, since 2026-12-30) | 12-30 |
 | Setup, ARM64 | Two x86 DLLs do not register during setup, on every card since before the SP3 functions: `activeds.dll` asks the OLE DB root binder of MDAC for its provider mappings before the x86 MDAC is registered (80040154; its own keys are written, and it registers when run again later), and `iasrecst.dll` runs the upgrade of the IAS database, of which the x86 side has none (a C++ exception) | 12-30 |
 | ARM64 | Interfaces that pass an address or handle as `__int3264` between two native processes cut it to 32 bits. One was corrected (`shpriv.idl`); the others were not searched for | 12-22 |
@@ -67,8 +69,8 @@ again for it. The dates are those of the last finding.
 - **Images that link with names unresolved**, so they stay off the cards: 46 on 32-bit, 36 on ARM64
   (`grep 'gap:unresolved' build/manifest/files.tsv`), among them `bootcfg.exe`, `packager.exe`, `rasppp.dll` and the
   Connection Manager.
-- **ARM64:** resume from hibernation, the kernel's boot debugger, message signalled interrupts, DMA above 4 GB
-  through bounce buffers, a kernel stack overflow check.
+- **ARM64:** resume from hibernation, the kernel's boot debugger, message signalled interrupts, a kernel stack
+  overflow check.
 
 **To be written, because no tree has the source**
 
