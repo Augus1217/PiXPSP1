@@ -328,6 +328,8 @@ VOID ExfFcbFromSet(PEXF_FCB Fcb, PEXF_ENTRY Set, ULONG Count, ULONG DirOffset);
 VOID ExfDereferenceFcb(PEXF_FCB Fcb);
 VOID ExfFreeFcb(PEXF_FCB Fcb);
 BOOLEAN ExfHasOpenDescendant(PEXF_FCB Dir);
+BOOLEAN ExfIsBelow(PEXF_FCB Fcb, PEXF_FCB Dir);
+BOOLEAN ExfHasHandleBelow(PEXF_FCB Dir);
 VOID ExfNotify(PEXF_FCB Fcb, ULONG Filter, ULONG Action);
 NTSTATUS ExfDeleteOnDisk(PEXF_FCB Fcb);
 NTSTATUS ExfSetFileSize(PEXF_FCB Fcb, PFILE_OBJECT FileObject, ULONGLONG Size);

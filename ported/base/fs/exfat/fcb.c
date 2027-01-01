@@ -155,6 +155,44 @@ ExfDereferenceFcb(PEXF_FCB Fcb)
     }
 }
 
+/*
+ * Whether Fcb is below Dir.
+ */
+BOOLEAN
+ExfIsBelow(PEXF_FCB Fcb, PEXF_FCB Dir)
+{
+    PEXF_FCB Up;
+
+    for (Up = Fcb->Parent; Up != NULL; Up = Up->Parent) {
+        if (Up == Dir) {
+            return TRUE;
+        }
+    }
+    return FALSE;
+}
+
+/*
+ * Whether somebody has a file or a directory below Dir open. A file that only the cache
+ * still holds, written or not, is not open: it is there for a while after every copy, and
+ * counting it (ExfHasOpenDescendant) refused the move of a folder files had just been
+ * copied into, and the removal of one whose files had just been deleted (2026-12-31).
+ */
+BOOLEAN
+ExfHasHandleBelow(PEXF_FCB Dir)
+{
+    PEXF_VCB Vcb = Dir->Vcb;
+    PLIST_ENTRY Entry;
+
+    for (Entry = Vcb->Fcbs.Flink; Entry != &Vcb->Fcbs; Entry = Entry->Flink) {
+        PEXF_FCB Fcb = CONTAINING_RECORD(Entry, EXF_FCB, Link);
+
+        if (Fcb->Handles != 0 && ExfIsBelow(Fcb, Dir)) {
+            return TRUE;
+        }
+    }
+    return FALSE;
+}
+
 BOOLEAN
 ExfHasOpenDescendant(PEXF_FCB Dir)
 {

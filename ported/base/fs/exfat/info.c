@@ -227,6 +227,11 @@ ExfRename(PEXF_VCB Vcb, PIRP Irp, PEXF_FCB Fcb)
     ULONG Offset;
     ULONG OldOffset = Fcb->DirOffset;
     ULONG OldCount = Fcb->SetCount;
+    USHORT OldLength = Fcb->Name.Length;
+    PWCHAR *Below = NULL;                   /* the new paths of what the cache holds below a directory */
+    ULONG BelowCount = 0;
+    ULONG Index;
+    PLIST_ENTRY Entry;
     NTSTATUS Status;
 
     if ((Fcb->Flags & (FCB_ROOT | FCB_VOLUME | FCB_DELETED)) || OldDir == NULL) {
@@ -265,7 +270,7 @@ ExfRename(PEXF_VCB Vcb, PIRP Irp, PEXF_FCB Fcb)
     if (NewDir->Flags & (FCB_DELETED | FCB_DELETE_PENDING)) {
         return STATUS_DELETE_PENDING;
     }
-    if (IsDir(Fcb) && ExfHasOpenDescendant(Fcb)) {
+    if (IsDir(Fcb) && ExfHasHandleBelow(Fcb)) {
         return STATUS_ACCESS_DENIED;
     }
 
@@ -324,6 +329,59 @@ ExfRename(PEXF_VCB Vcb, PIRP Irp, PEXF_FCB Fcb)
         return Status;
     }
 
+    //
+    // What is below a directory and still known here (held by the cache, nobody has it
+    // open) carries its whole path: the new paths are made before anything changes on
+    // the disk, so that nothing is left half renamed when memory is short.
+    //
+
+    if (IsDir(Fcb)) {
+        for (Entry = Vcb->Fcbs.Flink; Entry != &Vcb->Fcbs; Entry = Entry->Flink) {
+            if (ExfIsBelow(CONTAINING_RECORD(Entry, EXF_FCB, Link), Fcb)) {
+                BelowCount += 1;
+            }
+        }
+    }
+    if (BelowCount != 0) {
+        Below = ExfAlloc(PagedPool, BelowCount * sizeof(PWCHAR));
+        if (Below == NULL) {
+            ExfFree(Path.Buffer);
+            return STATUS_INSUFFICIENT_RESOURCES;
+        }
+        RtlZeroMemory(Below, BelowCount * sizeof(PWCHAR));
+        Index = 0;
+        Status = STATUS_SUCCESS;
+        for (Entry = Vcb->Fcbs.Flink; Entry != &Vcb->Fcbs; Entry = Entry->Flink) {
+            PEXF_FCB Child = CONTAINING_RECORD(Entry, EXF_FCB, Link);
+            ULONG Length;
+
+            if (!ExfIsBelow(Child, Fcb)) {
+                continue;
+            }
+            Length = (ULONG)Path.Length + (Child->Name.Length - OldLength);
+            if (Child->Name.Length < OldLength || Length > 0xFFFC ||
+                (Below[Index] = ExfAlloc(PagedPool, Length + sizeof(WCHAR))) == NULL) {
+                Status = STATUS_INSUFFICIENT_RESOURCES;
+                break;
+            }
+            RtlCopyMemory(Below[Index], Path.Buffer, Path.Length);
+            RtlCopyMemory((PUCHAR)Below[Index] + Path.Length, (PUCHAR)Child->Name.Buffer + OldLength,
+                          Child->Name.Length - OldLength);
+            Below[Index][Length / sizeof(WCHAR)] = 0;
+            Index += 1;
+        }
+        if (!NT_SUCCESS(Status)) {
+            for (Index = 0; Index < BelowCount; Index += 1) {
+                if (Below[Index] != NULL) {
+                    ExfFree(Below[Index]);
+                }
+            }
+            ExfFree(Below);
+            ExfFree(Path.Buffer);
+            return Status;
+        }
+    }
+
     ExfBuildSet(Fcb, &Name, Set, &Count);
     ExAcquireResourceExclusiveLite(&Vcb->Meta, TRUE);
     Status = ExfDirAdd(NewDir, Set, Count, &Offset);
@@ -334,8 +392,32 @@ ExfRename(PEXF_VCB Vcb, PIRP Irp, PEXF_FCB Fcb)
     }
     ExReleaseResourceLite(&Vcb->Meta);
     if (!NT_SUCCESS(Status)) {
+        for (Index = 0; Index < BelowCount; Index += 1) {
+            ExfFree(Below[Index]);
+        }
+        if (Below != NULL) {
+            ExfFree(Below);
+        }
         ExfFree(Path.Buffer);
         return Status;
+    }
+
+    Index = 0;
+    for (Entry = Vcb->Fcbs.Flink; Entry != &Vcb->Fcbs && Index < BelowCount; Entry = Entry->Flink) {
+        PEXF_FCB Child = CONTAINING_RECORD(Entry, EXF_FCB, Link);
+
+        if (ExfIsBelow(Child, Fcb)) {
+            USHORT Length = (USHORT)(Path.Length + (Child->Name.Length - OldLength));
+
+            ExfFree(Child->Name.Buffer);
+            Child->Name.Buffer = Below[Index];
+            Child->Name.Length = Length;
+            Child->Name.MaximumLength = Length + sizeof(WCHAR);
+            Index += 1;
+        }
+    }
+    if (Below != NULL) {
+        ExfFree(Below);
     }
 
     ExfNotify(Fcb, Filter, NewDir == OldDir ? FILE_ACTION_RENAMED_OLD_NAME : FILE_ACTION_REMOVED);
@@ -351,11 +433,22 @@ ExfRename(PEXF_VCB Vcb, PIRP Irp, PEXF_FCB Fcb)
         // the walks of a flush and of a lock count on (they take the next
         // entry and then let go of this one, and of its directories with
         // it). The new directory may have come after this file: the file
-        // goes to the end of the list. Nothing is open below it.
+        // goes to the end of the list, and what the cache holds below it goes
+        // behind it, in the order it had.
         //
 
         RemoveEntryList(&Fcb->Link);
         InsertTailList(&Vcb->Fcbs, &Fcb->Link);
+        Entry = Vcb->Fcbs.Flink;
+        while (Entry != &Fcb->Link) {
+            PEXF_FCB Child = CONTAINING_RECORD(Entry, EXF_FCB, Link);
+
+            Entry = Entry->Flink;
+            if (ExfIsBelow(Child, Fcb)) {
+                RemoveEntryList(&Child->Link);
+                InsertTailList(&Vcb->Fcbs, &Child->Link);
+            }
+        }
         ExfDereferenceFcb(OldDir);
     }
 
@@ -444,7 +537,7 @@ ExfSetInformation(PEXF_VCB Vcb, PIRP Irp)
         } else if (Fcb->Attributes & FILE_ATTRIBUTE_READONLY) {
             Status = STATUS_CANNOT_DELETE;
         } else if (IsDir(Fcb)) {
-            Status = ExfHasOpenDescendant(Fcb) ? STATUS_DIRECTORY_NOT_EMPTY : ExfDirIsEmpty(Fcb);
+            Status = ExfHasHandleBelow(Fcb) ? STATUS_DIRECTORY_NOT_EMPTY : ExfDirIsEmpty(Fcb);
             if (NT_SUCCESS(Status)) {
                 Fcb->Flags |= FCB_DELETE_PENDING;
                 FileObject->DeletePending = TRUE;
