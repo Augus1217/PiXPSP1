@@ -2292,7 +2292,8 @@ Return Value:
     if (Security == SECURITY_OPEN) {
         ChipSetIoctl32(Adapter, WLC_SET_WSEC, 0);
         ChipSetBss32(Adapter, "sup_wpa", 0);
-    } else if (!Adapter->Supplicant) {
+    } else if (Adapter->KeyExchange == KEY_EXCHANGE_DRIVER ||
+               (Adapter->KeyExchange == KEY_EXCHANGE_AUTO && !Adapter->Supplicant)) {
 
         //
         // A firmware without a supplicant (the CYW43456 of a Pi 400): the key
@@ -2338,7 +2339,9 @@ Return Value:
             }
 
             Adapter->PmkReady = TRUE;
-            WlanLog(Adapter, "WPA2: the firmware has no supplicant; the key exchange is done by the driver");
+            WlanLog(Adapter, "WPA2: the key exchange is done by the driver (%s)",
+                    Adapter->KeyExchange == KEY_EXCHANGE_DRIVER ? "wifi_key_exchange=driver" :
+                    "the firmware has no supplicant");
         }
 
         NdisZeroMemory(&Seed, sizeof(Seed));

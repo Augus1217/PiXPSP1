@@ -61,6 +61,10 @@ wifi_ssid=
 wifi_password=
 wifi_security=WPA2
 wifi_country=XX
+# Who does the key exchange of WPA2: auto (the chip's firmware if it can, else the driver: a
+# Pi 400's firmware cannot), driver, or chip. A line under a section such as [pi400] is for
+# that board alone; close the section with [all].
+#wifi_key_exchange=auto
 
 # Sound: AUTO (HDMI if the display takes sound, else the 3.5 mm jack), HDMI, JACK or NONE.
 sound_output=AUTO

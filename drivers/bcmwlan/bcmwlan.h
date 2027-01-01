@@ -69,6 +69,10 @@ Abstract:
 
 #include "wpa.h"
 
+#define KEY_EXCHANGE_AUTO           0
+#define KEY_EXCHANGE_DRIVER         1
+#define KEY_EXCHANGE_CHIP           2
+
 typedef struct _WLAN_SLOT {
     ULONG Length;
     ULONG Data[SLOT_SIZE / sizeof(ULONG)];
@@ -169,6 +173,7 @@ typedef struct _WLAN_ADAPTER {
     // and the answer's buffer.
     //
 
+    ULONG KeyExchange;                      // wifi_key_exchange of config.txt
     BOOLEAN HostSupplicant;
     UCHAR GroupCipher;                      // of the network to join, as its RSN element says (2 TKIP, 4 AES)
     BOOLEAN PmkReady;

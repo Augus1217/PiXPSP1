@@ -596,6 +596,18 @@ WlanSetSetting(
         NdisMoveMemory(Text, Value, ValueLength);
         Text[ValueLength] = 0;
         Adapter->TransferClock = atol(Text) * 1000000;
+    } else if (_stricmp(Key, "KEY_EXCHANGE") == 0 && ValueLength != 0) {
+
+        //
+        // wifi_key_exchange: who does the key exchange of WPA2. auto (the
+        // rule): the chip's firmware if it can, else the driver; driver:
+        // the driver (wpa.c) whatever the firmware can; chip: the firmware
+        // only, as before there was a supplicant here.
+        //
+
+        Adapter->KeyExchange = Value[0] == 'd' || Value[0] == 'D' ? KEY_EXCHANGE_DRIVER :
+                               Value[0] == 'c' || Value[0] == 'C' || Value[0] == 'f' || Value[0] == 'F' ?
+                               KEY_EXCHANGE_CHIP : KEY_EXCHANGE_AUTO;
     }
 }
 
@@ -629,7 +641,8 @@ WlanParseSettings(
     PCHAR Key;
     PCHAR Value;
     PCHAR Last;
-    CHAR Name[16];
+    CHAR Name[32];
+    BOOLEAN Skip = FALSE;
 
     Line = (PCHAR)Text;
     if (Length >= 3 && Text[0] == 0xEF && Text[1] == 0xBB && Text[2] == 0xBF) {
@@ -654,6 +667,61 @@ WlanParseSettings(
         }
 
         if (Line == Last || *Line == '#' || *Line == ';') {
+            continue;
+        }
+
+        //
+        // A section of the boot firmware: [all], [none], or a model, whose
+        // lines are for that model's boards alone (the board types of the
+        // revision code, as the ARC firmware has them). Another kind of
+        // section changes nothing. Until 2026-12-31 the driver read every
+        // line whatever its section.
+        //
+
+        if (*Line == '[') {
+            static const struct {
+                PCHAR Name;
+                UCHAR Types[5];
+            } Sections[] = {
+                { "[pi2]",   { 0x04, 0, 0, 0, 0 } },
+                { "[pi3]",   { 0x08, 0x0D, 0x0E, 0x0A, 0x10 } },
+                { "[pi3+]",  { 0x0D, 0x0E, 0, 0, 0 } },
+                { "[pi0]",   { 0x12, 0, 0, 0, 0 } },
+                { "[pi0w]",  { 0x12, 0, 0, 0, 0 } },
+                { "[pi02]",  { 0x12, 0, 0, 0, 0 } },
+                { "[pi4]",   { 0x11, 0x13, 0x14, 0x15, 0 } },
+                { "[pi400]", { 0x13, 0, 0, 0, 0 } },
+                { "[pi5]",   { 0x17, 0x18, 0x19, 0x1A, 0 } },
+                { "[pi500]", { 0x19, 0, 0, 0, 0 } },
+            };
+            ULONG BoardType = (Adapter->BoardRevision & (1 << 23)) != 0 ? (Adapter->BoardRevision >> 4) & 0xFF : 0;
+            ULONG Section;
+            ULONG Type;
+            ULONG Size = (ULONG)(Last - Line);
+
+            if (Size == 5 && _strnicmp(Line, "[all]", 5) == 0) {
+                Skip = FALSE;
+            } else if (Size == 6 && _strnicmp(Line, "[none]", 6) == 0) {
+                Skip = TRUE;
+            } else {
+                for (Section = 0; Section < sizeof(Sections) / sizeof(Sections[0]); Section += 1) {
+                    if (Size == strlen(Sections[Section].Name) && _strnicmp(Line, Sections[Section].Name, Size) == 0) {
+                        Skip = TRUE;
+                        for (Type = 0; Type < 5; Type += 1) {
+                            if (Sections[Section].Types[Type] != 0 && Sections[Section].Types[Type] == BoardType) {
+                                Skip = FALSE;
+                            }
+                        }
+
+                        break;
+                    }
+                }
+            }
+
+            continue;
+        }
+
+        if (Skip) {
             continue;
         }
 
@@ -763,8 +831,11 @@ WlanReadSettings(
     {
         WLAN_HARDWARE Hardware;
 
-        if (WlanReadHardware(&Hardware) && Hardware.Settings[0] != 0) {
-            WlanParseSettings(Adapter, (PUCHAR)Hardware.Settings, strlen(Hardware.Settings));
+        if (WlanReadHardware(&Hardware)) {
+            Adapter->BoardRevision = Hardware.BoardRevision;    // (the sections of config.txt go by it)
+            if (Hardware.Settings[0] != 0) {
+                WlanParseSettings(Adapter, (PUCHAR)Hardware.Settings, strlen(Hardware.Settings));
+            }
         }
     }
 
