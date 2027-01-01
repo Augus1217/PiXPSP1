@@ -351,7 +351,13 @@ Transfers(
 
         BaseCount = 0;
         Status = IoAllocateAdapterChannel(Adapter, DeviceObject, Registers, KeepRoutine, NULL);
-        if (NT_SUCCESS(Status) && BaseCount == 1 && Bases[0] != NULL) {
+        //
+        // (only a base that is a run of registers: the HAL of 32 bits gives an adapter
+        // without registers the adapter itself as its base, which no driver hands back as a
+        // list; the port driver that does is the 64-bit one)
+        //
+
+        if (NT_SUCCESS(Status) && BaseCount == 1 && Bases[0] != NULL && Bases[0] != (PVOID)Adapter) {
             ((PDMA_ADAPTER)Adapter)->DmaOperations->PutScatterGatherList((PDMA_ADAPTER)Adapter,
                                                                          (PSCATTER_GATHER_LIST)Bases[0],
                                                                          FALSE);
