@@ -1132,6 +1132,19 @@ ChipLogScanResult(
         while (Ie + 2 <= End && Ie + 2 + Ie[1] <= End) {
             if (Ie[0] == 48 && Ie[1] >= 8) {
                 Rsn = TRUE;
+
+                //
+                // The group cipher of the network to join, for the supplicant
+                // here, whose RSN element has to name the same one (an access
+                // point that also takes WPA gives its broadcasts TKIP, and
+                // refuses a station that says AES: status 41).
+                //
+
+                if (SsidLength == Adapter->SsidLength &&
+                    RtlCompareMemory(Bss + 19, Adapter->Ssid, SsidLength) == SsidLength && Ie[4] == 0x00 &&
+                    Ie[5] == 0x0F && Ie[6] == 0xAC) {
+                    Adapter->GroupCipher = Ie[7];
+                }
                 Count = Le16(Ie + 8);
                 if (10 + 4 * Count + 2 <= (ULONG)Ie[1] + 2) {
                     Akm = 10 + 4 * Count;
@@ -1390,6 +1403,18 @@ ChipFrame(
 
         if (Channel == CHANNEL_EVENT) {
             ChipEvent(Adapter, Payload, PayloadLength);
+        } else if (Be16(Payload + 12) == 0x888E && Adapter->HostSupplicant) {
+
+            //
+            // A key frame of the access point, for the supplicant here: put
+            // aside (this may be inside a request to the chip) and answered
+            // by the service loop.
+            //
+
+            if (PayloadLength <= sizeof(Adapter->Eapol)) {
+                NdisMoveMemory(Adapter->Eapol, Payload, PayloadLength);
+                Adapter->EapolLength = PayloadLength;
+            }
         } else if (Be16(Payload + 12) != 0x886C) {
             WlanQueueReceive(Adapter, Payload, PayloadLength);
         }
@@ -2063,6 +2088,148 @@ Return Value:
     SdioShutdown(Adapter);
 }
 
+//
+// A key for the chip: the temporal key of the access point (its address, index
+// 0), or the group key (no address, its index, the primary key), for AES-CCMP.
+// The structure is the firmware's wsec_key, 164 bytes, behind the index of the
+// BSS configuration.
+//
+
+static LONG
+ChipSetKey(
+    IN PWLAN_ADAPTER Adapter,
+    IN ULONG Index,
+    IN PUCHAR Key,
+    IN ULONG Length,
+    IN PUCHAR Address OPTIONAL,
+    IN PUCHAR Rsc OPTIONAL
+    )
+{
+    UCHAR Data[4 + 164];
+
+    NdisZeroMemory(Data, sizeof(Data));
+    PutLe32(Data + 4, Index);
+    PutLe32(Data + 8, Length);
+    NdisMoveMemory(Data + 12, Key, Length);
+    if (Length == 32) {
+
+        //
+        // A TKIP key (the group key of a network that also takes WPA), in
+        // the order of the key frame. (Linux exchanges the two halves of
+        // its Michael key twice on the way to this firmware, once in the
+        // supplicant and once in the driver; exchanged once here, every
+        // broadcast was a MIC error.)
+        //
+
+        PutLe32(Data + 4 + 112, 2);                             // TKIP
+    } else {
+        PutLe32(Data + 4 + 112, 4);                             // AES-CCM
+    }
+    PutLe32(Data + 4 + 116, Address == NULL ? 2 : 0);           // the primary key
+    if (Rsc != NULL) {
+        PutLe32(Data + 4 + 132, 1);
+        PutLe32(Data + 4 + 140, ((ULONG)Rsc[5] << 24) | ((ULONG)Rsc[4] << 16) | ((ULONG)Rsc[3] << 8) | Rsc[2]);
+        PutLe16(Data + 4 + 144, ((ULONG)Rsc[1] << 8) | Rsc[0]);
+    }
+
+    if (Address != NULL) {
+        NdisMoveMemory(Data + 4 + 156, Address, ETH_LENGTH_OF_ADDRESS);
+    }
+
+    return ChipVar(Adapter, "bsscfg:wsec_key", TRUE, Data, sizeof(Data));
+}
+
+//
+// The access point's key frame that ChipFrame put aside: answered, and the
+// keys the exchange made given to the chip (wpa.c). The answer goes out as a
+// data frame; the chip sends it in the clear until it has the temporal key,
+// which it gets after message 4 has gone.
+//
+
+static VOID
+ChipSupplicant(
+    IN PWLAN_ADAPTER Adapter
+    )
+{
+    PUCHAR In = Adapter->Eapol;
+    ULONG Length = Adapter->EapolLength;
+    PUCHAR Frame = (PUCHAR)Adapter->EapolOut;
+    PUCHAR Ethernet = Frame + SDPCM_HEADER + BDC_HEADER;
+    ULONG OutLength;
+    PCHAR Why;
+    LONG Result;
+    LONG Status;
+
+    Adapter->EapolLength = 0;
+    if (Length < ETH_HEADER_SIZE + 4) {
+        return;
+    }
+
+    NdisMoveMemory(Adapter->Wpa.AccessPoint, In + ETH_LENGTH_OF_ADDRESS, ETH_LENGTH_OF_ADDRESS);
+    NdisMoveMemory(Adapter->Wpa.Station, Adapter->CurrentAddress, ETH_LENGTH_OF_ADDRESS);
+    Result = WpaInput(&Adapter->Wpa, In + ETH_HEADER_SIZE, Length - ETH_HEADER_SIZE, Ethernet + ETH_HEADER_SIZE,
+                      &OutLength, &Why);
+    if (Result == WPA_IGNORED) {
+        return;
+    }
+
+    if (Result == WPA_FAILED) {
+        WlanLog(Adapter, "WPA2: %s", Why);
+        if (Adapter->LinkState == LINK_JOINING) {
+            ChipIoctl(Adapter, WLC_DISASSOC, TRUE, NULL, 0, 0);
+            ChipJoinFailed(Adapter, "the WPA handshake failed (wrong password?)");
+        }
+
+        return;
+    }
+
+    NdisMoveMemory(Ethernet, In + ETH_LENGTH_OF_ADDRESS, ETH_LENGTH_OF_ADDRESS);
+    NdisMoveMemory(Ethernet + ETH_LENGTH_OF_ADDRESS, Adapter->CurrentAddress, ETH_LENGTH_OF_ADDRESS);
+    Ethernet[12] = 0x88;
+    Ethernet[13] = 0x8E;
+    Frame[SDPCM_HEADER] = BDC_VERSION << 4;
+    Frame[SDPCM_HEADER + 1] = 0;
+    Frame[SDPCM_HEADER + 2] = 0;
+    Frame[SDPCM_HEADER + 3] = 0;
+    if ((!ChipCanSend(Adapter) && !ChipWaitCredit(Adapter, 500)) ||
+        !ChipSendFrame(Adapter, Frame, SDPCM_HEADER + BDC_HEADER + ETH_HEADER_SIZE + OutLength, CHANNEL_DATA,
+                       SDPCM_HEADER)) {
+        WlanLog(Adapter, "WPA2: the answer could not be sent");
+        return;
+    }
+
+    if (Result == WPA_SEND) {
+        WlanLog(Adapter, "WPA2: message 1 of the key exchange answered");
+        return;
+    }
+
+    if (Adapter->Wpa.GroupLength != 16 && Adapter->Wpa.GroupLength != 32) {
+        WlanLog(Adapter, "WPA2: the network's group key has %lu bytes: neither AES nor TKIP",
+                Adapter->Wpa.GroupLength);
+        if (Adapter->LinkState == LINK_JOINING) {
+            ChipIoctl(Adapter, WLC_DISASSOC, TRUE, NULL, 0, 0);
+            ChipJoinFailed(Adapter, "the network's group cipher is not one the driver has");
+        }
+
+        return;
+    }
+
+    if (Result == WPA_PAIRWISE) {
+        Status = ChipSetKey(Adapter, 0, Adapter->Wpa.Ptk + 32, 16, Adapter->Wpa.AccessPoint, NULL);
+        WlanLog(Adapter, "WPA2: message 3 answered; the temporal key given to the chip (status %ld)", Status);
+    }
+
+    Status = ChipSetKey(Adapter, Adapter->Wpa.GroupIndex, Adapter->Wpa.GroupKey, Adapter->Wpa.GroupLength, NULL,
+                        Adapter->Wpa.GroupRsc);
+    WlanLog(Adapter, "WPA2: the group key %lu given to the chip (status %ld)", Adapter->Wpa.GroupIndex, Status);
+    if (Result == WPA_PAIRWISE) {
+        Adapter->Keyed = TRUE;
+        if (Adapter->Associated) {
+            WlanSetLink(Adapter, TRUE);
+        }
+    }
+}
+
 BOOLEAN
 ChipJoin(
     IN PWLAN_ADAPTER Adapter
@@ -2119,11 +2286,89 @@ Return Value:
     Adapter->Associated = FALSE;
     Adapter->LinkState = LINK_JOINING;
     Adapter->JoinStarted.LowPart = NowMs();
+    Adapter->HostSupplicant = FALSE;
+    Adapter->EapolLength = 0;
 
     if (Security == SECURITY_OPEN) {
         ChipSetIoctl32(Adapter, WLC_SET_WSEC, 0);
         ChipSetBss32(Adapter, "sup_wpa", 0);
+    } else if (!Adapter->Supplicant) {
+
+        //
+        // A firmware without a supplicant (the CYW43456 of a Pi 400): the key
+        // exchange is done here. The chip is told the cipher and is given
+        // the RSN element to send with its association request (the group
+        // and the pairwise cipher AES-CCMP, the key management PSK, no
+        // capabilities); the station says the same element again in message
+        // 2. The master key is made once: it takes 8192 rounds of HMAC.
+        //
+
+        static const UCHAR Element[22] = {
+            0x30, 0x14, 0x01, 0x00, 0x00, 0x0F, 0xAC, 0x04, 0x01, 0x00, 0x00, 0x0F, 0xAC, 0x04,
+            0x01, 0x00, 0x00, 0x0F, 0xAC, 0x02, 0x00, 0x00 };
+        struct {
+            LARGE_INTEGER Time;
+            LARGE_INTEGER Counter;
+            UCHAR Address[ETH_LENGTH_OF_ADDRESS];
+            UCHAR Turn;
+            UCHAR Last[32];
+            ULONG Attempts;
+        } Seed;
+        UCHAR Digest[20];
+
+        if (!Adapter->PmkReady) {
+            if (!WpaSelfTest()) {
+                WlanLog(Adapter, "WPA2: the supplicant's self test failed; not joining");
+                Adapter->Configured = FALSE;
+                Adapter->LinkState = LINK_IDLE;
+                return FALSE;
+            }
+
+            if (Adapter->PassphraseLength == 64) {
+                NdisZeroMemory(Adapter->Wpa.Pmk, 32);
+                for (Index = 0; Index < 64; Index += 1) {
+                    Digit = Adapter->Passphrase[Index];
+                    Digit = Digit >= '0' && Digit <= '9' ? Digit - '0' : Digit >= 'a' && Digit <= 'f' ? Digit - 'a' + 10 :
+                            Digit >= 'A' && Digit <= 'F' ? Digit - 'A' + 10 : 0;
+                    Adapter->Wpa.Pmk[Index / 2] = (UCHAR)((Adapter->Wpa.Pmk[Index / 2] << 4) | Digit);
+                }
+            } else {
+                WpaPassphraseToKey(Adapter->Passphrase, Adapter->PassphraseLength, Adapter->Ssid, Adapter->SsidLength,
+                                   Adapter->Wpa.Pmk);
+            }
+
+            Adapter->PmkReady = TRUE;
+            WlanLog(Adapter, "WPA2: the firmware has no supplicant; the key exchange is done by the driver");
+        }
+
+        NdisZeroMemory(&Seed, sizeof(Seed));
+        KeQuerySystemTime(&Seed.Time);
+        Seed.Counter = KeQueryPerformanceCounter(NULL);
+        NdisMoveMemory(Seed.Address, Adapter->CurrentAddress, ETH_LENGTH_OF_ADDRESS);
+        NdisMoveMemory(Seed.Last, Adapter->Wpa.StationNonce, 32);
+        Seed.Attempts = Adapter->JoinAttempts;
+        WpaDigest((PUCHAR)&Seed, sizeof(Seed), Digest);
+        NdisMoveMemory(Adapter->Wpa.StationNonce, Digest, 20);
+        Seed.Turn = 1;
+        WpaDigest((PUCHAR)&Seed, sizeof(Seed), Digest);
+        NdisMoveMemory(Adapter->Wpa.StationNonce + 20, Digest, 12);
+        Adapter->Wpa.PtkValid = FALSE;
+        Adapter->Wpa.ReplaySeen = FALSE;
+        NdisMoveMemory(Adapter->Wpa.Element, (PVOID)Element, sizeof(Element));
+        Adapter->Wpa.ElementLength = sizeof(Element);
+        if (Adapter->GroupCipher == 2) {
+            Adapter->Wpa.Element[7] = 2;        // the group cipher TKIP (the pairwise one stays AES)
+        }
+
+        ChipSetIoctl32(Adapter, WLC_SET_WSEC, Adapter->GroupCipher == 2 ? WSEC_AES | 2 : WSEC_AES);
+        ChipSetBss32(Adapter, "sup_wpa", 0);
+        Status = ChipVar(Adapter, "wpaie", TRUE, Adapter->Wpa.Element, sizeof(Element));
+        WlanLog(Adapter, "WPA2: group cipher %s (as the scan found it: %lu); RSN element set (status %ld)",
+                Adapter->GroupCipher == 2 ? "TKIP" : "AES", (ULONG)Adapter->GroupCipher, Status);
+
+        Adapter->HostSupplicant = TRUE;
     } else {
+
         ChipSetIoctl32(Adapter, WLC_SET_WSEC, WSEC_AES);
         Status = ChipSetBss32(Adapter, "sup_wpa", 1);
         if (Status != 0) {
@@ -2168,7 +2413,7 @@ Return Value:
     ChipSetIoctl32(Adapter, WLC_SET_INFRA, 1);
     ChipSetIoctl32(Adapter, WLC_SET_AUTH, 0);
     if (Adapter->Mfp) {
-        ChipSetVar32(Adapter, "mfp", Security == SECURITY_OPEN ? 0 : 1);
+        ChipSetVar32(Adapter, "mfp", Security == SECURITY_OPEN || Adapter->HostSupplicant ? 0 : 1);
     }
 
     ChipSetIoctl32(Adapter, WLC_SET_WPA_AUTH, Security == SECURITY_OPEN ? WPA_AUTH_DISABLED : WPA2_AUTH_PSK);
@@ -2305,6 +2550,9 @@ Return Value:
     ULONG Sent = 0;
 
     ChipPoll(Adapter);
+    if (Adapter->EapolLength != 0) {
+        ChipSupplicant(Adapter);
+    }
 
     if (Adapter->FilterChanged) {
         Adapter->FilterChanged = FALSE;

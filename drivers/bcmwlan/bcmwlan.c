@@ -102,6 +102,11 @@ DriverEntry(
     IN PUNICODE_STRING RegistryPath
     );
 
+static VOID
+WlanShutdown(
+    IN PVOID ShutdownContext
+    );
+
 //
 // The log.
 //
@@ -1369,6 +1374,8 @@ Return Value:
 #endif
 
     WlanLog(Adapter, "Initialized; the link is %s", Adapter->LinkState == LINK_UP ? "up" : "not up yet");
+    NdisMRegisterAdapterShutdownHandler(MiniportAdapterHandle, Adapter, WlanShutdown);
+    Adapter->ShutdownRegistered = TRUE;
 
     //
     // From here the timer indicates: the link as the protocols will find it
@@ -1381,6 +1388,25 @@ Return Value:
     return NDIS_STATUS_SUCCESS;
 }
 
+//
+// The system is going down. The log stops here: with debug_wifi the thread wrote a line
+// every five seconds, also while the system shut down, and a Raspberry Pi 400 whose join
+// was being retried did not get through a restart (2026-12-31; with debug_wifi off it
+// did). Nothing else is done: the chip is left as it is.
+//
+
+static VOID
+WlanShutdown(
+    IN PVOID ShutdownContext
+    )
+{
+    PWLAN_ADAPTER Adapter = ShutdownContext;
+
+    Adapter->Debug = FALSE;
+    Adapter->LogLines = LOG_LINES;
+}
+
+
 static VOID
 WlanHalt(
     IN NDIS_HANDLE MiniportAdapterContext
@@ -1388,6 +1414,11 @@ WlanHalt(
 {
     PWLAN_ADAPTER Adapter = MiniportAdapterContext;
     BOOLEAN Cancelled;
+
+    if (Adapter->ShutdownRegistered) {
+        NdisMDeregisterAdapterShutdownHandler(Adapter->MiniportAdapterHandle);
+        Adapter->ShutdownRegistered = FALSE;
+    }
 
     Adapter->Halting = TRUE;
     KeSetEvent(&Adapter->WorkEvent, 0, FALSE);

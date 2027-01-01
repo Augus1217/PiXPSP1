@@ -12,4 +12,5 @@
 +SOURCES=bcmwlan.c \
 +        sdio.c \
 +        chip.c \
++        wpa.c \
 +        bcmwlan.rc

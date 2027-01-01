@@ -67,6 +67,8 @@ Abstract:
 #define CONTROL_BUFFER_SIZE         2048
 #define RECEIVE_BUFFER_SIZE         10240
 
+#include "wpa.h"
+
 typedef struct _WLAN_SLOT {
     ULONG Length;
     ULONG Data[SLOT_SIZE / sizeof(ULONG)];
@@ -159,6 +161,21 @@ typedef struct _WLAN_ADAPTER {
     BOOLEAN FlowState;
     BOOLEAN FramesPending;
     BOOLEAN Supplicant;
+
+    //
+    // The key exchange of WPA2 done here, for a firmware without a supplicant
+    // (wpa.c): whether this join uses it, the master key once it is made, the
+    // state of the exchange, the access point's frame waiting for its answer
+    // and the answer's buffer.
+    //
+
+    BOOLEAN HostSupplicant;
+    UCHAR GroupCipher;                      // of the network to join, as its RSN element says (2 TKIP, 4 AES)
+    BOOLEAN PmkReady;
+    WPA_STATE Wpa;
+    ULONG EapolLength;
+    UCHAR Eapol[640];
+    ULONG EapolOut[160];
     BOOLEAN Mfp;
     BOOLEAN InChipSae;
     BOOLEAN Scanning;
@@ -236,6 +253,7 @@ typedef struct _WLAN_ADAPTER {
     PVOID Thread;
     KEVENT WorkEvent;
     BOOLEAN Halting;
+    BOOLEAN ShutdownRegistered;
     BOOLEAN TimerSet;
     BOOLEAN Initialized;
 

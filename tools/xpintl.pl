@@ -43,6 +43,10 @@ for (@in) {
   # (a registry line that names a file that is gone, or the directory of one of the IMEs of Office)
   if (/^\s*;?\s*HK(LM|CR|CU|U)\b/i && (/(^|[\\",\s])($gonere)([",\s]|$)/io || /IME\\(PINTLGNT|TINTLGNT|CINTLGNT|IMJP8_1|CHSIME|CHTIME)\b/i || /IMEPad\\(1041|1028|2052)|IMEMIP\\0x0411/i)) { $regcut++; next }
   if (/Keyboard Layouts\\([0-9A-Fa-f]{8})"/ && $key{lc $1}) { $regcut++; next }
+  # (the full-screen console of an East Asian system locale: an optional component for the VGA text mode of a PC,
+  # whose INFs and DLL no tree of the port has and no board could use. XP's line ran sysocmgr on FsVga.inf at
+  # every change to such a locale: "Setup was unable to load the master information file", a user, 2026-12-31)
+  if (/IntlRun\.OC/i && /FsVga\.inf/i) { $regcut++; next }
   if (/^\s*KLT_62\s*=/) { push @out, 'KLT_62                      = "Japanese Input System (MZ-IME)"'; next }
   # a list of files: the name is the first field
   if ($t =~ /^\s*([A-Za-z0-9_\-\$~]+\.[A-Za-z0-9_]{1,4})\s*(,|$)/ && $gone{lc $1}) { $cut{lc $1}++; next }
