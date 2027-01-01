@@ -18,9 +18,9 @@ In `BigDisk/pixp-cards/`, with a `.sha256` beside it. It asks setup's questions.
 
 | Card | What it is |
 |---|---|
-| `pixp64-pi-setup-card.deferred3-1231.img` | ARM64: **the card to test** |
+| `TEST-NOW/PiXP-arm64-TEST-2026-12-31.img` | ARM64: **the card to test** |
 
-| `xp-setup-sd.deferred3-1231.img` | 32-bit: **the card to test** (parts C and D) |
+| `TEST-NOW/PiXP-arm32-TEST-2026-12-31.img` | 32-bit: **the card to test** (parts C and D) |
 | `xp-setup-sd.deferred2-1231.img` | 32-bit: the card of the afternoon, without the exFAT folder move; kept |
 | `xp-setup-sd.review-1231.img` | 32-bit: the review build without the three changes, kept; not part of this plan |
 | `xp-setup-sd.sp3-handover-1230.img` | 32-bit: the card handed over on 2026-12-30 |
@@ -28,8 +28,8 @@ In `BigDisk/pixp-cards/`, with a `.sha256` beside it. It asks setup's questions.
 A Pi 5 whose picture is not in its monitor's own size: set `framebuffer_width` and `framebuffer_height` in
 `config.txt` to the monitor's size (the sizes are listed there). The ARM64 card to test has the firmware for it.
 
-Test programs: `~/pixp-build/handover/review-tests-1231/`, the folders `arm64` and `arm` with
-`runtests.cmd`, and `deferred-arm64` and `deferred-arm` with `pixpdma.sys`.
+Test programs: in the same folder, `TEST-NOW/tests-arm32` and `TEST-NOW/tests-arm64`. Each holds the test
+programs, `runtests.cmd` and the DMA test driver `pixpdma.sys` for its port; copy the whole folder to the Pi.
 
 **Never put the load option `DMABOUNCE` in a board's boot options.** It is for the emulators; the Pi's SD
 driver does not work with it.
@@ -56,7 +56,7 @@ Everything that does not depend on the board is tested here, once, for the ARM64
 
 ### A2. The test programs
 
-Copy the folder `arm64` with `runtests.cmd` and `deferred-arm64\pixpdma.sys` to the system. In a Command
+Copy the folder `tests-arm64` to the system. In a Command
 Prompt as an administrator, in that folder: `runtests.cmd`. It writes `results.txt`.
 
 Right: no line with WRONG or FAIL, and:
@@ -167,7 +167,7 @@ x86 translator are other code than ARM64's, so these are not repeats of A.
 
 1. Install from the SD card. Right: the desktop. On the blue menu, once: F8, Enter on "Safe Mode" (Enter
    used to do nothing there on this port).
-2. `runtests.cmd` from the folder `arm`, as A2. The DMA test driver from `deferred-arm`.
+2. `runtests.cmd` from the folder `tests-arm32`, as A2, and the DMA test driver in it.
 3. Copy a few hundred MB on the SD card, to a USB stick and to a share, and compare. With more than 1 GB of
    memory this is also the test of the map registers on this port.
 4. exFAT stick: A3 steps 4 and 5.
