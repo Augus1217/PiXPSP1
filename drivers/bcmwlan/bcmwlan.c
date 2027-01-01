@@ -116,9 +116,16 @@ WlanOpenLog(
     OBJECT_ATTRIBUTES Attributes;
     IO_STATUS_BLOCK Iosb;
 
-    static const PWCHAR Paths[2] = {
+    //
+    // (the third, in the Windows directory, is there whenever a driver runs: for a start
+    // that fails before the card's partition can be written, whose lines were lost with
+    // the adapter: a Pi 400 whose chip did not start left no log at all, 2026-12-31)
+    //
+
+    static const PWCHAR Paths[3] = {
         L"\\DosDevices\\C:\\WLAN.LOG",
-        L"\\ArcName\\scsi(0)disk(0)rdisk(0)partition(1)\\WLAN.LOG"
+        L"\\ArcName\\scsi(0)disk(0)rdisk(0)partition(1)\\WLAN.LOG",
+        L"\\SystemRoot\\WLAN.LOG"
     };
     ULONG Index;
 
@@ -129,7 +136,7 @@ WlanOpenLog(
     // holds the lines of before in memory.
     //
 
-    for (Index = 0; Index < 2; Index += 1) {
+    for (Index = 0; Index < 3; Index += 1) {
         RtlInitUnicodeString(&Name, Paths[Index]);
         InitializeObjectAttributes(&Attributes, &Name, OBJ_CASE_INSENSITIVE | OBJ_KERNEL_HANDLE, NULL, NULL);
         if (NT_SUCCESS(ZwCreateFile(&Adapter->LogFile, FILE_APPEND_DATA | SYNCHRONIZE, &Attributes, &Iosb,
@@ -1159,6 +1166,19 @@ WlanLogFailure(
                            Step <= 1 ? NDIS_ERROR_CODE_ADAPTER_NOT_FOUND : NDIS_ERROR_CODE_HARDWARE_FAILURE, 6,
                            Step, Status, Adapter->ChipId, Adapter->SdioErrors, Adapter->LastSdioStatus,
                            Adapter->LastSdioAddress);
+
+    //
+    // The start has failed and the adapter goes: the lines held for a log that was not
+    // open yet are written now, or nobody reads them. (With debug_wifi; without it there
+    // is the one line of this failure.)
+    //
+
+    if (Adapter->LogFile == NULL && KeGetCurrentIrql() == PASSIVE_LEVEL) {
+        Adapter->Debug = TRUE;
+        Adapter->LogTried.QuadPart = 0;
+        WlanLog(Adapter, "The start failed at step %lu, status %08lx: chip %04lx, %lu SDIO errors, the last %08lx at %08lx",
+                Step, Status, Adapter->ChipId, Adapter->SdioErrors, Adapter->LastSdioStatus, Adapter->LastSdioAddress);
+    }
 }
 
 static NDIS_STATUS

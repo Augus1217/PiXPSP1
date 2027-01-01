@@ -547,7 +547,14 @@ Return Value:
         Argument = (Write ? 0x80000000 : 0) | (Function << 28) | (Increment ? 0x04000000 : 0) |
                    ((Address & 0x1FFFF) << 9);
         Command = CMD(53) | R5 | CMD_ISDATA | (Write ? 0 : TM_DAT_DIR_READ);
-        Blocks = BlockSize != 0 && Length > 512 ? Length / BlockSize : 0;
+        //
+        // Whole blocks in block mode, and what is left, less than a block, in byte mode: a
+        // byte-mode transfer may not be longer than the function's block size (64 for
+        // function 1). Until 2026-12-31 everything up to 512 bytes went in byte mode,
+        // which a CYW43455 took and the CYW43456 of a Pi 400 answers with a data error.
+        //
+
+        Blocks = BlockSize != 0 && Length >= BlockSize ? Length / BlockSize : 0;
         if (Blocks > 511) {
             Blocks = 511;
         }
@@ -565,6 +572,10 @@ Return Value:
             Count = Length;
             if (Count > 512) {
                 Count = 512;
+            }
+
+            if (BlockSize != 0 && Count > BlockSize) {
+                Count = BlockSize;
             }
 
             Argument |= Count & 0x1FF;
